@@ -143,6 +143,41 @@ Decided while building: File → "Options…" is offered on the page and the Boo
 
 **First failing tests** `summaries_written_by_neo_are_listed`, `a_new_section_adds_a_gray_line_to_the_page`, `removing_an_empty_section_never_removes_prose`, `ghost_lines_are_not_counted`, `outline_changes_undo_as_one_step`, `a_composing_enter_adds_no_chapter`.
 
+### Build 2 steps (written 2026-12-24, when it started)
+
+The writer asked to continue without approvals, so these were not reviewed before building. Cards, and pasting a whole list into Outline, are not in this build.
+
+#### Task 28: Gray lines on the page
+
+**Files** `src/markup.rs`, `src/typography.rs`, `src/chapters.rs`, the word count.
+
+**Rules** A `<p class="ghost">` paragraph is a visible gray line. Any edit of it makes it prose: typed words take its place whole, as NEO writes over it, and `data-sec-id` stays. It is never counted as words, and does not stop a chapter from being removed. An unchanged chapter is written back byte for byte.
+
+- [ ] Failing tests: `a_gray_line_is_shown_and_saved_unchanged`, `typing_on_a_gray_line_makes_it_prose`, `ghost_lines_are_not_counted`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+#### Task 29: Outline changes in the book
+
+**Files** `src/chapters.rs`, new `src/ghosts.rs`.
+
+**Rules** Summaries are `chapterNotes[chapterId]` and `sectionNotes[chapterId]` of `{id, text}`, edited through the same history as chapter changes. A section with words has a gray line on the page, with `***` between sections, placed and removed as NEO's `syncGhosts` does. Written prose is never removed.
+
+- [ ] Failing tests: `summaries_written_by_neo_are_listed`, `a_new_section_adds_a_gray_line_to_the_page`, `removing_an_empty_section_never_removes_prose`, `outline_changes_undo_as_one_step`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+#### Task 30: The Outline window
+
+**Files** New `src/outline.rs` and `src/outline_view.rs`, `src/menu.rs`, `src/main.rs`.
+
+**Rules** View, then Outline, and Escape to return. One line per story chapter, its part above it and lettered sections below. Enter adds a chapter. Tab adds a section, or makes an empty chapter line a section of the chapter above. Shift+Tab makes a section a chapter. Backspace removes an empty line only. Up and Down move. A line's words are saved when the line is left, and on the autosave timer. An Architect's new book opens in Outline.
+
+- [ ] Failing tests: `enter_adds_a_chapter_below`, `tab_adds_a_section_and_shift_tab_makes_it_a_chapter`, `backspace_removes_only_an_empty_line`, `a_composing_enter_adds_no_chapter`, `an_architects_new_book_opens_in_outline`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+#### Task 31: Accept and record 0.11.0
+
+- [ ] Set the version, run `./check.ps1`, build, try the app by keys, read the library with NEO's own code, record.
+
 ## Not in N4
 
 Outline cards, chapter notes pages, pen names on shelves, renaming shelves, covers, spellcheck, interface size and language, counting characters (N5), Markdown emphasis, non-breaking marks and drop caps. Making the twelve optional features.
