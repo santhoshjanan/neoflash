@@ -34,7 +34,7 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 |V03|spellcheck|Typewriter scrolling and sentence or paragraph focus follow the caret|typewriter|Pending|
 |V04|spellcheck|Run on-demand spellcheck, change dictionary and retain custom words|spellcheck custom-dictionary danish|Pending|
 |V05|undo|Read selection aloud, stop and look up selected words|look-up|Pending|
-|V06|saving, spellcheck, core|Check words, characters, goals, sprints, daily totals and paste rules across midnight|words char-count daily-words|Pending|
+|V06|saving, spellcheck, core|Check words, characters, goals, sprints, daily totals and paste rules across midnight|words char-count daily-words|Partial. [0.12.0](design/review.md#n5-build-1-native-results--24-december-2026): words, today, both goals, the end of a day and paste rules. No characters, sprints or chart.|
 |S01|saving|Autosave changed chapters only, retry failed writes and survive interrupted replacement|blocked-write double-save power-loss|Partial. [N3 Part 1](design/review.md#n3-part-1-native-results--24-december-2026): only the edited chapter is written, failed saves can be tried again, and words survive a forced stop. Power loss was not tested.|
 |S02|saving|Edit from two devices, retain conflicting versions and recover stale sync copies|twodevices chapter-recovery|Partial. [N3 Part 1](design/review.md#n3-part-1-native-results--24-december-2026): both versions are kept when another program changes the open chapter. Two devices and sync copies were not tested.|
 |S03|saving|Create, compare, restore, prune and delete snapshots without losing the current draft|snapshots snapshot-order snapshot-thinning snapshot-comparison snapshot-delete|Pending|

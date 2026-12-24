@@ -71,6 +71,8 @@ Added after 0.11.0 to follow NEO, not yet approved: Title page. Subtitle (option
 
 Added in 0.11.0 while the writer was away, not yet approved: Outline, Close, What this chapter is about, What happens here, the Outline hint, The first line has to be a chapter, and Only an empty chapter can become a section.
 
+Added in 0.12.0 with the approved N5 plan: Goals…, Daily goal, Book goal, Day ends at, Today, Earlier, Later, midnight, noon, 3 am, 3 pm and Goals not saved. “total words”, “today” and “of book goal” are from the approved Goals design, and so are “Daily goal stays 250.” and “Book goal is still off.”
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.

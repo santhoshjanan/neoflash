@@ -24,6 +24,12 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book, or **Try bilingual sample** to create a disposable draft. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Progress in 0.12.0, not released yet
+
+- The footer counts the words you write today. It hides while you type.
+- File, then **Goals…** (Ctrl+,) sets a daily goal, a goal for the book and the hour that ends your day, for example 3 am. Goals can also be opened from the counter.
+- Words are counted as NEO counts them. A paste of 100 words or more adds nothing to today, and undo takes back what it added. The days are kept in the book, where NEO reads them.
+
 ## After 0.11.0, not released yet
 
 These follow NEO, and replace the matching lines of 0.10.0 below.

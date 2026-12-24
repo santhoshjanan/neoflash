@@ -166,10 +166,12 @@ Built on 24 December 2026. Fifteen tests; ten of the first twelve failed first, 
 
 ### Task 40: Accept and record 0.12.0
 
-- [ ] Set the version. Run `./check.ps1`, and the tests and Clippy in Ubuntu.
-- [ ] By keys, with a disposable home: write, undo, cut and paste, set both goals, restart, and read the library with NEO's own code.
-- [ ] Time typing in a chapter of 20,000 words against the build before. Record size and memory.
-- [ ] Record the results in [review](../../design/review.md), and update parity, README and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+- [x] Set the version. Run `./check.ps1`, and the tests and Clippy in Ubuntu.
+- [x] By keys, with a disposable home: write, undo, cut and paste, set both goals, restart, and read the library with NEO's own code.
+- [x] Time typing in a chapter of 20,000 words against the build before. Record size and memory.
+- [x] Record the results in [review](../../design/review.md), and update parity, README and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+
+Built on 24 December 2026. 375 tests pass on Windows and 368 in Ubuntu, and Clippy reports nothing on either. Results are in [review](../../design/review.md#n5-build-1-native-results--24-december-2026). The writer has not tried it. Tasks 41–45 have cases but no steps yet; write the steps once the writer accepts this build.
 
 ## Build 2 · Sprints and history (0.13.0)
 

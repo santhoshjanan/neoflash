@@ -721,3 +721,33 @@ A menu bar that NeoFlash draws on Linux, as the writer asked. Built after 0.11.0
 **Reported, and not a fault in this build** Setup and the title page were missing on Linux at first. With an empty home folder the same source showed setup. The likely causes are a program built before Task 32, and a library where setup was already marked as done. All these builds call themselves 0.11.0, so the version does not tell them apart.
 
 **Not tried by hand** Other Linux desktops, a Malayalam keyboard on Linux, and a screen reader. macOS has no menu bar yet.
+
+## N5 Build 1 native results · 24 December 2026
+
+Words written today, a daily goal, a book goal and the end of a day, built as 0.12.0 while the writer was away. Not released. The writer has not tried it.
+
+**Build** `neoflash.exe` is 5,302,784 bytes, 67,584 more than before N5. SHA-256 `66FC85D964BAAEE3E925E9C8F195AB7CE56314CFE2A9E088F209A385EE431AFD`. The Linux program is 10,735,936 bytes. With a small book open the Windows program uses 26 MB, as before. No dependency was added.
+
+**Automated** On Windows 375 tests pass, and one more runs only for acceptance. Lines: 92.42% overall and 95.90% in `goals.rs`. In Ubuntu 368 tests pass. Clippy reports nothing on either.
+
+**Long chapter** Measured by a temporary test, without drawing, in a chapter of 20,000 words: 400 keys, three runs each, against the source from before N5. Typing takes 1.4 ms a key in both, 2.7 ms at worst before and 2.6 ms now. Saving takes about 19 ms instead of 14, because the day is written too. Undo of a typed letter takes 7 to 10 ms in both.
+
+**By keys on Windows** The built program, with an empty home folder. Keys were posted to its window.
+
+| Step | Result |
+|---|---|
+| Setup, New book, title, then four words | Pass. "4 today". |
+| Undo of the last letter | Pass. |
+| Select all, Cut | Pass. "0 today". |
+| Paste, and Paste again | Pass. "4 today", then "7 today": the two pastes met in one word. |
+| Undo | Pass. "4 today". |
+| File, then Goals…, a wrong goal | Pass. The message showed beside the field and the last goal stayed. |
+| Both goals, and Later three times | Pass. "3 am". |
+| Typing past the goal | Pass. The counter hid, then came back as "13 / 12 today" in the accent colour. |
+| F6 to the counter, Enter, Escape | Pass. |
+| Stop and start again | Pass. "4 / 500 today", and both goals were in the files. |
+| NEO's own code reading the library | Pass. It read the book and changed nothing. |
+
+**Fixed on the way** Changing only the day's end also wrote a daily goal of 0 into the library.
+
+**Not tried by hand** `Ctrl+,` and `Ctrl+X` as keys, a failed save of a goal, a click outside the window, midnight passing while NeoFlash is open, a daylight saving change, Night, a real Malayalam keyboard while the counter changes, 150% scaling, a screen reader, opening the library in the NEO app itself, macOS, and the running program on Linux.
