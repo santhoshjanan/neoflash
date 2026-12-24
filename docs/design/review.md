@@ -429,7 +429,7 @@ Not tested: real Malayalam keyboard composition, 150% scaling, a screen reader, 
 
 ## N2 native results · 24 December 2026
 
-The real app. Not yet reviewed by the writer. NeoFlash 0.6.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,375,040 bytes, SHA-256 `E0D73E669238E72B5279240073F52FC78B9B75388C28B256AB14A89F8E991C91`. The libraries were made up and written by NEO's own storage code at d01b351, with English and Malayalam text. No real NEO library was opened.
+The real app. Approved by the writer on 24 December 2026. NeoFlash 0.6.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,375,040 bytes, SHA-256 `E0D73E669238E72B5279240073F52FC78B9B75388C28B256AB14A89F8E991C91`. The libraries were made up and written by NEO's own storage code at d01b351, with English and Malayalam text. No real NEO library was opened.
 
 **Automated** `./check.ps1` passed 107 tests. Lines: 89.44% overall, document 100%, editor 95.60%, import 99.45%, library 99.10%, neo 97.42%, recovery 100%, shelf 82.94%, main 81.87%. New tests were seen failing first, except four guards that passed from the start: reading changes nothing, a damaged list count is refused, a second window cannot import, and a held file is tried again.
 

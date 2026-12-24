@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved by the writer, with its three choices, on 24 December 2026. Built as 0.6.0. The writer has not reviewed the build. Task 6 Step 3 is open for the folder window. See [the N2 results](../../design/review.md#n2-native-results--24-december-2026).
+**Status** Approved by the writer, with its three choices, on 24 December 2026. Built as 0.6.0 and approved the same day. Task 6 Step 3 is open for the folder window. See [the N2 results](../../design/review.md#n2-native-results--24-december-2026).
 
 **Goal:** Import… makes a complete, separate copy of a NEO library, lists its shelves on the Bookshelf, and opens its books for reading. The original is never written to.
 

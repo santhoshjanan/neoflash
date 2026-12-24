@@ -41,7 +41,7 @@ Approved on 23 December 2026: Open…, Import…, Locate…, Remove from Bookshe
 
 Approved with the N2 plan on 24 December 2026: Change…, Making a copy… and Reading only.
 
-Added while building N2, for the writer's review: “Could not read Chapter 1 and 2 more” after Reading only, and “Removing the working copy never deletes its folder.”
+Approved with N2 on 24 December 2026: “Could not read Chapter 1 and 2 more” after Reading only, and “Removing the working copy never deletes its folder.”
 
 Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
