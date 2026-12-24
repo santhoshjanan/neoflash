@@ -3,6 +3,7 @@ use crate::{
     App, Ask, Msg, Screen,
     shelf::tests::{Desk, imported, open, press, read},
     theme::tests::page_bounds,
+    typography::{ENGLISH, INDIC, SIZES},
 };
 use iced::{
     Size,
@@ -80,7 +81,7 @@ fn seen(app: &App) -> String {
             // A command that is refused says so.
             app.refused.is_some(),
             app.prefs.night,
-            app.show_fonts,
+            (app.font, app.size, app.indic, app.indic_size),
         )
     )
 }
@@ -106,18 +107,18 @@ fn every_menu_command_works_or_is_absent() {
         names(&app, Edit),
         ["Undo", "Cut", "Copy", "Paste", "Select all"]
     );
-    assert_eq!(names(&app, Format), ["Hide fonts"]);
+    assert_eq!(names(&app, Format), ["Typography…"]);
     let (_desk, app) = page(Kind::Book, State::Undone);
     assert_eq!(
         names(&app, File),
         ["New", "Open…", "Save", "← Bookshelf", "Exit"]
     );
     assert_eq!(names(&app, Edit), ["Redo", "Paste", "Select all"]);
-    assert_eq!(names(&app, Format), ["Bold", "Italic", "Hide fonts"]);
+    assert_eq!(names(&app, Format), ["Bold", "Italic", "Typography…"]);
     let (_desk, app) = page(Kind::Locked, State::Selected);
     assert_eq!(names(&app, File), ["New", "Open…", "← Bookshelf", "Exit"]);
     assert_eq!(names(&app, Edit), ["Copy", "Select all"]);
-    assert_eq!(names(&app, Format), ["Hide fonts"]);
+    assert_eq!(names(&app, Format), ["Typography…"]);
     assert_eq!(names(&app, View), ["Page: Paper", "Page: Night"]);
     assert_eq!(names(&app, Window), ["Minimize", "Maximize or restore"]);
     assert_eq!(names(&app, Help), ["Keyboard shortcuts", "About NeoFlash"]);
@@ -263,4 +264,101 @@ fn an_open_menu_does_not_move_the_text() {
             let _ = app.update(Msg::Menu(None));
         }
     }
+}
+// Moves to a button of the dialog with Tab, and presses it.
+fn choose(app: &mut App, at: usize) {
+    while app.focus != Some(at) {
+        press(app, Named::Tab);
+    }
+    press(app, Named::Enter);
+    let _ = app.update(Msg::Released);
+}
+
+#[test]
+fn fonts_change_from_the_format_menu() {
+    let (desk, mut app) = page(Kind::Text, State::Typed);
+    act(&mut app, Action::Move(Motion::DocumentStart));
+    act(&mut app, Action::Select(Motion::WordRight));
+    let before = (
+        app.editor.text(),
+        app.editor.content.cursor(),
+        app.can_undo(),
+    );
+    alt(&mut app, "o");
+    let at = names(&app, Menu::Format)
+        .iter()
+        .position(|name| *name == "Typography…")
+        .unwrap();
+    for _ in 0..at {
+        press(&mut app, Named::ArrowDown);
+    }
+    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Released);
+    assert!(matches!(app.ask, Some(Ask::Typography)));
+    assert_eq!(
+        crate::shelf::tests::labels(&app),
+        [
+            "Georgia",
+            "Times New Roman",
+            "Segoe UI",
+            "Nirmala UI",
+            "Smaller",
+            "Larger",
+            "Rachana",
+            "Nirmala UI",
+            "Smaller",
+            "Larger",
+            "Done"
+        ]
+    );
+    // It opens on the English font in use.
+    assert_eq!(app.focus, Some(0));
+    for (at, name) in ENGLISH.into_iter().enumerate().rev() {
+        choose(&mut app, at);
+        assert_eq!(app.font, name);
+    }
+    for (at, name) in INDIC.into_iter().enumerate().rev() {
+        choose(&mut app, 6 + at);
+        assert_eq!(app.indic, name);
+    }
+    let _ = app.update(Msg::Font("Segoe UI"));
+    // Each size goes through the same steps as before, and stops at the ends.
+    for (smaller, larger) in [(4, 5), (8, 9)] {
+        let size = |app: &App| {
+            if smaller == 4 {
+                app.size
+            } else {
+                app.indic_size
+            }
+        };
+        for _ in 0..SIZES.len() {
+            choose(&mut app, smaller);
+        }
+        assert_eq!(size(&app), 16);
+        for expected in SIZES.into_iter().skip(1) {
+            choose(&mut app, larger);
+            assert_eq!(size(&app), expected);
+        }
+        choose(&mut app, larger);
+        assert_eq!(size(&app), 36);
+    }
+    assert!(matches!(app.ask, Some(Ask::Typography)));
+    let _ = app.view();
+    press(&mut app, Named::Escape);
+    assert!(app.ask.is_none() && app.typing());
+    let after = (
+        app.editor.text(),
+        app.editor.content.cursor(),
+        app.can_undo(),
+    );
+    assert_eq!(after, before);
+    let kept = std::fs::read_to_string(desk.settings().join("typography.cfg")).unwrap();
+    assert_eq!(
+        crate::typography::decode(&kept),
+        ("Segoe UI", "Rachana", 36, 36)
+    );
+    // Done closes it too.
+    let _ = app.update(Msg::Typography);
+    choose(&mut app, 10);
+    assert!(app.ask.is_none());
 }

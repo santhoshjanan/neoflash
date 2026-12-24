@@ -498,7 +498,7 @@ impl History {
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 
-**Status** Approved with its six recommended choices on 24 December 2026. Tasks 14 to 17 are built. Tasks 18 to 21 are not.
+**Status** Approved with its six recommended choices on 24 December 2026. Tasks 14 to 18 are built. Tasks 19 to 21 are not.
 
 **Goal:** Reopen where the writer stopped, and keep the controls out of the way while they write, without moving the text.
 
@@ -633,8 +633,10 @@ Keys: F10 or Alt+F, E, O, V, W, H opens a menu. Arrows move, Enter runs, Escape 
 
 A question dialog, `Ask::Typography`, made of buttons so that every choice works from the keyboard: four English fonts, two Indic fonts, Smaller and Larger for each size, and Done. Changes apply at once and are saved as today. Iced's drop-down lists are not used, because they cannot be worked from the keyboard.
 
-- [ ] `fonts_change_from_the_format_menu`: the same choices and sizes as 0.8.0, by keyboard alone. Caret, selection, undo and text are unchanged. Escape closes and keeps the change.
-- [ ] Remove the font row, Fonts and Hide fonts.
+- [x] `fonts_change_from_the_format_menu`: the same choices and sizes as 0.8.0, by keyboard alone. Caret, selection, undo and text are unchanged. Escape closes and keeps the change.
+- [x] Remove the font row, Fonts and Hide fonts.
+
+**Built** 24 December 2026. 233 tests pass. The dialog opens on the English font in use, marks the fonts in use, and keeps **Smaller** and **Larger** in place at the ends, where they change nothing. **Real app** Not opened there. The dialog was drawn off-screen by the app's own renderer at 780 × 480, in Paper and Night.
 
 ### Task 19: A chapter list that stays out of the way
 

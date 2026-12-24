@@ -2,6 +2,7 @@ use super::*;
 use crate::menu::{self, MENUS};
 use crate::neo::Overview;
 use crate::theme::Palette;
+use crate::typography::{ENGLISH, INDIC, SIZES};
 use iced::advanced::input_method;
 use iced::advanced::widget::operation::{
     Operation, Outcome,
@@ -45,6 +46,7 @@ pub enum Ask {
     Problem(String),
     Shortcuts,
     About,
+    Typography,
     Import {
         source: PathBuf,
         destination: PathBuf,
@@ -454,6 +456,21 @@ impl App {
             ],
             Some(Ask::Problem(_) | Ask::Refused(_) | Ask::Shortcuts | Ask::About) => {
                 vec![own("Close", Msg::Stay)]
+            }
+            Some(Ask::Typography) => {
+                let mut all = Vec::new();
+                for name in ENGLISH {
+                    all.push(own(name, Msg::Font(name)));
+                }
+                all.push(own("Smaller", Msg::Size(step(self.size, false))));
+                all.push(own("Larger", Msg::Size(step(self.size, true))));
+                for name in INDIC {
+                    all.push(own(name, Msg::Indic(name)));
+                }
+                all.push(own("Smaller", Msg::IndicSize(step(self.indic_size, false))));
+                all.push(own("Larger", Msg::IndicSize(step(self.indic_size, true))));
+                all.push(own("Done", Msg::Stay));
+                all
             }
             Some(Ask::Import { state, .. }) => {
                 let start = match state {
@@ -971,8 +988,36 @@ impl App {
             focused,
         )
     }
+    // The fonts and sizes, each a button, with the one in use marked.
+    fn font_choices<'a>(&self, look: Look) -> Vec<Element<'a, Msg>> {
+        let choices = self.choices();
+        let button = |i: usize| {
+            let (label, msg) = choices[i].clone();
+            let used = matches!(msg, Msg::Font(name) if name == self.font)
+                || matches!(msg, Msg::Indic(name) if name == self.indic);
+            let label = if used { format!("• {label}") } else { label };
+            plain(label, msg, self.focus == Some(i), look)
+        };
+        let heading = |s: String| text(s).size(13).into();
+        let line = |range: std::ops::Range<usize>| row(range.map(button)).spacing(8).into();
+        vec![
+            heading("English".into()),
+            line(0..4),
+            heading(format!("Size {}", self.size)),
+            line(4..6),
+            heading("Indic".into()),
+            line(6..8),
+            heading(format!("Size {}", self.indic_size)),
+            line(8..10),
+        ]
+    }
     pub fn ask_view<'a>(&self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let line = |s: String| text(s).size(15).wrapping(Wrapping::WordOrGlyph);
+        // A question over the page takes the page's colours.
+        let look = match self.screen {
+            Screen::Page => Look::of(self.paint()),
+            Screen::Shelf => Look::SHELF,
+        };
         let (title, lines): (_, Vec<Element<_>>) = match &self.ask {
             // Always a stack, so the Bookshelf keeps its place under a question.
             None => return stack![base].into(),
@@ -991,6 +1036,7 @@ impl App {
                         .into(),
                 ],
             ),
+            Some(Ask::Typography) => ("Typography", self.font_choices(look)),
             Some(Ask::Shortcuts) => (
                 "Keyboard shortcuts",
                 menu::KEYS
@@ -1056,15 +1102,14 @@ impl App {
                 ("File not found", lines)
             }
         };
-        // A question over the page takes the page's colours.
-        let look = match self.screen {
-            Screen::Page => Look::of(self.paint()),
-            Screen::Shelf => Look::SHELF,
-        };
-        let actions = self
-            .choices()
+        // The font buttons are in the lines above, and only Done is here.
+        let fonts = matches!(self.ask, Some(Ask::Typography));
+        let choices = self.choices();
+        let first = if fonts { choices.len() - 1 } else { 0 };
+        let actions = choices
             .into_iter()
             .enumerate()
+            .skip(first)
             .map(|(i, (label, msg))| plain(label, msg, self.focus == Some(i), look));
         let card = container(
             column![
@@ -1089,6 +1134,16 @@ impl App {
         ]
         .into()
     }
+}
+// The next size up or down. The first and last stay as they are.
+fn step(size: u16, up: bool) -> u16 {
+    let at = SIZES.iter().position(|known| *known == size).unwrap_or(0);
+    let next = if up {
+        (at + 1).min(SIZES.len() - 1)
+    } else {
+        at.saturating_sub(1)
+    };
+    SIZES[next]
 }
 fn shelf_label<'a>(name: &str, books: usize, origin: Option<String>) -> Element<'a, Msg> {
     let indic = name.chars().any(typography::is_indic);

@@ -122,12 +122,7 @@ impl App {
                     all.push(item("Bold", "Ctrl+B", Msg::Style(Style::Bold)));
                     all.push(item("Italic", "Ctrl+I", Msg::Style(Style::Italic)));
                 }
-                let fonts = if self.show_fonts {
-                    "Hide fonts"
-                } else {
-                    "Fonts"
-                };
-                all.push(item(fonts, "", Msg::ToggleFonts));
+                all.push(item("Typography…", "", Msg::Typography));
             }
             Menu::View => {
                 for (label, night) in [("Page: Paper", false), ("Page: Night", true)] {

@@ -21,9 +21,7 @@ use arrange::{Drag, Naming};
 use document::Document;
 use editor::Editor;
 use history::History;
-use iced::widget::{
-    button, column, container, operation, pick_list, row, space, text, text_editor,
-};
+use iced::widget::{button, column, container, operation, row, space, text, text_editor};
 use iced::{Background, Color, Element, Fill, Font, Task, Theme, color, keyboard, window};
 use library::{BookId, Library};
 use markup::Style;
@@ -38,7 +36,7 @@ use std::{
     time::{Duration, Instant},
 };
 use studio::{Lost, OpenBook};
-use typography::{ENGLISH, INDIC, SIZES};
+use typography::{ENGLISH, INDIC};
 
 // Shown when an edit touches something that NeoFlash cannot write back.
 const FIXED: &str = "This part cannot be changed yet";
@@ -97,7 +95,7 @@ enum Msg {
     Size(u16),
     IndicSize(u16),
     Indic(&'static str),
-    ToggleFonts,
+    Typography,
     Shelf,
     OpenBook(BookId),
     Locate(BookId),
@@ -192,7 +190,6 @@ struct App {
     timer_running: bool,
     notice: Option<&'static str>,
     indic: &'static str,
-    show_fonts: bool,
     settings_dir: Option<std::path::PathBuf>,
     // The place last written down, so that it is written only when it changes.
     kept: Option<Spot>,
@@ -242,7 +239,6 @@ impl Default for App {
             notice: None,
             font: ENGLISH[0],
             indic: INDIC[0],
-            show_fonts: true,
             settings_dir: None,
             kept: None,
             reveal: 0,
@@ -701,13 +697,16 @@ impl App {
                 self.ask = Some(Ask::Shortcuts);
                 self.focus = Some(0);
             }
+            Msg::Typography => {
+                self.ask = Some(Ask::Typography);
+                self.focus = ENGLISH.iter().position(|name| *name == self.font);
+            }
             Msg::About => {
                 self.ask = Some(Ask::About);
                 self.focus = Some(0);
             }
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
-            Msg::ToggleFonts => self.show_fonts = !self.show_fonts,
             Msg::Size(s) => self.size = s,
             Msg::IndicSize(s) => self.indic_size = s,
             Msg::Shelf => self.request_shelf(),
@@ -877,32 +876,6 @@ impl App {
         .align_y(iced::Center)
         .spacing(menu::GAP)
         .padding([14.0, menu::EDGE]);
-        let fonts = self.show_fonts.then(|| {
-            let label = |name: &'static str| text(name).color(colours.soft).size(13);
-            let controls = row![
-                label("English"),
-                pick_list(ENGLISH, Some(self.font), Msg::Font)
-                    .text_size(14)
-                    .padding(6),
-                pick_list(SIZES, Some(self.size), Msg::Size)
-                    .text_size(14)
-                    .padding(6),
-                space().width(12),
-                label("Indic"),
-                pick_list(INDIC, Some(self.indic), Msg::Indic)
-                    .text_size(14)
-                    .padding(6),
-                pick_list(SIZES, Some(self.indic_size), Msg::IndicSize)
-                    .text_size(14)
-                    .padding(6)
-            ]
-            .spacing(9)
-            .align_y(iced::Center);
-            container(controls)
-                .center_x(Fill)
-                .padding([7, 10])
-                .style(move |_| container::background(colours.desk))
-        });
         let draft = text_editor(&self.editor.content)
             .id("draft")
             .on_action(Msg::Edit)
@@ -981,7 +954,6 @@ impl App {
                 .height(menu::HEIGHT)
                 .width(Fill)
                 .style(move |_| container::background(colours.bar)),
-            fonts,
             row![
                 self.chapter_list(),
                 container(paper)
