@@ -21,7 +21,9 @@ use arrange::{Drag, Naming};
 use document::Document;
 use editor::Editor;
 use history::History;
-use iced::widget::{button, column, container, operation, row, space, text, text_editor};
+use iced::widget::{
+    button, column, container, mouse_area, opaque, operation, row, space, stack, text, text_editor,
+};
 use iced::{Background, Color, Element, Fill, Font, Task, Theme, color, keyboard, window};
 use library::{BookId, Library};
 use markup::Style;
@@ -39,6 +41,8 @@ use studio::{Lost, OpenBook};
 use typography::{ENGLISH, INDIC};
 
 // Shown when an edit touches something that NeoFlash cannot write back.
+// The strip at the left edge that opens the chapter list under the pointer.
+const EDGE: f32 = 10.;
 const FIXED: &str = "This part cannot be changed yet";
 const SAMPLE: &str = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.\nജനാലയ്ക്കപ്പുറം ഇരുട്ട് പരന്നുകിടന്നു.\n\nShe opened the letter and read, “പ്രിയപ്പെട്ട മേരി,”\n\n“നീ എന്നെ ഓർക്കുന്നുണ്ടോ?”\n\nകേരളം   സ്വാതന്ത്ര്യം   ക്ഷ   ജ്ഞ   ൺ ൻ ർ ൽ ൾ ൿ";
 fn draft_style(theme: &Theme, _: text_editor::Status) -> text_editor::Style {
@@ -147,6 +151,12 @@ enum Msg {
     About,
     // Paper or Night.
     Night(bool),
+    // Shows the chapter list and goes to it.
+    Chapters,
+    // Keeps the list beside the page, or lets it close.
+    KeepChapters,
+    // The pointer reached the left edge, or left the list.
+    Peek(bool),
     // A page is being drawn that has not yet been scrolled to its caret.
     Reveal,
     // Another window has the keyboard now.
@@ -202,6 +212,8 @@ struct App {
     window: Option<window::Id>,
     // The menu bar as Windows last had it.
     shown_menu: Option<menu::Model>,
+    // The pointer holds the chapter list open.
+    peek: bool,
     prefs: theme::Prefs,
     font: &'static str,
     size: u16,
@@ -248,6 +260,7 @@ impl Default for App {
             reveal: 0,
             window: None,
             shown_menu: None,
+            peek: false,
             prefs: Default::default(),
             size: 22,
             indic_size: 28,
@@ -557,7 +570,7 @@ impl App {
             Msg::Title(_) | Msg::TitleEdit | Msg::Wake | Msg::Key(..) => false,
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
-            Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal => false,
+            Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) => false,
             _ => true,
         };
@@ -633,6 +646,7 @@ impl App {
                 let editing = a.is_edit();
                 if !matches!(a, text_editor::Action::Scroll { .. }) {
                     self.focus = None;
+                    self.close_peek();
                     self.held = false;
                     self.adding = None;
                 }
@@ -665,6 +679,15 @@ impl App {
                 return Task::batch([armed, self.settle()]);
             }
             Msg::Night(night) => self.set_night(night),
+            Msg::Chapters => {
+                if let Some(open) = &self.book {
+                    let now = open.current.clone();
+                    self.focus_on(|msg| matches!(msg, Msg::OpenChapter(id) if *id == now));
+                }
+            }
+            Msg::KeepChapters => self.keep_list(!self.prefs.pinned),
+            Msg::Peek(true) => self.peek = true,
+            Msg::Peek(false) => self.close_peek(),
             Msg::Opened(id) => {
                 self.window = Some(id);
                 self.shown_menu = None;
@@ -719,7 +742,10 @@ impl App {
             Msg::OpenChapter(_) if self.drag.as_ref().is_some_and(|d| d.moving) => {
                 return Task::none();
             }
-            Msg::OpenChapter(ref id) => self.open_chapter(id),
+            Msg::OpenChapter(ref id) => {
+                self.close_peek();
+                self.open_chapter(id);
+            }
             Msg::Retry => {
                 self.retry_list();
                 if self.lost.is_some() {
@@ -790,8 +816,23 @@ impl App {
     fn theme(&self) -> Theme {
         theme::theme(self.prefs.night && self.screen == Screen::Page)
     }
+    fn keep_list(&mut self, pinned: bool) {
+        self.prefs.pinned = pinned;
+        self.close_peek();
+        self.save_prefs();
+    }
+    // The pointer no longer holds the list open.
+    pub fn close_peek(&mut self) {
+        if self.peek {
+            self.peek = false;
+            self.over = None;
+        }
+    }
     fn set_night(&mut self, night: bool) {
         self.prefs.night = night;
+        self.save_prefs();
+    }
+    fn save_prefs(&mut self) {
         if let Some(dir) = &self.settings_dir
             && theme::save(dir, self.prefs).is_err()
         {
@@ -921,15 +962,27 @@ impl App {
             .spacing(12)
             .align_y(iced::Center)
             .padding([6, 24]);
+        let desk = container(paper)
+            .padding(if in_book { [12, 14] } else { [12, 30] })
+            .center_x(Fill)
+            .height(Fill)
+            .style(move |_| container::background(colours.desk));
+        let list = self.list_shown().then(|| self.chapter_list()).flatten();
+        let (beside, over) = if self.prefs.pinned {
+            (list, None)
+        } else {
+            (None, list)
+        };
+        // A list that is not kept open lies over the desk, so no words move.
+        let edge: Element<'_, Msg> = match over {
+            Some(list) => opaque(mouse_area(list).on_exit(Msg::Peek(false))),
+            None if in_book && !self.prefs.pinned => mouse_area(space().width(EDGE).height(Fill))
+                .on_enter(Msg::Peek(true))
+                .into(),
+            None => space().into(),
+        };
         column![
-            row![
-                self.chapter_list(),
-                container(paper)
-                    .padding(if in_book { [12, 14] } else { [12, 30] })
-                    .center_x(Fill)
-                    .height(Fill)
-                    .style(move |_| container::background(colours.desk))
-            ],
+            stack![row![beside, desk], edge].height(Fill),
             container(bottom).style(move |_| container::background(colours.bar))
         ]
         .into()

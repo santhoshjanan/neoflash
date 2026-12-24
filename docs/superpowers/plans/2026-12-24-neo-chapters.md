@@ -656,9 +656,11 @@ A question dialog, `Ask::Typography`, made of buttons so that every choice works
 
 The list shows while pinned, or while opened by the pointer at the left edge, F6 or View → Chapters. It also stays during a drag or while a kind is being chosen. Choosing a chapter, typing, Escape or leaving it closes an unpinned list.
 
-- [ ] `the_list_opens_from_the_edge_and_the_keyboard`, with the text's bounds unchanged while unpinned.
-- [ ] `a_pinned_list_stays_after_a_restart`, with Keep open at the head of the list.
-- [ ] All Part 2 list tests pass pinned and unpinned: add, drag, Alt+Up and Down, remove.
+- [x] `the_list_opens_from_the_edge_and_the_keyboard`, with the text's bounds unchanged while unpinned.
+- [x] `a_pinned_list_stays_after_a_restart`, with Keep open at the head of the list.
+- [x] All Part 2 list tests pass pinned and unpinned: add, drag, Alt+Up and Down, remove. One test, `the_list_is_arranged_the_same_pinned_or_not`, covers these four under both.
+
+Built on 24 December 2026. A list that is not kept open lies over the left margin and the edge of the page, and can cover the first words of a line while it is open. View has **Chapters** (Alt+V, C) and **Keep chapters open** (Alt+V, O). Arrow keys pass over Keep open, and Tab stops on it. 238 tests pass. The release build is 5,035,520 bytes. **Real app** with a made-up book: F6, arrows and Enter, Alt+V then C, Escape, the pointer at the left edge and away again, and Keep chapters open all behaved. Dragging and adding in an unpinned list were tested only by the tests.
 
 ### Task 20: Quiet writing
 

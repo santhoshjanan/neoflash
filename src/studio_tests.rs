@@ -1417,3 +1417,119 @@ fn a_drop_leaves_the_list_where_it_is() {
     let down = Msg::Key(Key::Named(Named::ArrowDown), Modifiers::ALT, false);
     assert_eq!(on_screen(app.update(down)), 2);
 }
+
+fn text_bounds(app: &App) -> iced::Rectangle {
+    crate::theme::tests::page_bounds(app, iced::Size::new(1000., 700.))
+}
+fn peek(app: &mut App, on: bool) {
+    let _ = app.update(Msg::Peek(on));
+}
+#[test]
+fn the_list_opens_from_the_edge_and_the_keyboard() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    assert!(!app.list_shown());
+    // The list lies over the desk, so the words stay where they are.
+    let still = text_bounds(&app);
+    peek(&mut app, true);
+    assert!(app.list_shown() && text_bounds(&app) == still);
+    peek(&mut app, false);
+    assert!(!app.list_shown());
+
+    press(&mut app, Named::F6);
+    assert!(app.list_shown() && text_bounds(&app) == still);
+    press(&mut app, Named::Escape);
+    assert!(!app.list_shown() && app.typing());
+    press(&mut app, Named::F6);
+    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Released);
+    assert!(!app.list_shown());
+
+    let _ = app.update(Msg::Chosen("&Chapters".into()));
+    assert!(app.list_shown());
+    assert_eq!(focused(&app), "Prologue");
+    type_in(&mut app, "x");
+    assert!(!app.list_shown());
+    peek(&mut app, true);
+    type_in(&mut app, "y");
+    assert!(!app.list_shown());
+    peek(&mut app, true);
+    go(&mut app, "c1");
+    assert!(!app.list_shown());
+    peek(&mut app, true);
+    press(&mut app, Named::Escape);
+    assert!(!app.list_shown());
+
+    // A text file has no chapters.
+    let _ = app.update_with_confirmation(Msg::New, || true);
+    peek(&mut app, true);
+    assert!(!app.list_shown());
+    let view = app.items(crate::menu::Menu::View);
+    assert!(view.iter().all(|item| !item.label.contains("hapters")));
+}
+#[test]
+fn a_pinned_list_stays_after_a_restart() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    assert_eq!(labels(&app)[1], "Keep open");
+    let still = text_bounds(&app);
+    let _ = app.update(Msg::Chosen("Keep chapters &open".into()));
+    assert!(app.list_shown() && text_bounds(&app) != still);
+    assert_eq!(labels(&app)[1], "• Keep open");
+    type_in(&mut app, "x");
+    press(&mut app, Named::Escape);
+    peek(&mut app, false);
+    assert!(app.list_shown());
+    let close = app.update(Msg::Close);
+    assert!(run(&mut app, close));
+    let mut app = desk_relaunch(&desk, app);
+    assert!(app.screen == Screen::Page && app.list_shown());
+    // The button at the head of the list lets it close again.
+    let _ = app.update(Msg::KeepChapters);
+    assert!(!app.list_shown());
+}
+#[test]
+fn the_list_is_arranged_the_same_pinned_or_not() {
+    for pinned in [false, true] {
+        let desk = Desk::new();
+        let (mut app, id, _) = imported(&desk);
+        read(&mut app, id, "book-salt");
+        if pinned {
+            let _ = app.update(Msg::KeepChapters);
+        }
+        // Adding by mouse keeps the list while the kind is chosen.
+        peek(&mut app, true);
+        let _ = app.update(Msg::AddAt(Some("c1".into())));
+        peek(&mut app, false);
+        assert!(app.list_shown());
+        let _ = app.update(Msg::Add("chapter"));
+        assert_eq!(ids(&app).len(), 7);
+        assert_eq!(app.list_shown(), pinned);
+        let new = current(&app).to_owned();
+
+        // So does a drag.
+        peek(&mut app, true);
+        let _ = app.update(Msg::Over("c3".into(), None));
+        let _ = app.update(Msg::Pressed);
+        let _ = app.update(Msg::Drag(point(50., 50.)));
+        let _ = app.update(Msg::Drag(point(50., 60.)));
+        peek(&mut app, false);
+        assert!(app.list_shown());
+        let _ = app.update(Msg::Over("c9".into(), None));
+        let _ = app.update(Msg::Drop);
+        assert_eq!(ids(&app)[0], "c3");
+        assert_eq!(app.list_shown(), pinned);
+
+        press(&mut app, Named::F6);
+        let _ = app.update(Msg::Key(Key::Named(Named::ArrowUp), Modifiers::ALT, false));
+        assert!(app.list_shown());
+        let at = ids(&app).iter().position(|id| *id == new).unwrap();
+        press(&mut app, Named::Delete);
+        assert_eq!(ids(&app).len(), 6, "{at}");
+        assert!(!ids(&app).contains(&new));
+        press(&mut app, Named::Escape);
+        assert_eq!(app.list_shown(), pinned);
+    }
+}

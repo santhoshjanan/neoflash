@@ -27,7 +27,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("F10, or Alt and F, E, O, V, W or H", "Open a menu"),
     (
         "F6",
-        "Move between the page, the chapter list and other buttons",
+        "Show the chapter list, and move on to the other buttons",
     ),
     ("Escape", "Go back to the page"),
     ("Ctrl+N, Ctrl+O", "New draft, open a file"),
@@ -144,6 +144,12 @@ impl App {
                 all.push(item("&Typography…", "", Msg::Typography));
             }
             Menu::View if page => {
+                if self.book.is_some() {
+                    all.push(item("&Chapters", "F6", Msg::Chapters));
+                    let mut keep = item("Keep chapters &open", "", Msg::KeepChapters);
+                    keep.checked = Some(self.prefs.pinned);
+                    all.push(keep);
+                }
                 for (label, night) in [("Page: &Paper", false), ("Page: &Night", true)] {
                     let mut choice = item(label, "", Msg::Night(night));
                     choice.checked = Some(self.prefs.night == night);

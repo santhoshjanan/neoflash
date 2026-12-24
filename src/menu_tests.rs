@@ -80,7 +80,7 @@ fn seen(app: &App) -> String {
             app.dirty,
             // A command that is refused says so.
             app.refused.is_some(),
-            app.prefs.night,
+            (app.prefs.night, app.prefs.pinned, app.list_shown()),
             (app.font, app.size, app.indic, app.indic_size),
         )
     )
@@ -114,7 +114,15 @@ fn every_menu_command_works_or_is_absent() {
     assert_eq!(names(&app, File), ["New", "Open…", "← Bookshelf", "Exit"]);
     assert_eq!(names(&app, Edit), ["Copy", "Select all"]);
     assert_eq!(names(&app, Format), ["Typography…"]);
-    assert_eq!(names(&app, View), ["Page: Paper", "Page: Night"]);
+    assert_eq!(
+        names(&app, View),
+        [
+            "Chapters",
+            "Keep chapters open",
+            "Page: Paper",
+            "Page: Night"
+        ]
+    );
     assert_eq!(names(&app, Window), ["Minimize", "Maximize or restore"]);
     assert_eq!(names(&app, Help), ["Keyboard shortcuts", "About NeoFlash"]);
 
@@ -200,7 +208,9 @@ fn each_command_has_its_own_mnemonic_and_shows_its_shortcut() {
     let file = &model.menus[0].1;
     assert_eq!(file[0].text, "&New\tCtrl+N");
     assert_eq!(file[0].id, "&New");
+    // Paper and Night are the last two.
     let view = &model.menus[3].1;
+    let view = &view[view.len() - 2..];
     assert_eq!(
         (view[0].checked, view[1].checked),
         (Some(true), Some(false))

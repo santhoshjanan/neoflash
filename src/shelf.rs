@@ -74,7 +74,7 @@ fn explain(error: &io::Error) -> String {
 pub fn in_list(msg: &Msg) -> bool {
     matches!(
         msg,
-        Msg::OpenChapter(_) | Msg::AddAt(_) | Msg::Add(_) | Msg::AddCancel
+        Msg::OpenChapter(_) | Msg::AddAt(_) | Msg::Add(_) | Msg::AddCancel | Msg::KeepChapters
     )
 }
 impl App {
@@ -534,6 +534,12 @@ impl App {
                 add("Cancel", Msg::AddCancel);
                 return all;
             }
+            let keep = if self.prefs.pinned {
+                "• Keep open"
+            } else {
+                "Keep open"
+            };
+            add(keep, Msg::KeepChapters);
             let may_change = self.may_arrange();
             if may_change {
                 add(&self.place_name(None), Msg::AddAt(None));
@@ -580,6 +586,9 @@ impl App {
             self.focus = self.next_area(modifiers.shift());
             return self.settle();
         }
+        if on_page && key == Named::Escape {
+            self.close_peek();
+        }
         let Some(focus) = self.focus else {
             return self.settle();
         };
@@ -608,7 +617,8 @@ impl App {
                 _ => {}
             }
         }
-        // The arrow keys go from entry to entry, and Tab also stops at each +.
+        // The arrow keys go from entry to entry. Tab also stops at Keep open
+        // and at each +.
         let skips = !matches!(key, Named::Tab);
         let step = match key {
             Named::Tab if modifiers.shift() => area.len() - 1,
@@ -652,7 +662,7 @@ impl App {
         let entries = choices
             .iter()
             .any(|(_, msg)| matches!(msg, Msg::OpenChapter(_)));
-        while skips && entries && matches!(choices[focus].1, Msg::AddAt(_)) {
+        while skips && entries && matches!(choices[focus].1, Msg::AddAt(_) | Msg::KeepChapters) {
             focus = next(focus);
         }
         self.focus = Some(focus);

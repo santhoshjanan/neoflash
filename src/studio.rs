@@ -392,6 +392,18 @@ impl App {
         let focus = self.focus.filter(|_| self.ask.is_none())?;
         self.controls().into_iter().nth(focus).map(|(_, msg)| msg)
     }
+    // The list shows while it is kept open, while the pointer or the keyboard
+    // is in it, and while something in it is being dragged or added.
+    pub fn list_shown(&self) -> bool {
+        self.book.is_some()
+            && (self.prefs.pinned
+                || self.peek
+                || self.drag.is_some()
+                || self.adding.is_some()
+                || self
+                    .focused_control()
+                    .is_some_and(|msg| shelf::in_list(&msg)))
+    }
     pub fn chapter_list(&self) -> Option<Element<'_, Msg>> {
         let colours = self.paint();
         let open = self.book.as_ref()?;
@@ -405,7 +417,26 @@ impl App {
                         .on_exit(Msg::Edge(0))
                 }
             };
-            let head = container(text("Chapters").size(13).color(colours.soft)).padding([12, 22]);
+            let pinned = self.prefs.pinned;
+            let focused = matches!(self.focused_control(), Some(Msg::KeepChapters));
+            let keep = if pinned { "• Keep open" } else { "Keep open" };
+            let keep = button(text(keep).size(13).color(colours.soft))
+                .padding([4, 8])
+                .on_press(Msg::KeepChapters)
+                .style(move |theme, status| {
+                    let mut style = button::text(theme, status);
+                    if focused {
+                        style.border = iced::border::color(colours.ink).width(2).rounded(4);
+                    }
+                    style
+                });
+            let head = row![
+                text("Chapters").size(13).color(colours.soft),
+                space().width(Fill),
+                keep
+            ]
+            .align_y(iced::Center);
+            let head = container(head).padding([8, 14]);
             column![
                 edge(-1)(head.width(Fill).into()),
                 scrollable(self.rows(open)).id("chapters").height(Fill),
