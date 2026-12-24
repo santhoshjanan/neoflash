@@ -1,3 +1,5 @@
+// Until the Outline window uses them, in the next task.
+#![allow(dead_code)]
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod arrange;
 mod chapters;
@@ -11,6 +13,7 @@ mod menu;
 mod native_menu;
 mod neo;
 mod options;
+mod outline;
 mod own;
 mod recovery;
 mod session;

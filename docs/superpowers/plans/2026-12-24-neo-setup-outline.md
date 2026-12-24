@@ -164,8 +164,10 @@ Decided while building: a new line beside a gray line does not write on it, so o
 
 **Rules** Summaries are `chapterNotes[chapterId]` and `sectionNotes[chapterId]` of `{id, text}`, edited through the same history as chapter changes. A section with words has a gray line on the page, with `***` between sections, placed and removed as NEO's `syncGhosts` does. Written prose is never removed.
 
-- [ ] Failing tests: `summaries_written_by_neo_are_listed`, `a_new_section_adds_a_gray_line_to_the_page`, `removing_an_empty_section_never_removes_prose`, `outline_changes_undo_as_one_step`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `summaries_written_by_neo_are_listed`, `a_new_section_adds_a_gray_line_to_the_page`, `removing_an_empty_section_never_removes_prose`, `outline_changes_undo_as_one_step`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Decided while building: the gray line code is `src/ghosts.rs` and the operations `src/outline.rs`. Only an empty chapter line becomes a section, and its own sections go with it. A chapter with sections under it is not removed by Backspace. Operations from Task 30's list were tested here too.
 
 #### Task 30: The Outline window
 

@@ -14,7 +14,7 @@ fn caret((line, column): Place) -> Cursor {
     }
 }
 impl Obstacle {
-    fn reason(self) -> Option<String> {
+    pub fn reason(self) -> Option<String> {
         let reason = match self {
             Self::Title => "Clear the title first",
             Self::Notes => "This chapter has notes and cannot be joined yet",
@@ -121,7 +121,7 @@ impl App {
 
     // The page is saved, and the list is as it is on disk now. A changed order
     // ends the undo history, because its steps would no longer fit.
-    fn ready_to_arrange(&mut self) -> bool {
+    pub fn ready_to_arrange(&mut self) -> bool {
         if self.dirty && !self.save_book() {
             return false;
         }
@@ -163,7 +163,7 @@ impl App {
         }
         done
     }
-    fn apply_step(&mut self, step: &Step) -> bool {
+    pub fn apply_step(&mut self, step: &Step) -> bool {
         let Some(open) = &mut self.book else {
             return false;
         };

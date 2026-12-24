@@ -60,6 +60,15 @@ pub enum ListEdit {
         id: String,
         title: String,
     },
+    // An outline's summary of a chapter, and of its sections as NEO stores them.
+    Note {
+        id: String,
+        text: String,
+    },
+    Sections {
+        id: String,
+        list: Vec<Value>,
+    },
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Change {
@@ -592,6 +601,14 @@ impl Book {
                 id: id.clone(),
                 after: self.above(id),
             },
+            ListEdit::Note { id, .. } => ListEdit::Note {
+                id: id.clone(),
+                text: self.summary(id).into(),
+            },
+            ListEdit::Sections { id, .. } => ListEdit::Sections {
+                id: id.clone(),
+                list: self.sections(id),
+            },
             ListEdit::Title { id, .. } => ListEdit::Title {
                 id: id.clone(),
                 title: self.title_of(id).into(),
@@ -615,6 +632,31 @@ impl Book {
     // The title as it is stored. An unnumbered chapter shows it as its name.
     pub fn title_of(&self, id: &str) -> &str {
         self.meta["chapterTitles"][id].as_str().unwrap_or_default()
+    }
+    // What an outline says about this chapter, and about its sections.
+    pub fn summary(&self, id: &str) -> &str {
+        self.meta["chapterNotes"][id].as_str().unwrap_or_default()
+    }
+    pub fn sections(&self, id: &str) -> Vec<Value> {
+        let all = self.meta["sectionNotes"][id].as_array();
+        all.cloned().unwrap_or_default()
+    }
+    pub fn fresh_section(&self) -> String {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        self::id("sec", now.unwrap_or_default().as_millis(), 3)
+    }
+    // Whether an empty chapter may become a section, which takes its summary along.
+    pub fn may_fold(&self, id: &str) -> Result<(), Obstacle> {
+        let empty = |html| Chapter::parse(html).is_some_and(|chapter| chapter.is_empty());
+        if !self.title_of(id).trim().is_empty() {
+            Err(Obstacle::Title)
+        } else if !self.file_of(id).is_some_and(empty) {
+            Err(Obstacle::Words)
+        } else if self.has_marks(id) {
+            Err(Obstacle::Notes)
+        } else {
+            Ok(())
+        }
     }
     // Only an entry without words, title or notes may go.
     pub fn may_remove(&self, id: &str) -> Result<(), Obstacle> {
@@ -640,6 +682,16 @@ impl Book {
     }
     // Notes that NEO keeps outside the chapter. What cannot be read counts as a note.
     fn has_notes(&self, id: &str) -> bool {
+        let fresh = list(&self.dir).map(|(_, list)| list);
+        let meta = fresh.as_ref().unwrap_or(&self.meta);
+        let card = &meta["chapterNotes"][id];
+        let sections = &meta["sectionNotes"][id];
+        self.has_marks(id)
+            || neo::trimmed(card).is_some()
+            || sections.as_array().is_some_and(|all| !all.is_empty())
+    }
+    // The same without the outline: a notes page, flags and darlings.
+    fn has_marks(&self, id: &str) -> bool {
         let read = |name: String| -> Option<io::Result<Vec<u8>>> {
             let path = self.dir.join(name);
             match import::is_here(&path).and_then(|()| fs::read(&path)) {
@@ -662,14 +714,7 @@ impl Book {
                 all.is_none_or(|all| all.iter().any(|note| note["chapterId"] == id))
             })
         };
-        let fresh = list(&self.dir).map(|(_, list)| list);
-        let meta = fresh.as_ref().unwrap_or(&self.meta);
-        let card = &meta["chapterNotes"][id];
-        let sections = &meta["sectionNotes"][id];
-        page || mark("stickies.json")
-            || mark("darlings.json")
-            || neo::trimmed(card).is_some()
-            || sections.as_array().is_some_and(|all| !all.is_empty())
+        page || mark("stickies.json") || mark("darlings.json")
     }
     // The first words of a new copyright page, as in NEO.
     pub fn copyright(&self) -> String {
@@ -725,6 +770,20 @@ fn apply(meta: &mut Value, edit: &ListEdit) -> io::Result<()> {
         ListEdit::Title { id, title } => {
             let title = Some(&title[..]).filter(|title| !title.trim().is_empty());
             set(meta, "chapterTitles", id, title);
+            return Ok(());
+        }
+        ListEdit::Note { id, text } => {
+            let text = Some(&text[..]).filter(|text| !text.is_empty());
+            set(meta, "chapterNotes", id, text);
+            return Ok(());
+        }
+        ListEdit::Sections { id, list } => {
+            if list.is_empty() {
+                set(meta, "sectionNotes", id, None);
+            } else {
+                set(meta, "sectionNotes", id, Some(""));
+                meta["sectionNotes"][id] = list.clone().into();
+            }
             return Ok(());
         }
         ListEdit::Insert { id, after, .. } | ListEdit::Move { id, after } => (id, Some(after)),

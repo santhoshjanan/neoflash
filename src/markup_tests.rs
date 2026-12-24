@@ -739,3 +739,43 @@ fn ghost_lines_are_not_counted() {
     assert_eq!(read(&format!("<p>one two</p>{NOTE}")).words(), 2);
     assert!(read(NOTE).is_empty());
 }
+#[test]
+fn gray_lines_take_the_places_neo_gives_them() {
+    let notes = |all: &[(&str, &str)]| -> Vec<(String, String)> {
+        let own = all.iter().map(|(a, b)| (a.to_string(), b.to_string()));
+        own.collect()
+    };
+    let gray =
+        |id: &str, words: &str| format!("<p class=\"ghost\" data-sec-id=\"{id}\">{words}</p>");
+    let pause = |id: &str| format!("<p class=\"scene-break\" data-sec-brk=\"{id}\">***</p>");
+    // A note that comes before a section already on the page goes above it.
+    let one = read("").with_notes(&notes(&[("b", "B & <b>")])).unwrap();
+    let b = gray("b", "B &amp; &lt;b&gt;");
+    assert!(one.html().ends_with(&b), "{}", one.html());
+    let two = one
+        .with_notes(&notes(&[("a", "A"), ("b", "B & <b>")]))
+        .unwrap();
+    assert!(
+        two.html()
+            .starts_with(&format!("{}{}", gray("a", "A"), pause("a")))
+    );
+    assert!(two.html().ends_with(&b));
+    // Above a section with a break of its own, the new one brings its break too.
+    let start = read(&format!("<p>x</p>{}{}", pause("c"), gray("c", "C")));
+    let both = start.with_notes(&notes(&[("a", "A"), ("c", "C")])).unwrap();
+    let order = format!(
+        "<p>x</p>{}{}{}{}",
+        pause("a"),
+        gray("a", "A"),
+        pause("c"),
+        gray("c", "C")
+    );
+    assert_eq!(both.html(), order);
+    // The first line's break leaves with it, and a page is never left without a line.
+    let top = read(&format!("{}{}<p>y</p>", gray("a", "A"), pause("a")));
+    assert_eq!(top.with_notes(&[]).unwrap().html(), "<p>y</p>");
+    let alone = read(&gray("a", "A"));
+    assert_eq!(alone.with_notes(&[]).unwrap().html(), "<p><br></p>");
+    assert!(!alone.has_written("a"));
+    assert!(read("<p data-sec-id=\"a\">mine</p>").has_written("a"));
+}

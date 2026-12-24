@@ -971,6 +971,8 @@ impl Chapter {
         self.counted().unicode_words().count()
     }
 }
+#[path = "ghosts.rs"]
+mod ghosts;
 #[cfg(test)]
 #[path = "markup_tests.rs"]
 mod tests;
