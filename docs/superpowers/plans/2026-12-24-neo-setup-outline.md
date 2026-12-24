@@ -182,7 +182,9 @@ Decided while building: Outline is a window over the page, showing nine lines ar
 
 #### Task 31: Accept and record 0.11.0
 
-- [ ] Set the version, run `./check.ps1`, build, try the app by keys, read the library with NEO's own code, record.
+- [x] Set the version, run `./check.ps1`, build, try the app by keys, read the library with NEO's own code, record.
+
+[Results](../../design/review.md#n4-build-2-native-results--24-december-2026). The writer has not yet tried 0.11.0.
 
 ## Not in N4
 

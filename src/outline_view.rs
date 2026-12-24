@@ -71,7 +71,7 @@ impl App {
         if let Some(why) = &self.refused {
             all.push(text(why.clone()).size(13).color(ink).into());
         }
-        let hint = "Enter adds a chapter · Tab makes a section · Shift+Tab makes it a chapter · Backspace removes an empty line";
+        let hint = "Enter adds a chapter · Tab makes an empty chapter a section, or adds one below a section · Shift+Tab makes it a chapter · Backspace removes an empty line";
         all.push(column![text(hint).size(12).color(faint)].into());
         all
     }

@@ -24,12 +24,19 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book, or **Try bilingual sample** to create a disposable draft. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Outline in 0.11.0
+
+- View, then **Outline**, gives a line for each chapter, with lettered section lines below it. Escape returns to the page.
+- Enter adds a chapter. Tab adds a section below a section, or makes an empty chapter a section of the one above. Shift+Tab makes a section a chapter. Backspace removes an empty line. Ctrl+Z undoes.
+- A section with words puts a gray line on the page, with `***` between sections. Type on it and it becomes your prose. Gray lines are never counted as words.
+- An Architect’s new book opens in Outline.
+
 ## Start a book in 0.10.0
 
 - **New book** (Bookshelf, File → New or Ctrl+N) makes a book with one chapter in `NeoFlash\My Library` in your home folder. It is in NEO’s format.
 - The first time, NeoFlash asks for your name, a pen name, Explorer or Architect, and fonts. **Skip setup** is always there.
 - File → **Title and author…** names the book.
-- File → **Options…** chooses what new books open to. The outline itself is not built yet.
+- File → **Options…** chooses what new books open to.
 
 ## A quieter studio in 0.9.0
 
@@ -96,7 +103,7 @@ Ctrl+N starts a book, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves 
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup, chapters, menu, options, own, session, setup and theme code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup, chapters, ghosts, menu, options, outline, own, session, setup and theme code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. A book of 95,000 words with one 20,000-word chapter was [measured](docs/design/review.md#n3-part-1-native-results--24-december-2026). A single text file of that length was not.
 

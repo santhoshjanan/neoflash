@@ -639,3 +639,31 @@ Start a book, first-run setup, title and author, and Options, built as 0.10.0. B
 **Seen and not changed** Once, a thin line showed near the foot of the page behind Options. It did not show on the next try. The text fields in setup are light on the dark Bookshelf.
 
 **Not tried by hand** A failed save during setup, a failed New book, Skip, Escape in setup, Ctrl+N, a Malayalam title or name, a real Malayalam keyboard, the mouse, a window smaller than the default, 150% scaling, a screen reader, opening the library in the NEO app itself, macOS and Linux.
+
+## N4 Build 2 native results · 24 December 2026
+
+Outline, built as 0.11.0 while the writer was away. The writer has not tried it.
+
+**Size and memory** The program is 5,192,704 bytes. 0.10.0 was 5,108,736. Working set with a small book: 25.9 to 27.2 MB.
+
+**Automated** 306 tests pass, and one more runs only for acceptance. Clippy reports nothing. `check.ps1` now also holds ghosts and outline to 95%.
+
+**How it was tried** The real app window with the disposable library from Build 1. Keys were posted to that window only.
+
+| Check | Result |
+|---|---|
+| View, then Outline | Pass. It opened on the chapter on the page. |
+| Tab on a chapter with writing | Pass. Refused, with the reason. |
+| Enter, then Tab, twice, with words | Pass. Two sections, each a gray line under `***`, not counted. |
+| Type on a gray line | Pass. It became the writer’s own words and was counted. |
+| Empty a section’s line and press Backspace again | Pass. Its gray line and `***` left. The written words stayed. |
+| Close and start again | Pass. |
+| The library read with NEO’s own code | Pass. Three chapters, and nothing changed on reading. |
+| A new book for an Architect | Pass. It opened in Outline. |
+| Help, then About | Pass. Version 0.11.0. |
+
+**Seen and not changed** A thin light line sometimes shows near the foot of the page behind a window such as Outline or Options. It looks like a drawing fault, and its cause was not found.
+
+**Not tried by hand** Shift+Tab, Ctrl+Z and Ctrl+Y in Outline (keys with modifiers cannot be posted to a window; the tests cover them), the mouse, a long outline, a Malayalam summary, a real Malayalam keyboard, Night, a smaller window, 150% scaling, a screen reader, opening the book in the NEO app itself.
+
+**Differences from NEO** Outline is a window over the page, not a tab. It shows nine lines around the one being written. Enter always adds below. There are no cards, and a pasted list is not split into lines.
