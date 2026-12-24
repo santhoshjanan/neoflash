@@ -71,14 +71,14 @@ Evidence: [notes](t3-notes.png), [Darlings](t3-darlings.png), [empty Darlings](t
 
 ### Choices made while building T3
 
-These fill gaps in the approved description. The writer has not reviewed them separately.
+These fill gaps in the approved description. The writer approved them on 23 December 2026.
 
 - Restoring one chapter also brings back its old title. NEO keeps the current title.
 - Restoring one chapter keeps sections added to it later. Restoring the whole book removes their writing and keeps only their titles and summaries. The safety snapshot holds the writing.
 - Notes stay reachable when their chapter becomes a section or leaves the book.
 - Snapshots also store Outline summaries. They are used only when a chapter returns to the book, so its summary returns too.
 
-Labels awaiting approval: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.
+Labels approved on 23 December 2026: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.
 
 ### Not covered by T3
 

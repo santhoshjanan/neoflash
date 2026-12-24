@@ -41,6 +41,8 @@ Approved on 23 December 2026: Open…, Import…, Locate…, Remove from Bookshe
 
 Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
+Approved with T3 on 23 December 2026: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.

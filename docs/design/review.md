@@ -191,3 +191,66 @@ Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at
 Found and fixed while rehearsing: restoring one chapter emptied a chapter that had since been joined into it, and the question did not mention sections that would move.
 
 Not tested: dragging with a real mouse (the drop was simulated), a real input method, 150% system scaling, a screen reader and native behavior. Snapshots and saving are simulated in the page.
+
+## T4 review evidence · 23 December 2026
+
+Mockup only, before any T4 edits. Built-in browser at 780 × 600. NEO behavior was read from the pinned source, not run.
+
+**Failing check (O1)** Turning off Chapter notes pages must not hide notes a writer already has. This cannot be tried. The File menu has no Options item, `options.html` does not exist, and Notes always lists every chapter.
+
+| Case | Result |
+|---|---|
+| The twelve feature groups in `app/core.js` | None present. Chapter notes always behave as if on. |
+| Writing settings | Absent |
+| Language and size settings | Absent. Format → Larger text changes the page text only. |
+| Failed settings save | Absent |
+
+**NEO findings that affect the design**
+
+- Features are off in a new library. A feature that is off hides its menu items, keys and right-click choices, but anything a book already holds still shows (`app/core.js` FEATURES).
+- Each change applies at once and is saved with the library. If that save fails, NEO shows nothing (`app/options.js`, `app/core.js` writeLibrary).
+- Turn all on includes Vim keys, which change how the keyboard types.
+- Chapter titles only appears when More exports is on, but not until Options is opened again.
+- Changing Count recounts everything at once without asking. Goals and past days keep their old numbers (`app/core.js` countUnitChanged).
+- A dictionary that will not load leaves the previous language in place. A cancelled picker changes nothing (`app/spellcheck.js` changeSpellLanguage).
+- Vim keys, Non-breaking marks and Interface size are remembered per device. The feature list follows the library (`app/core.js` DEVICE_LOOK).
+- On an older library, Show More Features decides whether every feature starts on or off. Vim stays off unless the writer had chosen it (setupFeatures).
+- Ctrl+, opens Goals. Options has no shortcut (`main.js`).
+
+## T4 proposed design · awaiting approval
+
+**The window (O1–O4)**
+
+- File → Options… opens one scrolling window with Features, Writing, and Language and size. Done stays visible at the bottom.
+- Each change applies and saves at once. Done and Escape both close and keep changes. While Malayalam is being composed, Escape belongs to the keyboard.
+- Tab stays inside the window. Closing returns to where you were writing.
+- If a change cannot be saved, it stays in effect and the window says "Not saved" with Retry. The message stays in the studio if the window is closed.
+
+**Features (O1)**
+
+- The twelve groups each have a checkbox and one line of explanation. All start off in a new library.
+- Turn all on leaves Vim keys alone, because they change how typing works. Vim is turned on by itself. Turn all off includes it.
+- Turning a feature off hides ways to add more. Anything already in a book stays visible and editable. With Chapter notes pages off, chapters that have notes stay in the Notes list.
+- Painted covers explains that turning it on sends nothing. The rest of that feature stays in its own review.
+- The walkthrough shows all twelve. The Rust app will show a group only once it works.
+
+**Writing (O2)**
+
+- Markdown emphasis, Non-breaking marks, New books open to, and Count. Press and hold for accents appears only on a Mac.
+- New books open to offers "Explorer: blank page" and "Architect: outline first". Existing books do not change.
+- Changing Count between words and characters asks first when there is a goal, past progress or a running sprint. It explains that those numbers stay as they are. Cancel keeps the old unit.
+- Chapter titles only appears as soon as More exports is turned on.
+
+**Language and size (O3)**
+
+- Interface language appears only when there is more than one to choose.
+- Spellcheck language, with Add… for a dictionary. Cancelling keeps the previous choice. Show folder appears once a dictionary has been added.
+- Interface size has smaller, larger and Reset. It never changes the English or Indic text size on the page.
+
+**Older libraries (O4)**
+
+- An imported library keeps the features it was using. Settings NeoFlash does not know are left untouched. Only the working copy is changed.
+
+**Differences from NEO** Turn all on skips Vim, changing Count can ask first, Chapter titles only appears at once, and a failed save is shown.
+
+**Left for later** What each feature does once it is on, Goals (T5), Painted covers C1–C5, and real migration of older libraries.

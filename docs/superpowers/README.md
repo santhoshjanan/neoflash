@@ -1,6 +1,6 @@
 # NeoFlash delivery process
 
-**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built and approved. T3, Notes, Darlings and Snapshots, is also built. Next is the writer's look at it, then T4. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
+**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built and approved. T3, Notes, Darlings and Snapshots, is also built and approved. T4, Options, has been reviewed and its design awaits approval. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
 
 ### Handoff for the next session
 
@@ -9,8 +9,8 @@
 - **T1 progress** Built the approved states in `docs/design/launch.js`, `index.html`, `shelf.js` and `shelf.css`. Routes and expected results are in [the walkthrough](../design/walkthrough.md), and checks are in [the T1 results](../design/review.md#t1-walkthrough-results--23-december-2026). Rust code is unchanged.
 - **T2 progress** Built `docs/design/studio.html`, `studio.css` and `studio.js`. Checks are in [the T2 results](../design/review.md#t2-walkthrough-results--23-december-2026). Rust code is unchanged, so native checks were not rerun.
 - **T3 progress** Extended the same three studio files with Notes, Darlings and Snapshots. Checks are in [the T3 results](../design/review.md#t3-walkthrough-results--23-december-2026). Rust code is unchanged, so native checks were not rerun.
-- **Pending decisions** The four choices and labels listed under T3 in [the walkthrough](../design/walkthrough.md#choices-made-while-building-t3). Painted covers C1–C5, the last open T1 step, is held for a separate review. The rest of the spec is not approved.
-- **Next action** Collect the writer's notes on T3. Then review T4, Options, and get its design approved before building it. Keep N1 for after the visual walkthroughs.
+- **Pending decisions** The [T4 proposed design](../design/review.md#t4-proposed-design--awaiting-approval). Painted covers C1–C5, the last open T1 step, is held for a separate review. The rest of the spec is not approved.
+- **Next action** After the writer approves the T4 design, build `docs/design/options.html`, `options.js` and `dialogs.css` as the plan describes. Only the first T4 step, the comparison and failing case, is done. Keep N1 for after the visual walkthroughs.
 - **Repository** The workspace root is now its own Git repository on `master`, with no remote. `target/` and `reference/` are ignored. Recreate the pinned NEO checkout from [discovery](../discovery.md). The nested reference keeps its own history.
 - **Environment** PowerShell 7 was not installed on this machine. `check.ps1` passed under Windows PowerShell 5.1 on a fresh clone of the baseline commit, with 38 tests and 88.21% line coverage.
 - **Instructions** [Shared agent instructions](../../AGENTS.md) and [Claude entry point](../../CLAUDE.md) point here. Check local edits before starting.
@@ -35,6 +35,7 @@
 | 2026-12-23 | T2: W1–W3 | Approve the studio, chapter list and Outline behavior for the walkthrough. | Keep writing quiet and protect text through structural edits. |
 | 2026-12-23 | T2 labels and choices | Approve the seven labels and three choices listed in the walkthrough. | Sections stay with their promoted chapter, titled entries are protected, and small Malayalam text stays readable. |
 | 2026-12-23 | T3: W4–W6 | Approve Notes, Darlings and Snapshots for the walkthrough. Ask before uncertain restores, and let Ctrl+S save and take a snapshot. | Text is never moved, replaced or deleted without a way back. |
+| 2026-12-23 | T3 labels and choices | Approve the seven labels and four choices listed in the walkthrough. Ctrl+S in library books saves and takes a snapshot, replacing the snapshot-only plan. Plain text files still only save. | Later work and notes survive a restore, and one key protects both the file and its history. |
 
 ## Upstream review
 
