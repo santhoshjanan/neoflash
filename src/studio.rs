@@ -25,8 +25,13 @@ pub struct OpenBook {
     pub visited: BTreeMap<String, Editor>,
     // The words of each writing day.
     pub tally: Tally,
+    // A goal for this book that could not be saved.
+    pub unsaved_goal: Option<u64>,
 }
 impl OpenBook {
+    pub fn goal(&self) -> u64 {
+        self.unsaved_goal.unwrap_or(self.book.goal())
+    }
     // A chapter whose last change is not in its file yet.
     pub fn show_unsaved(&mut self, id: &str, saved: String) {
         self.current = id.into();
@@ -172,10 +177,12 @@ impl App {
         let history = std::mem::take(&mut self.history);
         let fits = |o: &OpenBook| book.is_still(&o.book, history.chapters());
         let history = before.as_ref().is_some_and(fits).then_some(history);
+        let mut unsaved_goal = None;
         let (mut visited, mut place, mut tally) = (BTreeMap::new(), None, Tally::of(&book));
         if let Some(mut open) = before {
             visited = std::mem::take(&mut open.visited);
             tally = std::mem::take(&mut open.tally).reopened(&book);
+            unsaved_goal = open.unsaved_goal;
             if open.why.is_none() {
                 visited.insert(open.current.clone(), std::mem::take(&mut self.editor));
             }
@@ -207,12 +214,16 @@ impl App {
             why: Some("Reading only · This book has no chapters yet.".into()),
             visited,
             tally,
+            unsaved_goal,
         });
         if let Some((id, paragraph, offset)) = place {
             self.load(&id, (paragraph, offset));
         }
         if let Some((_, line, column)) = kept {
             self.move_caret(line, column);
+        }
+        if self.goals_failed.is_some() {
+            self.save_goals();
         }
         // A new book opens on its title page.
         if self.book.as_ref().is_some_and(|o| o.current.is_empty()) && self.may_front() {
@@ -323,6 +334,7 @@ impl App {
                     visited: BTreeMap::new(),
                     // The words that were not saved are still to be counted.
                     tally,
+                    unsaved_goal: None,
                 });
             }
             _ => {
@@ -757,4 +769,4 @@ impl Entry {
 
 #[cfg(test)]
 #[path = "studio_tests.rs"]
-mod tests;
+pub mod tests;

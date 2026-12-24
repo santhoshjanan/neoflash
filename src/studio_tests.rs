@@ -420,6 +420,8 @@ fn the_chapter_list_works_from_the_keyboard() {
     assert_eq!(focused(&app), "Title");
     // The controls and the list each go round on their own.
     let _ = app.update(Msg::Key(Key::Named(Named::Tab), Modifiers::SHIFT, false));
+    assert_eq!(focused(&app), "0 today");
+    press(&mut app, Named::Tab);
     assert_eq!(focused(&app), "Title");
     back(&mut app);
     assert_eq!(focused(&app), "2 · The Ferry");
@@ -1481,11 +1483,11 @@ fn a_pinned_list_stays_after_a_restart() {
     let desk = Desk::new();
     let (mut app, id, _) = imported(&desk);
     read(&mut app, id, "book-salt");
-    assert_eq!(labels(&app)[1], "Keep open");
+    assert_eq!(labels(&app)[2], "Keep open");
     let still = text_bounds(&app);
     let _ = app.update(Msg::Chosen("Keep chapters &open".into()));
     assert!(app.list_shown() && text_bounds(&app) != still);
-    assert_eq!(labels(&app)[1], "• Keep open");
+    assert_eq!(labels(&app)[2], "• Keep open");
     type_in(&mut app, "x");
     press(&mut app, Named::Escape);
     peek(&mut app, false);
@@ -1543,7 +1545,7 @@ fn the_list_is_arranged_the_same_pinned_or_not() {
 }
 
 // The words drawn on the page's window, whatever their colour.
-fn drawn(app: &App) -> Vec<String> {
+pub fn drawn(app: &App) -> Vec<String> {
     use iced::advanced::{layout, renderer::Headless, widget};
     struct Words(Vec<String>);
     impl widget::Operation for Words {

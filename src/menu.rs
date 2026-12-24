@@ -38,6 +38,7 @@ pub const KEYS: &[(&str, &str)] = &[
         "Cut, copy, paste, select all",
     ),
     ("Ctrl+B, Ctrl+I", "Bold, italic"),
+    ("Ctrl+,", "Goals"),
     ("Alt+Up, Alt+Down", "Move a chapter in the list"),
 ];
 
@@ -115,6 +116,9 @@ impl App {
                     all.push(item("← &Bookshelf", "", Msg::Shelf));
                 } else if self.settings_dir.is_some() {
                     all.push(item("&Import…", "", Msg::Import));
+                }
+                if self.own_home.is_some() || page && self.book.is_some() {
+                    all.push(item("&Goals…", "Ctrl+,", Msg::Goals));
                 }
                 if self.own_home.is_some() {
                     all.push(item("O&ptions…", "", Msg::Options));

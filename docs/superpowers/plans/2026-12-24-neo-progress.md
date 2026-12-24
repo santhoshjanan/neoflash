@@ -157,8 +157,12 @@ Saving a chapter now also changes `book.json` and `book.json.bak`. `tools/check-
 - Valid changes are saved at once. Done, Escape and a click outside keep them. A failed save shows "Goals not saved" with Retry, and the message stays in the studio until a Retry works.
 - Tab and Shift+Tab go round. Earlier and Later change Day ends at. Past days are never rewritten.
 
-- [ ] Failing tests: `goals_open_from_the_menu_the_key_and_the_counter`, `without_a_book_only_the_daily_goal_shows`, `a_wrong_target_is_said_and_not_kept` (−5, 1.5, "abc", then "80,000"), `percent_stops_at_a_hundred`, `changing_the_day_end_rewrites_no_day`, `a_goal_that_cannot_be_saved_offers_retry`, `the_counter_hides_while_typing_without_moving_the_text`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `goals_open_from_the_menu_the_key_and_the_counter`, `without_a_book_only_the_daily_goal_shows`, `a_wrong_target_is_said_and_not_kept` (−5, 1.5, "abc", then "80,000"), `percent_stops_at_a_hundred`, `changing_the_day_end_rewrites_no_day`, `a_goal_that_cannot_be_saved_offers_retry`, `the_counter_hides_while_typing_without_moving_the_text`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Built on 24 December 2026. Fifteen tests; ten of the first twelve failed first, and the other two only guard against writing. 375 tests pass on Windows and 368 in Ubuntu. Tried by keys in the running Windows app with a disposable home: the message beside a wrong goal, both goals, the day's end, the counter hiding while typing, F6, and a restart. The `Ctrl+,` key and a failed save are covered by tests only.
+
+`target` returns an `Option`, since the only error is "not a goal". Goals takes up to eight digits. The counter takes the accent colour once the daily goal is reached. Only a setting the writer changed is written. A failed save also shows on the Bookshelf with Retry, and is tried again on leaving or changing the book. A goal typed wrongly and closed says "Daily goal stays 250." or "Book goal is still off." in the footer.
 
 ### Task 40: Accept and record 0.12.0
 

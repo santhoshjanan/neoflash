@@ -107,12 +107,15 @@ fn every_menu_command_works_or_is_absent() {
     let (_desk, app) = page(Kind::Book, State::Undone);
     assert_eq!(
         names(&app, File),
-        ["New", "Open…", "Save", "← Bookshelf", "Exit"]
+        ["New", "Open…", "Save", "← Bookshelf", "Goals…", "Exit"]
     );
     assert_eq!(names(&app, Edit), ["Redo", "Paste", "Select all"]);
     assert_eq!(names(&app, Format), ["Bold", "Italic", "Typography…"]);
     let (_desk, app) = page(Kind::Locked, State::Selected);
-    assert_eq!(names(&app, File), ["New", "Open…", "← Bookshelf", "Exit"]);
+    assert_eq!(
+        names(&app, File),
+        ["New", "Open…", "← Bookshelf", "Goals…", "Exit"]
+    );
     assert_eq!(names(&app, Edit), ["Copy", "Select all"]);
     assert_eq!(names(&app, Format), ["Typography…"]);
     assert_eq!(

@@ -150,6 +150,7 @@ impl App {
         }
         match self.ask {
             Some(Ask::Outline { .. }) => Some("outline-line"),
+            Some(Ask::Goals { .. }) => self.goal_field(),
             Some(Ask::Setup { looks: false, .. }) => {
                 ["setup-author", "setup-pen"].get(self.focus?).copied()
             }
@@ -157,6 +158,9 @@ impl App {
         }
     }
     pub fn type_field(&mut self, at: usize, text: String) {
+        if matches!(self.ask, Some(Ask::Goals { .. })) {
+            return self.type_goal(at, text);
+        }
         match &mut self.ask {
             Some(Ask::Outline { words, emptied, .. }) => {
                 *emptied = text.is_empty() && !words.is_empty();

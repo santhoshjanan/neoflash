@@ -619,6 +619,18 @@ impl Book {
         write(&self.dir.join("book.json.bak"), old, at)?;
         write(&self.dir.join("book.json"), new.as_bytes(), at)
     }
+    // How many words the writer wants the book to have. None is 0.
+    pub fn goal(&self) -> u64 {
+        self.meta["wordGoal"].as_u64().unwrap_or(0)
+    }
+    pub fn keep_goal(&mut self, goal: u64) -> io::Result<()> {
+        self.ready()?;
+        let (old, mut meta) = list(&self.dir)?;
+        meta["wordGoal"] = goal.into();
+        self.write_list(&old, &meta, &mut |_| Ok(()))?;
+        self.meta["wordGoal"] = goal.into();
+        Ok(())
+    }
     // How much was written on each day. A damaged entry counts as none.
     pub fn days(&self) -> BTreeMap<i64, Day> {
         let all = self.meta["dailyCounts"].as_object().into_iter().flatten();

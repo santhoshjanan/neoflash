@@ -31,6 +31,7 @@ mod typography;
 use arrange::{Drag, Naming};
 use document::Document;
 mod front;
+mod goals;
 mod setup;
 mod setup_view;
 use editor::Editor;
@@ -178,6 +179,9 @@ enum Msg {
     SetupSkip,
     SetupDone,
     Options,
+    Goals,
+    // Moves the hour that ends a day, later or earlier.
+    DayEnds(bool),
     // Whether new books open to the outline.
     WritingStyle(bool),
     Outline(outline::Act),
@@ -227,6 +231,11 @@ struct App {
     // The local date and hour, which tests set, and the hour that ends a day.
     clock: fn() -> Now,
     day_ends: u8,
+    // How much to write in a day, in every book. None when it is 0.
+    daily_goal: u64,
+    // Whether that or the day's end still has to be saved, and why it was not.
+    goals_unsaved: bool,
+    goals_failed: Option<String>,
     // How many outline changes were made, to know whether a save made one.
     steps: usize,
     // How often Enter was pressed in a row, and whether it is still down.
@@ -299,6 +308,9 @@ impl Default for App {
             history: History::default(),
             clock: clock::now,
             day_ends: 0,
+            daily_goal: 0,
+            goals_unsaved: false,
+            goals_failed: None,
             steps: 0,
             run: 0,
             enter_down: false,
@@ -356,6 +368,7 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
             "s" => Msg::Save,
             "n" => Msg::New,
             "o" => Msg::Open,
+            "," => Msg::Goals,
             _ => return known_binding(key),
         };
         return Some(text_editor::Binding::Custom(msg));
@@ -410,6 +423,7 @@ impl App {
             app.own_home = import::home().ok();
             app.drawn = menu_bar::NEEDED;
             app.welcome();
+            app.load_goals();
             // Words brought back after a crash are counted now.
             app.count(progress::Change::Typed);
         }
@@ -745,6 +759,9 @@ impl App {
             Msg::New | Msg::Sample | Msg::Open | Msg::Shelf | Msg::Close
         ) {
             self.keep_days();
+            if self.goals_failed.is_some() {
+                self.save_goals();
+            }
         }
         let changes = matches!(
             msg,
@@ -900,6 +917,8 @@ impl App {
             Msg::SetupSkip => self.finish_setup(true),
             Msg::SetupDone => self.finish_setup(false),
             Msg::Options => self.ask_options(),
+            Msg::Goals => self.ask_goals(),
+            Msg::DayEnds(later) => self.move_day_end(later),
             Msg::WritingStyle(architect) => self.set_writing_style(architect),
             Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Font(f) => self.font = f,
@@ -934,6 +953,9 @@ impl App {
             }
             Msg::Retry => {
                 self.retry_list();
+                if self.goals_failed.is_some() {
+                    self.save_goals();
+                }
                 if self.lost.is_some() {
                     self.find_lost();
                 } else if self.failed.is_some() {
@@ -1120,6 +1142,12 @@ impl App {
                 ..Default::default()
             });
         let words = self.words();
+        let counter = in_book.then(|| {
+            let at = choices
+                .iter()
+                .position(|(_, msg)| matches!(msg, Msg::Goals));
+            self.counter_view(at.is_some() && at == focus, quiet)
+        });
         // What is not the save state or the word count is not seen while quiet.
         let shade = move |colour: Color| if quiet { Color::TRANSPARENT } else { colour };
         let bottom =
@@ -1139,6 +1167,9 @@ impl App {
                 self.shelf_problem
                     .as_ref()
                     .map(|_| text("Bookshelf not saved").size(13).color(colours.accent)),
+                self.goals_failed
+                    .as_ref()
+                    .map(|_| text("Goals not saved").size(13).color(colours.accent)),
                 choices
                     .iter()
                     .any(|(_, msg)| matches!(msg, Msg::Retry))
@@ -1154,6 +1185,7 @@ impl App {
                         })
                         .on_press_maybe((!quiet).then_some(Msg::Sample))
                 }),
+                counter,
                 text("·").color(shade(colours.soft)),
                 text(format!(
                     "{words} {}",

@@ -1,0 +1,277 @@
+// Goals: how much to write in a day and in a book, and when a day ends.
+// Follows reference/neo at d01b351, app/spellcheck.js openStats (MIT, Hugh Howey).
+use super::*;
+use iced::widget::{column, text_input};
+use shelf::{Look, plain};
+
+const FIELDS: [&str; 2] = ["goal-daily", "goal-book"];
+const LABELS: [&str; 2] = ["Daily goal", "Book goal"];
+
+// A whole number, or 0 for a blank, which is no goal. None for anything else.
+pub fn target(typed: &str) -> Option<u64> {
+    let digits: String = typed
+        .chars()
+        .filter(|c| *c != ',' && !c.is_whitespace())
+        .collect();
+    let plain = digits.len() <= 8 && digits.bytes().all(|b| b.is_ascii_digit());
+    match &digits[..] {
+        "" => Some(0),
+        digits if plain => digits.parse().ok(),
+        _ => None,
+    }
+}
+// 80000 as 80,000.
+pub fn figure(number: u64) -> String {
+    let digits = number.to_string();
+    let mut out = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+fn percent(total: usize, goal: u64) -> String {
+    if goal == 0 {
+        return "—".into();
+    }
+    let whole = (200 * total as u64 + goal) / (2 * goal);
+    format!("{}%", whole.min(100))
+}
+fn hour_name(hour: u8) -> String {
+    match hour {
+        0 => "midnight".into(),
+        12 => "noon".into(),
+        1..12 => format!("{hour} am"),
+        _ => format!("{} pm", hour - 12),
+    }
+}
+
+impl App {
+    // The daily goal and the end of a day, from NeoFlash's own library.
+    pub fn load_goals(&mut self) {
+        let home = self.own_home.as_ref().filter(|_| !self.goals_unsaved);
+        let Some(seed) = home.and_then(|home| neo::json(&home.join(own::FOLDER), "library.json"))
+        else {
+            return;
+        };
+        let number = |key: &str, most| seed[key].as_u64().filter(|n| *n <= most).unwrap_or(0);
+        self.daily_goal = number("dailyGoal", 99_999_999);
+        self.day_ends = number("dayEndsAt", 23) as u8;
+    }
+    // The book that Goals is about. On the Bookshelf there is none.
+    fn goal_book(&self) -> Option<&OpenBook> {
+        self.book.as_ref().filter(|_| self.screen == Screen::Page)
+    }
+    pub fn ask_goals(&mut self) {
+        if self.ask.is_some() {
+            return;
+        }
+        self.load_goals();
+        self.refused = None;
+        let shown = |goal: u64| match goal {
+            0 => String::new(),
+            goal => figure(goal),
+        };
+        let book = self.goal_book().map_or(0, OpenBook::goal);
+        self.ask = Some(Ask::Goals {
+            typed: [shown(self.daily_goal), shown(book)],
+            back: self.focus,
+        });
+        self.focus = Some(0);
+    }
+    pub fn goal_choices(&self) -> Vec<(String, Msg)> {
+        let own = |label: &str, msg| (label.to_owned(), msg);
+        let fields = LABELS.iter().take(self.goal_fields());
+        let mut all: Vec<_> = fields.map(|label| own(label, Msg::Stay)).collect();
+        all.push(own("Earlier", Msg::DayEnds(false)));
+        all.push(own("Later", Msg::DayEnds(true)));
+        if self.goals_failed.is_some() {
+            all.push(own("Retry", Msg::Retry));
+        }
+        all.push(own("Done", Msg::Stay));
+        all
+    }
+    fn goal_fields(&self) -> usize {
+        1 + usize::from(self.goal_book().is_some())
+    }
+    // The field that has the keyboard.
+    pub fn goal_field(&self) -> Option<&'static str> {
+        let at = self.focus.filter(|at| *at < self.goal_fields())?;
+        Some(FIELDS[at])
+    }
+    // A valid goal is kept at once. Another one leaves the last valid goal.
+    pub fn type_goal(&mut self, at: usize, words: String) {
+        let goal = target(&words);
+        if let Some(Ask::Goals { typed, .. }) = &mut self.ask {
+            typed[at] = words;
+        }
+        self.focus = Some(at);
+        match (at, goal) {
+            (_, None) => return,
+            (0, Some(goal)) => {
+                if goal == self.daily_goal {
+                    return;
+                }
+                self.daily_goal = goal;
+                self.goals_unsaved = true;
+            }
+            (_, Some(goal)) => match &mut self.book {
+                Some(open) if open.goal() != goal => open.unsaved_goal = Some(goal),
+                _ => return,
+            },
+        }
+        self.save_goals();
+    }
+    // The hours go round. Days that are over keep their words.
+    pub fn move_day_end(&mut self, later: bool) {
+        self.day_ends = (self.day_ends + if later { 1 } else { 23 }) % 24;
+        self.goals_unsaved = true;
+        self.save_goals();
+    }
+    pub fn save_goals(&mut self) {
+        let mut failed = None;
+        if self.goals_unsaved {
+            match self.write_library_goals() {
+                Ok(()) => self.goals_unsaved = false,
+                Err(why) => failed = Some(why),
+            }
+        }
+        if let Some(open) = &mut self.book
+            && let Some(goal) = open.unsaved_goal
+        {
+            match open.book.keep_goal(goal) {
+                Ok(()) => open.unsaved_goal = None,
+                Err(error) => failed = Some(error.to_string()),
+            }
+        }
+        self.goals_failed = failed;
+    }
+    // Only what the writer changed is written.
+    fn write_library_goals(&self) -> Result<(), String> {
+        let home = self.own_home.as_ref();
+        let dir = own::ensure(home.ok_or("NeoFlash has no folder on this computer.")?)?;
+        let write = || {
+            let mut seed = own::read(&dir)?;
+            for (key, new) in [
+                ("dailyGoal", self.daily_goal),
+                ("dayEndsAt", self.day_ends.into()),
+            ] {
+                if seed[key].as_u64().unwrap_or(0) != new {
+                    seed[key] = new.into();
+                }
+            }
+            own::write(&dir, &seed)
+        };
+        write().map_err(|error: io::Error| error.to_string())
+    }
+    // What stayed, when the last entry was not a goal.
+    pub fn note_wrong_goals(&mut self, typed: &[String; 2]) {
+        let goals = [self.daily_goal, self.goal_book().map_or(0, OpenBook::goal)];
+        let wrong = typed.iter().map(|words| target(words).is_none());
+        let kept = wrong.zip(LABELS).zip(goals);
+        let notes = kept.filter(|((wrong, _), _)| *wrong);
+        let notes = notes.map(|((_, label), goal)| match goal {
+            0 => format!("{label} is still off."),
+            goal => format!("{label} stays {}.", figure(goal)),
+        });
+        let notes: Vec<_> = notes.collect();
+        self.refused = (!notes.is_empty()).then(|| notes.join(" "));
+    }
+
+    // What the counter below the page says.
+    pub fn counter(&self) -> String {
+        let today = figure(self.today() as u64);
+        match self.daily_goal {
+            0 => format!("{today} today"),
+            goal => format!("{today} / {} today", figure(goal)),
+        }
+    }
+    // Hidden controls leave their room empty.
+    pub fn counter_colour(&self, quiet: bool) -> Color {
+        let colours = self.paint();
+        if quiet {
+            Color::TRANSPARENT
+        } else if self.daily_goal > 0 && self.today() as u64 >= self.daily_goal {
+            colours.accent
+        } else {
+            colours.ink
+        }
+    }
+    pub fn counter_view(&self, focused: bool, quiet: bool) -> Element<'static, Msg> {
+        let (colour, ring) = (self.counter_colour(quiet), self.paint().ink);
+        button(text(self.counter()).size(14))
+            .padding([2, 6])
+            .on_press_maybe((!quiet).then_some(Msg::Goals))
+            .style(move |theme, status| {
+                let mut style = button::text(theme, status);
+                style.text_color = colour;
+                if focused {
+                    style.border = iced::border::color(ring).width(2).rounded(4);
+                }
+                style
+            })
+            .into()
+    }
+
+    pub fn goals_title(&self) -> String {
+        self.goal_book().map_or("Goals".into(), |open| {
+            format!("{} — progress", open.book.title)
+        })
+    }
+    pub fn goals_view<'a>(&self, typed: &[String; 2], look: Look) -> Vec<Element<'a, Msg>> {
+        let mut all: Vec<Element<'a, Msg>> = Vec::new();
+        if let Some(open) = self.goal_book() {
+            let total = self.words();
+            let big = |number: String, label: &'static str| {
+                let number = text(number).font(Font::with_name("Georgia")).size(28);
+                column![number, text(label).size(13)].width(Fill)
+            };
+            all.push(
+                row![
+                    big(figure(total as u64), "total words"),
+                    big(figure(self.today() as u64), "today"),
+                    big(percent(total, open.goal()), "of book goal"),
+                ]
+                .into(),
+            );
+        }
+        let line = |label: &'static str, control: Element<'a, Msg>| {
+            row![text(label).size(15).width(Fill), control].align_y(iced::Center)
+        };
+        let hints = ["500", "80,000"];
+        for (at, words) in typed.iter().enumerate().take(self.goal_fields()) {
+            let field = text_input(hints[at], words)
+                .id(FIELDS[at])
+                .on_input(move |words| Msg::Typed(at, words))
+                .size(16)
+                .padding([5, 8])
+                .width(130);
+            let wrong = target(words).is_none();
+            let note = wrong.then(|| text("Enter a whole number, or leave it blank.").size(13));
+            all.push(
+                column![line(LABELS[at], field.into()), note]
+                    .spacing(3)
+                    .into(),
+            );
+        }
+        let choices = self.goal_choices();
+        let first = self.goal_fields();
+        let step = |at: usize| {
+            let (label, msg) = choices[at].clone();
+            plain(label, msg, self.focus == Some(at), look)
+        };
+        let hour = text(hour_name(self.day_ends)).size(16);
+        let hours = row![hour, step(first), step(first + 1)];
+        let hours = hours.spacing(10).align_y(iced::Center);
+        all.push(line("Day ends at", hours.into()).into());
+        if let Some(why) = &self.goals_failed {
+            all.push(text(format!("Goals not saved · {why}")).size(15).into());
+        }
+        all
+    }
+}
+#[cfg(test)]
+#[path = "goals_tests.rs"]
+mod tests;

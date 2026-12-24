@@ -62,6 +62,11 @@ pub enum Ask {
         // Where the focus was.
         back: Option<usize>,
     },
+    Goals {
+        // The daily goal and the book's, as typed.
+        typed: [String; 2],
+        back: Option<usize>,
+    },
     Setup {
         looks: bool,
         // Whether it was Skip that could not be saved.
@@ -222,8 +227,9 @@ impl App {
         let front = self.front.as_ref().is_some_and(|f| f.failed.is_some());
         let title = title || front;
         let list = self.shelf_problem.is_some() && self.settings_dir.is_some();
-        list || self.screen == Screen::Page
-            && (self.failed.is_some() || self.lost.is_some() || title)
+        list || self.goals_failed.is_some()
+            || self.screen == Screen::Page
+                && (self.failed.is_some() || self.lost.is_some() || title)
     }
     pub fn request_shelf(&mut self) {
         let kept = !self.dirty || self.book.is_some() && self.save_book();
@@ -236,7 +242,10 @@ impl App {
     }
     pub fn stay(&mut self) {
         let asked = self.ask.take();
-        if let Some(Ask::Options { back, .. }) = asked {
+        if let Some(Ask::Goals { typed, .. }) = &asked {
+            self.note_wrong_goals(typed);
+        }
+        if let Some(Ask::Options { back, .. } | Ask::Goals { back, .. }) = asked {
             self.focus = back;
         } else if self.screen == Screen::Page {
             self.focus = None;
@@ -540,6 +549,7 @@ impl App {
                 skipped,
                 failed,
             }) => self.setup_choices(*looks, *skipped, failed.is_some()),
+            Some(Ask::Goals { .. }) => self.goal_choices(),
             Some(Ask::Outline { .. }) => vec![own("Close", Msg::Outline(outline::Act::Close))],
             Some(Ask::Typography) => {
                 let mut all = self.font_list();
@@ -612,6 +622,7 @@ impl App {
             if self.failed.is_some() {
                 add("Save as…", Msg::SaveAs);
             }
+            add(&self.counter(), Msg::Goals);
             if self.adding.is_some() {
                 let mut entries = open.book.entries.iter();
                 let contents = entries.any(|e| open.book.is_contents(&e.id));
@@ -662,6 +673,12 @@ impl App {
         if menu::opened_by(&key, modifiers).is_some() {
             return Task::none();
         }
+        if key == Key::Character(",".into())
+            && modifiers == keyboard::Modifiers::COMMAND
+            && self.ask.is_none()
+        {
+            return self.update(Msg::Goals);
+        }
         if let Some(done) = self.front_key(&key, modifiers, repeat) {
             return done;
         }
@@ -697,7 +714,10 @@ impl App {
                 Named::Escape => {}
                 Named::Enter if !repeat => {
                     self.held = true;
-                    return self.update(Msg::SetupNext);
+                    return self.update(match self.ask {
+                        Some(Ask::Goals { .. }) => Msg::Stay,
+                        _ => Msg::SetupNext,
+                    });
                 }
                 _ => return Task::none(),
             }
@@ -980,7 +1000,9 @@ impl App {
         ]
         .spacing(10)
         .align_y(iced::Center);
-        let problem = self.shelf_problem.as_ref().map(|problem| {
+        let goals = self.goals_failed.as_ref();
+        let goals = goals.map(|why| format!("Goals not saved · {why}"));
+        let problem = self.shelf_problem.clone().or(goals).map(|problem| {
             let retry = self.can_retry().then(|| {
                 let (i, (label, msg)) = choices.next().expect("Retry comes next");
                 plain(label, msg, focus == Some(i), Look::SHELF)
@@ -1175,7 +1197,8 @@ impl App {
             Screen::Page => Look::of(self.paint()),
             Screen::Shelf => Look::SHELF,
         };
-        let (title, lines): (_, Vec<Element<_>>) = match &self.ask {
+        let progress = self.goals_title();
+        let (title, lines): (&str, Vec<Element<_>>) = match &self.ask {
             // Always a stack, so the Bookshelf keeps its place under a question.
             None => return stack![base].into(),
             Some(Ask::Leave) if !self.dirty => (
@@ -1193,6 +1216,7 @@ impl App {
                         .into(),
                 ],
             ),
+            Some(Ask::Goals { typed, .. }) => (&progress[..], self.goals_view(typed, look)),
             Some(Ask::Typography) => ("Typography", self.font_choices(look)),
             Some(Ask::Options { failed, .. }) => {
                 let mut lines = vec![line("New books open to".into()).into()];
@@ -1290,6 +1314,11 @@ impl App {
                 ("File not found", lines)
             }
         };
+        let heading = if title.chars().any(typography::is_indic) {
+            self.indic
+        } else {
+            "Georgia"
+        };
         // The font buttons are in the lines above, and only Done is here.
         let fonts = matches!(self.ask, Some(Ask::Typography));
         let choices = self.choices();
@@ -1297,6 +1326,7 @@ impl App {
             _ if fonts => choices.len() - 1,
             // Skip and Continue, or Back and Start writing.
             Some(Ask::Setup { .. }) => choices.len() - 2,
+            Some(Ask::Goals { .. }) => choices.len() - 1 - usize::from(self.goals_failed.is_some()),
             _ => 0,
         };
         let actions = choices
@@ -1311,7 +1341,9 @@ impl App {
         };
         let card = container(
             column![
-                text(title).font(Font::with_name("Georgia")).size(26),
+                text(title.to_owned())
+                    .font(Font::with_name(heading))
+                    .size(26),
                 // Long paths scroll, so the buttons stay in the smallest window.
                 container(scrollable(column(lines).spacing(8).width(Fill))).max_height(tallest),
                 row(actions).spacing(10)
@@ -1326,11 +1358,15 @@ impl App {
             border: iced::border::color(look.rule).width(1).rounded(8),
             ..Default::default()
         });
-        stack![
-            base,
-            opaque(center(card).style(|_| container::background(Color::BLACK.scale_alpha(0.55))))
-        ]
-        .into()
+        let shade = |_: &Theme| container::background(Color::BLACK.scale_alpha(0.55));
+        // Goals has nothing to answer, so a click beside it is Done.
+        let over: Element<'a, Msg> = if matches!(self.ask, Some(Ask::Goals { .. })) {
+            let beside = mouse_area(center(opaque(card)).style(shade));
+            beside.on_press(Msg::Stay).into()
+        } else {
+            center(card).style(shade).into()
+        };
+        stack![base, opaque(over)].into()
     }
 }
 // The next size up or down. The first and last stay as they are.
@@ -1490,7 +1526,7 @@ fn break_words(line: &str, size: f32) -> String {
 }
 // The colours of a question and its buttons.
 #[derive(Clone, Copy)]
-struct Look {
+pub struct Look {
     card: Color,
     text: Color,
     hover: Color,
@@ -1515,7 +1551,7 @@ impl Look {
         }
     }
 }
-fn plain<'a>(label: String, msg: Msg, focused: bool, look: Look) -> Element<'a, Msg> {
+pub fn plain<'a>(label: String, msg: Msg, focused: bool, look: Look) -> Element<'a, Msg> {
     marked(
         button(text(label).size(15))
             .padding([8, 14])
