@@ -68,11 +68,6 @@ pub enum Ask {
         skipped: bool,
         failed: Option<String>,
     },
-    Details {
-        title: String,
-        author: String,
-        failed: Option<String>,
-    },
     Outline {
         // The line the keyboard is on, and its words as typed.
         at: outline::At,
@@ -102,7 +97,12 @@ fn explain(error: &io::Error) -> String {
 pub fn in_list(msg: &Msg) -> bool {
     matches!(
         msg,
-        Msg::OpenChapter(_) | Msg::AddAt(_) | Msg::Add(_) | Msg::AddCancel | Msg::KeepChapters
+        Msg::OpenChapter(_)
+            | Msg::TitlePage
+            | Msg::AddAt(_)
+            | Msg::Add(_)
+            | Msg::AddCancel
+            | Msg::KeepChapters
     )
 }
 impl App {
@@ -175,6 +175,7 @@ impl App {
     pub fn enter_shelf(&mut self) {
         self.screen = Screen::Shelf;
         self.ask = None;
+        self.front = None;
         self.missing = self
             .library
             .books()
@@ -218,6 +219,8 @@ impl App {
     }
     fn can_retry(&self) -> bool {
         let title = self.naming.as_ref().is_some_and(|n| n.failed.is_some());
+        let front = self.front.as_ref().is_some_and(|f| f.failed.is_some());
+        let title = title || front;
         let list = self.shelf_problem.is_some() && self.settings_dir.is_some();
         list || self.screen == Screen::Page
             && (self.failed.is_some() || self.lost.is_some() || title)
@@ -312,17 +315,11 @@ impl App {
             return;
         };
         let made = own::ensure(&home).and_then(|dir| {
-            let seed = neo::json(&dir, "library.json").unwrap_or_default();
-            if seed["firstRunDone"] != true {
-                self.setup.architect |= seed["writingStyle"] == "plotter";
-                return Ok(None);
-            }
             let folder = own::new_book(&dir)?;
-            Ok(Some((dir, folder)))
+            Ok((dir, folder))
         });
         let (dir, folder) = match made {
-            Ok(None) => return self.ask_setup(),
-            Ok(Some(made)) => made,
+            Ok(made) => made,
             Err(why) => {
                 self.ask = Some(Ask::NotMade(why));
                 self.focus = Some(0);
@@ -544,13 +541,6 @@ impl App {
                 failed,
             }) => self.setup_choices(*looks, *skipped, failed.is_some()),
             Some(Ask::Outline { .. }) => vec![own("Close", Msg::Outline(outline::Act::Close))],
-            // The two fields come first, so that Tab goes through them.
-            Some(Ask::Details { .. }) => vec![
-                own("Title", Msg::Stay),
-                own("Author", Msg::Stay),
-                own("Cancel", Msg::Stay),
-                own("Done", Msg::DetailsDone),
-            ],
             Some(Ask::Typography) => {
                 let mut all = self.font_list();
                 all.push(own("Done", Msg::Stay));
@@ -641,10 +631,11 @@ impl App {
             add(keep, Msg::KeepChapters);
             let may_change = self.may_arrange();
             if may_change {
+                add("Title page", Msg::TitlePage);
                 add(&self.place_name(None), Msg::AddAt(None));
             }
             for entry in &open.book.entries {
-                add(&entry.label(), Msg::OpenChapter(entry.id.clone()));
+                add(&open.label(entry), Msg::OpenChapter(entry.id.clone()));
                 if may_change {
                     let after = Some(entry.id.clone());
                     add(&self.place_name(after.as_deref()), Msg::AddAt(after));
@@ -668,10 +659,17 @@ impl App {
         if menu::opened_by(&key, modifiers).is_some() {
             return Task::none();
         }
+        if let Some(done) = self.front_key(&key, modifiers, repeat) {
+            return done;
+        }
         if matches!(self.ask, Some(Ask::Outline { .. })) && matches!(key, Key::Character(_)) {
             return self.outline_key(&key, modifiers, repeat);
         }
         if let Key::Character(c) = &key {
+            // Giving a field the keyboard again would move its caret to the end.
+            if self.field().is_some() {
+                return Task::none();
+            }
             if on_page || self.ask.is_some() || repeat {
                 return self.settle();
             }
@@ -691,12 +689,12 @@ impl App {
         if self.field().is_some() {
             match key {
                 Named::Tab | Named::ArrowUp | Named::ArrowDown => {}
+                Named::F6 if on_page => {}
                 Named::Escape | Named::Enter if self.composing => return Task::none(),
                 Named::Escape => {}
                 Named::Enter if !repeat => {
                     self.held = true;
-                    let next = self.enter_in_field();
-                    return self.update(next);
+                    return self.update(Msg::SetupNext);
                 }
                 _ => return Task::none(),
             }
@@ -788,7 +786,7 @@ impl App {
         let mut focus = next(focus);
         let entries = choices
             .iter()
-            .any(|(_, msg)| matches!(msg, Msg::OpenChapter(_)));
+            .any(|(_, msg)| matches!(msg, Msg::OpenChapter(_) | Msg::TitlePage));
         while skips && entries && matches!(choices[focus].1, Msg::AddAt(_) | Msg::KeepChapters) {
             focus = next(focus);
         }
@@ -801,9 +799,11 @@ impl App {
         let choices = self.controls();
         let first = choices.iter().position(|(_, msg)| in_list(msg));
         if let (Some(first), Some(open)) = (first, &self.book) {
-            let now = choices
-                .iter()
-                .position(|(_, msg)| matches!(msg, Msg::OpenChapter(id) if *id == open.current));
+            let now = choices.iter().position(|(_, msg)| match msg {
+                Msg::TitlePage => self.front.is_some(),
+                Msg::OpenChapter(id) => self.front.is_none() && *id == open.current,
+                _ => false,
+            });
             areas.push(now.or(Some(first)));
         }
         // The buttons that are not in the chapter list, if there are any.
@@ -889,7 +889,11 @@ impl App {
                 }) => Some(Msg::Key(key, modifiers, false)),
                 _ => None,
             })
-        } else if self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none() {
+        } else if self.screen == Screen::Page
+            && self.ask.is_none()
+            && self.focus.is_none()
+            && self.front.is_none()
+        {
             event::listen_with(|event, _, _| match event {
                 Keyboard(KeyPressed {
                     key: key @ Key::Named(Named::Alt | Named::F10),
@@ -1224,14 +1228,6 @@ impl App {
                 "The book was not made",
                 vec![line(problem.clone()).into()],
             ),
-            Some(Ask::Details {
-                title,
-                author,
-                failed,
-            }) => (
-                "Title and author",
-                self.detail_fields(title, author, failed.as_deref()),
-            ),
             Some(Ask::Outline { .. }) => ("Outline", self.outline_view(look.text, look.ring)),
             Some(Ask::Refused(problem)) => (
                 "Import a NEO library",
@@ -1282,10 +1278,8 @@ impl App {
         // The font buttons are in the lines above, and only Done is here.
         let fonts = matches!(self.ask, Some(Ask::Typography));
         let choices = self.choices();
-        // So are the fields of a book's details.
         let first = match self.ask {
             _ if fonts => choices.len() - 1,
-            Some(Ask::Details { .. }) => 2,
             // Skip and Continue, or Back and Start writing.
             Some(Ask::Setup { .. }) => choices.len() - 2,
             _ => 0,

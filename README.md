@@ -24,6 +24,15 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book, or **Try bilingual sample** to create a disposable draft. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## After 0.11.0, not released yet
+
+These follow NEO, and replace the matching lines of 0.10.0 below.
+
+- NeoFlash asks for your name, a pen name, Explorer or Architect, and fonts when it first opens. Then it shows the Bookshelf. **New book** never asks.
+- A new book opens on its title page, with the title, subtitle and author. Press Enter to start the story. An Architect’s book opens in Outline first.
+- View, then **Title page**, goes back to it. It is also the first line of the chapter list.
+- A book with a single chapter shows no chapter heading. "Chapter 1" appears when you add another.
+
 ## Outline in 0.11.0
 
 - View, then **Outline**, gives a line for each chapter, with lettered section lines below it. Escape returns to the page.

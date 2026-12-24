@@ -37,6 +37,9 @@ impl App {
         self.can_travel(false)
     }
     fn can_travel(&self, back: bool) -> bool {
+        if self.front.is_some() && self.ask.is_none() {
+            return false;
+        }
         match self.on_page() {
             Some(_) => self.history.can(back),
             None if back => self.editor.can_undo(),
@@ -139,7 +142,7 @@ impl App {
         true
     }
     // Makes one change to the book and remembers it. False when nothing changed.
-    fn make_step(
+    pub fn make_step(
         &mut self,
         chapters: Vec<(String, Option<Chapter>, Option<Chapter>)>,
         edit: ListEdit,
@@ -147,6 +150,11 @@ impl App {
         to: Caret,
         merge: bool,
     ) -> bool {
+        // Nothing goes back to a book without any chapter.
+        let first = self
+            .book
+            .as_ref()
+            .is_some_and(|o| o.book.entries.is_empty());
         let back = self.book.as_ref().and_then(|o| o.book.inverse(&edit));
         let step = Step {
             chapters,
@@ -156,12 +164,38 @@ impl App {
             to,
         };
         let done = self.apply_step(&step);
-        if done && merge {
+        if done && first {
+            self.history.clear();
+        } else if done && merge {
             self.history.merge(step);
         } else if done {
             self.history.add(step);
         }
         done
+    }
+    // Makes the first chapter of a story that has none.
+    pub fn ensure_story(&mut self) -> bool {
+        let Some(open) = &self.book else {
+            return false;
+        };
+        if open.book.entries.iter().any(|e| e.story) {
+            return true;
+        }
+        let after = open.book.story_end();
+        let page = Chapter::blank(open.book.alignment(after.as_deref()));
+        let new = open.book.fresh_id();
+        let edit = ListEdit::Insert {
+            id: new.clone(),
+            after,
+            kind: "chapter".into(),
+            title: String::new(),
+        };
+        let to = Caret {
+            id: new.clone(),
+            cursor: Some(caret((0, 0))),
+        };
+        let from = self.here();
+        self.make_step(vec![(new, None, Some(page))], edit, from, to, false)
     }
     pub fn apply_step(&mut self, step: &Step) -> bool {
         let Some(open) = &mut self.book else {
@@ -186,6 +220,18 @@ impl App {
     }
     // Shows the book after a change.
     pub fn arranged(&mut self, step: &Step, done: Arranged) {
+        // The Outline may be open over the title page, which stays there.
+        let outlining = matches!(self.ask, Some(Ask::Outline { .. }));
+        let front = self.front.take();
+        self.rearranged(step, done);
+        self.front = front.filter(|_| outlining || self.front_stays(step));
+    }
+    // Moving or removing other entries leaves the title page where it is.
+    fn front_stays(&self, step: &Step) -> bool {
+        let mut pages = step.chapters.iter();
+        pages.all(|(_, before, after)| before.is_some() && after.is_none())
+    }
+    fn rearranged(&mut self, step: &Step, done: Arranged) {
         let Some(open) = &mut self.book else {
             return;
         };
@@ -596,7 +642,12 @@ impl App {
 
     // The title above the page. Only chapters of the story have one, as in NEO.
     pub fn may_title(&self) -> bool {
-        self.may_arrange() && self.on_page().is_some_and(|id| self.story(id))
+        let lone = self.book.as_ref().and_then(|open| open.book.lone());
+        self.may_arrange()
+            && self.front.is_none()
+            && self
+                .on_page()
+                .is_some_and(|id| self.story(id) && lone != Some(id))
     }
     fn begin_title(&mut self, text: Option<String>) {
         if !self.may_title() {

@@ -67,6 +67,8 @@ Approved with N1 on 24 December 2026: Save your changes first?, Save this draft 
 
 Added in 0.10.0 while the writer was away, not yet approved: My Library, Title and author…, Title, Author, The book was not made, and the messages that a library or book could not be made. The setup words are the walkthrough’s.
 
+Added after 0.11.0 to follow NEO, not yet approved: Title page. Subtitle (optional) is NEO's own. Title and author… is no longer used.
+
 Added in 0.11.0 while the writer was away, not yet approved: Outline, Close, What this chapter is about, What happens here, the Outline hint, The first line has to be a chapter, and Only an empty chapter can become a section.
 
 ## Compatibility rule

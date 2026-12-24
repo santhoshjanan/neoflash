@@ -30,6 +30,14 @@ impl OpenBook {
         self.saved = saved;
         self.why = None;
     }
+    // A lone chapter goes by the name of its book.
+    pub fn label(&self, entry: &Entry) -> String {
+        if self.book.lone() == Some(&entry.id) {
+            self.book.title.clone()
+        } else {
+            entry.label()
+        }
+    }
     pub fn why(&self) -> Option<&str> {
         self.why.as_deref()
     }
@@ -58,7 +66,7 @@ impl Lost {
 
 impl App {
     pub fn writing(&self) -> bool {
-        self.book.as_ref().is_none_or(|open| open.why.is_none())
+        self.front.is_none() && self.book.as_ref().is_none_or(|open| open.why.is_none())
     }
     // The story's words, counted live for the chapter on the page.
     pub fn words(&self) -> usize {
@@ -110,6 +118,7 @@ impl App {
     // Puts other text on the page, drawn from its first line.
     pub fn turn(&mut self, editor: Editor) -> Editor {
         self.pages += 1;
+        self.front = None;
         self.refused = None;
         self.run = 0;
         self.adding = None;
@@ -196,6 +205,10 @@ impl App {
         if let Some((_, line, column)) = kept {
             self.move_caret(line, column);
         }
+        // A new book opens on its title page.
+        if self.book.as_ref().is_some_and(|o| o.current.is_empty()) && self.may_front() {
+            self.show_front();
+        }
         Ok(())
     }
     // The chapter on the page is saved before another one takes its place.
@@ -203,6 +216,7 @@ impl App {
         if self.dirty && !self.save_book() {
             return;
         }
+        self.front = None;
         if let Some(open) = &mut self.book
             && open.current != id
         {
@@ -329,6 +343,9 @@ impl App {
         let colours = self.paint();
         let open = self.book.as_ref()?;
         let entry = open.book.entries.iter().find(|e| e.id == open.current)?;
+        if open.book.lone() == Some(&entry.id) {
+            return None;
+        }
         let font = |title: &str| {
             Font::with_name(if is_indic(title) {
                 self.indic
@@ -461,11 +478,12 @@ impl App {
         let mut in_part = false;
         let mut all: Vec<Element<'a, Msg>> = Vec::new();
         if may_change {
+            all.push(self.front_row(open, focus.as_ref()));
             all.push(self.gap(None, focus.as_ref()));
         }
         let mut above: Option<&String> = None;
         for entry in &open.book.entries {
-            let now = entry.id == open.current;
+            let now = entry.id == open.current && self.front.is_none();
             let focused = matches!(&focus, Some(Msg::OpenChapter(id)) if *id == entry.id);
             let part = !entry.story && entry.name.starts_with("Part ");
             let back = ["Epilogue", "Acknowledgments", "About the Author"];
@@ -484,7 +502,7 @@ impl App {
                 () => colours.ink,
             };
             let label = column![
-                line(entry.label(), 15., strong),
+                line(open.label(entry), 15., strong),
                 line(
                     entry.preview().into(),
                     13.,
@@ -539,6 +557,44 @@ impl App {
         }
         let spacing = if may_change { 0 } else { 2 };
         column(all).spacing(spacing).padding([4, 12]).into()
+    }
+    // The title page, which always comes first.
+    fn front_row<'a>(&self, open: &OpenBook, focus: Option<&Msg>) -> Element<'a, Msg> {
+        let colours = self.paint();
+        let now = self.front.is_some();
+        let focused = matches!(focus, Some(Msg::TitlePage));
+        let label =
+            text("Title page")
+                .size(15)
+                .color(if now { colours.accent } else { colours.ink });
+        let name = open.book.title.clone();
+        let name = text(name.clone())
+            .font(label_font(&name))
+            .size(13)
+            .color(colours.soft)
+            .wrapping(Wrapping::None);
+        let row = button(column![label, container(name).width(Fill).clip(true)].spacing(2))
+            .width(Fill)
+            .height(ROW)
+            .padding([7, 10])
+            .on_press(Msg::TitlePage)
+            .style(move |_, status| button::Style {
+                background: (now || status == button::Status::Hovered).then(|| colours.now.into()),
+                border: iced::border::color(if focused {
+                    colours.ink
+                } else {
+                    Color::TRANSPARENT
+                })
+                .width(2)
+                .rounded(4),
+                ..Default::default()
+            });
+        let row = container(row);
+        if focused || now && !focus.is_some_and(shelf::in_list) {
+            row.id("focus").into()
+        } else {
+            row.into()
+        }
     }
     // The space after an entry, or before the first: a faint +, or the line that
     // shows where a dragged entry goes.
@@ -641,10 +697,14 @@ impl App {
     }
     // What the + at this place is called.
     pub fn place_name(&self, after: Option<&str>) -> String {
-        let entries = self.book.as_ref().map(|open| &open.book.entries);
-        let entry = entries.and_then(|all| all.iter().find(|e| Some(&e.id[..]) == after));
-        entry.map_or("Add at the start".into(), |entry| {
-            format!("Add after {}", entry.label())
+        let open = self.book.as_ref();
+        let name = open.and_then(|open| {
+            let mut all = open.book.entries.iter();
+            all.find(|e| Some(&e.id[..]) == after)
+                .map(|entry| open.label(entry))
+        });
+        name.map_or("Add at the start".into(), |name| {
+            format!("Add after {name}")
         })
     }
 }

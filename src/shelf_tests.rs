@@ -782,11 +782,12 @@ pub fn set_up(desk: &Desk) -> App {
     app
 }
 #[test]
-fn new_book_opens_on_its_first_chapter() {
+fn a_new_book_is_on_the_bookshelf_and_opens_again() {
     let desk = Desk::new();
     let mut app = set_up(&desk);
     let _ = app.update(Msg::New);
     assert!(app.screen == Screen::Page && app.ask.is_none());
+    let _ = app.update(Msg::Story);
     assert_eq!(app.book.as_ref().unwrap().book.entries.len(), 1);
     assert!(app.writing());
     type_in(&mut app, "First words");

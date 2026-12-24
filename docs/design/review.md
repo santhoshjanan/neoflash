@@ -667,3 +667,28 @@ Outline, built as 0.11.0 while the writer was away. The writer has not tried it.
 **Not tried by hand** Shift+Tab, Ctrl+Z and Ctrl+Y in Outline (keys with modifiers cannot be posted to a window; the tests cover them), the mouse, a long outline, a Malayalam summary, a real Malayalam keyboard, Night, a smaller window, 150% scaling, a screen reader, opening the book in the NEO app itself.
 
 **Differences from NEO** Outline is a window over the page, not a tab. It shows nine lines around the one being written. Enter always adds below. There are no cards, and a pasted list is not split into lines.
+
+## N4 Task 32 native results · 24 December 2026
+
+Setup at first start, and a new book that opens on its title page, as the writer asked. Built after 0.11.0 and not released. The writer has not tried it.
+
+**Build** `neoflash.exe` is 5,201,408 bytes and used about 27 MB just after starting.
+
+**Automated** 311 tests pass, and one more runs only for acceptance. Clippy reports nothing. Lines: 92.15% overall.
+
+**By keys, in the built program with an empty home folder**
+
+| Step | Result |
+|---|---|
+| First start | Pass. Setup opened over the Bookshelf, with the caret in Author name. |
+| A name, Continue, Start writing | Pass. The Bookshelf showed, with New book focused and no book listed. |
+| Enter on New book | Pass. The title page opened, with the caret in the title and the author filled in. Setup was not asked. |
+| Title with a letter put in before the last one, Tab, subtitle | Pass. The letter went where the caret was. |
+| Enter, then words | Pass. The first chapter opened without a heading. |
+| View, then Title page, F6, Escape, Enter | Pass. The title page was marked first in the list, and Enter went back to the start of the story. |
+| Stop and start again | Pass. Setup did not return, and the chapter opened. |
+| NEO's own code reading the library | Pass. It read the title, author and one chapter, and changed nothing. |
+
+**Fixed on the way** Each letter typed in a setup field gave the field the keyboard again, which moves its caret to the end.
+
+**Not tried by hand** Skip and Escape in setup, an Architect's first book, a failed save on the title page, a Malayalam title, a real Malayalam keyboard, the mouse, Night, 150% scaling, a screen reader, opening the library in the NEO app itself, macOS and Linux.

@@ -257,28 +257,48 @@ impl Book {
             entry.opening = first.take(80).collect();
         }
     }
-    // The title and author as typed, empty where the book only has the default.
-    pub fn details(&self) -> (String, String) {
-        let typed = |key: &str, default: &str| {
-            let words = neo::trimmed(&self.meta[key]).unwrap_or_default();
-            if words == default {
-                String::new()
-            } else {
-                words
-            }
-        };
-        (typed("title", "Untitled"), typed("author", "Anonymous"))
+    // The title, subtitle and author for the title page, as NEO shows them there.
+    pub fn details(&self) -> [String; 3] {
+        let words = |key: &str| neo::trimmed(&self.meta[key]).unwrap_or_default();
+        let title = Some(words("title")).filter(|title| title != "Untitled");
+        let author = Some(words("author")).filter(|author| !author.is_empty());
+        [
+            title.unwrap_or_default(),
+            words("subtitle"),
+            author.unwrap_or_else(|| "Anonymous".into()),
+        ]
     }
-    // Writes the title and author into the book's list, with NEO's defaults.
-    pub fn name(&mut self, title: &str, author: &str) -> io::Result<()> {
+    // Whether these words would change the title page.
+    pub fn renames(&self, words: &[String; 3]) -> bool {
+        self.details() != details(words)
+    }
+    // The only chapter of a book. NEO shows it without a heading, as just the story.
+    pub fn lone(&self) -> Option<&str> {
+        let mut story = self.entries.iter().filter(|e| e.story || e.kind == "Part");
+        let first = story.next().filter(|e| e.kind == "Chapter")?;
+        story.next().is_none().then_some(&first.id[..])
+    }
+    // The entry that a first chapter goes after.
+    pub fn story_end(&self) -> Option<String> {
+        let at = story_end(&self.meta).checked_sub(1)?;
+        self.entries.get(at).map(|e| e.id.clone())
+    }
+    // Writes what changed on the title page into the book's list.
+    pub fn name(&mut self, words: &[String; 3]) -> io::Result<()> {
+        if !self.renames(words) {
+            return Ok(());
+        }
         self.ready()?;
         let (old, mut meta) = list(&self.dir)?;
-        let or = |words: &str, default: &str| match words.trim() {
-            "" => default.to_owned(),
-            words => words.to_owned(),
-        };
-        meta["title"] = or(title, "Untitled").into();
-        meta["author"] = or(author, "Anonymous").into();
+        let keys = ["title", "subtitle", "author"].into_iter();
+        for ((key, now), new) in keys.zip(self.details()).zip(details(words)) {
+            if now != new {
+                meta[key] = match (key, &new[..]) {
+                    ("title", "") => "Untitled".into(),
+                    _ => new.into(),
+                };
+            }
+        }
         self.write_list(&old, &meta, &mut |_| Ok(()))?;
         self.meta = meta;
         self.refresh();
@@ -755,6 +775,17 @@ fn set(meta: &mut Value, field: &str, id: &str, value: Option<&str>) {
             }
         }
     }
+}
+// What is typed on a title page, as `Book::details` gives it back.
+fn details(words: &[String; 3]) -> [String; 3] {
+    let [title, subtitle, author] = words.each_ref().map(|words| words.trim().to_owned());
+    let title = Some(title).filter(|title| title != "Untitled");
+    let author = Some(author).filter(|author| !author.is_empty());
+    [
+        title.unwrap_or_default(),
+        subtitle,
+        author.unwrap_or_else(|| "Anonymous".into()),
+    ]
 }
 // Where a new chapter goes when its place is gone: after the last chapter,
 // or before the pages at the back.

@@ -109,7 +109,7 @@ fn a_failed_start_leaves_nothing_listed() {
     );
 }
 #[test]
-fn a_new_book_reads_as_a_neo_book_with_one_empty_chapter() {
+fn a_new_book_reads_as_a_neo_book_without_chapters() {
     let desk = tempfile::tempdir().unwrap();
     let dir = ensure(desk.path()).unwrap();
     let mut seed = crate::neo::json(&dir, "library.json").unwrap();
@@ -139,15 +139,9 @@ fn a_new_book_reads_as_a_neo_book_with_one_empty_chapter() {
     assert_eq!(meta["author"], "അനു");
     let created = meta["created"].as_str().unwrap();
     assert!(created.len() == 24 && created.ends_with('Z'), "{created}");
-    let mut book = crate::chapters::Book::open(&dir, &id).unwrap();
-    assert_eq!(book.entries.len(), 1);
-    assert_eq!(
-        (book.entries[0].name.as_str(), book.words()),
-        ("Chapter 1", 0)
-    );
-    assert!(book.may_change());
-    let first = book.entries[0].id.clone();
-    assert_eq!(book.chapter(&first).unwrap().text(), "");
+    assert_eq!(meta["chapterOrder"], serde_json::json!([]));
+    let book = crate::chapters::Book::open(&dir, &id).unwrap();
+    assert!(book.entries.is_empty() && book.may_change());
     let after = crate::neo::json(&dir, "library.json").unwrap();
     assert_eq!(after["shelves"][0]["bookIds"], serde_json::json!([id]));
     assert_eq!(after["mine"], 7);

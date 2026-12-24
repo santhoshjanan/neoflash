@@ -29,7 +29,7 @@ Build 1 is detailed below. Build 2 has its cases and first failing tests. Its st
 
 1. **New books go into a library of NeoFlash's own. Recommended.** It is `NeoFlash\My Library` in your home folder, in NEO's format, so NEO can open it. The alternative is to add books to an imported copy, which mixes new writing with a copy you may want to import again.
 2. **New book makes a book, not a text draft. Recommended.** This covers New book on the Bookshelf, File → New and Ctrl+N. Text files still open with Open… and save as before. The alternative keeps New as a text draft and adds a second command, New book.
-3. **Setup appears the first time you make a book. Recommended.** Your name, pen name, Explorer or Architect, then fonts. Skip is always there. It does not appear at start for someone who only opens files or imported books. The approved walkthrough showed it at first launch, which is the alternative.
+3. **Replaced by [Task 32](#task-32-setup-and-new-books-as-neo-does-them): setup now appears at first start.** Setup appears the first time you make a book. Recommended. Your name, pen name, Explorer or Architect, then fonts. Skip is always there. It does not appear at start for someone who only opens files or imported books. The approved walkthrough showed it at first launch, which is the alternative.
 4. **Drop caps are left out of setup. Recommended.** The walkthrough previewed them, but NeoFlash does not draw them yet.
 5. **Options shows only what works. Recommended.** NEO has twelve optional features, and NeoFlash has none of them yet. Options starts with "New books open to". Each switch appears when its feature is built. Stored switches are kept untouched.
 6. **Outline summaries show on the page as gray lines, as in NEO. Recommended.** Typing over one makes it your prose. The alternative shows them only in Outline, which is simpler but loses NEO's way of writing from an outline.
@@ -94,7 +94,7 @@ Decided while building, as the writer asked on 2026-12-24 to continue without ap
 
 Decided while building, in place of the drawing, as the writer asked on 2026-12-24 to continue without approvals:
 
-- File → "Title and author…" opens a small window over the page with two fields, "Title" and "Author", and "Cancel" and "Done". NEO's inline title page and the subtitle are not made.
+- File → "Title and author…" opens a small window over the page with two fields, "Title" and "Author", and "Cancel" and "Done". NEO's inline title page and the subtitle are not made. Task 32 replaced this window with the title page.
 - It works for every book that can be written, imported copies too.
 - An empty field is stored as NEO's default, "Untitled" or "Anonymous".
 - A book that cannot be made is now reported under "The book was not made", not "This book can’t be opened".
@@ -114,7 +114,7 @@ Decided while building, as the writer asked on 2026-12-24 to continue without ap
 
 - Setup is a two-step window over the current screen, with the approved walkthrough's words. The drop cap choice is left out (choice 4).
 - A pen name goes on title pages, as the walkthrough says. NEO puts the author name first.
-- Escape leaves setup without making a book. What was typed stays until NeoFlash closes.
+- Escape leaves setup without making a book. What was typed stays until NeoFlash closes. Since Task 32 setup never makes a book, and the next start asks again after Escape.
 - A failed save says "Your choices could not be saved. They are still here." with the reason, and the button reads "Retry".
 - `setup.rs` is held to 95% of lines. The drawing is in `setup_view.rs`, which is not, like the other screens' drawing.
 
@@ -185,6 +185,36 @@ Decided while building: Outline is a window over the page, showing nine lines ar
 - [x] Set the version, run `./check.ps1`, build, try the app by keys, read the library with NEO's own code, record.
 
 [Results](../../design/review.md#n4-build-2-native-results--24-december-2026). The writer has not yet tried 0.11.0.
+
+### Task 32: Setup and new books as NEO does them
+
+The writer, on 24 December 2026: "When I click new in the window, it starts with user setup. Is that intentional? When I start a new book, I dont see the title page of the book - it starts from Chapter 1. For both scenarios, follow what Neo does."
+
+This replaces choice 3 and the title window of Task 24.
+
+**Files** `src/front.rs` takes the place of `src/details.rs`. Changes in `src/setup.rs`, `src/own.rs`, `src/chapters.rs`, `src/arrange.rs`, `src/outline.rs`, `src/studio.rs`, `src/shelf.rs`, `src/menu.rs` and `src/main.rs`.
+
+**Rules, from NEO** `app/shelf.js`, `app/editor.js`, `app/tabs.js` and `app/typing-rules.js` at d01b351:
+
+- Setup is asked once, when the program opens, and ends on the Bookshelf without making a book. New never asks it.
+- A new book has no chapters. It opens on its title page, with the caret in the title. Subtitle and author are below.
+- Enter in any of the three goes to the first chapter of the story, and makes one if there is none. Enter that belongs to the input method does not.
+- An Architect's new book opens in Outline, which starts with one chapter.
+- A lone chapter has no heading, and is listed by the book's title. "Chapter 1" shows once there is a second chapter or a part.
+
+- [x] Failing tests in `src/front_tests.rs` and `src/setup_tests.rs`, among them `a_new_book_opens_on_its_title_page_without_chapters`, `enter_starts_the_story_and_a_lone_chapter_has_no_heading`, `the_first_start_asks_who_is_writing` and `new_never_asks_who_is_writing`.
+- [x] Implement, run `./check.ps1`, try by keys, commit.
+
+Decided while building:
+
+- NeoFlash shows one chapter at a time, so the title page is a page of its own. It is the first line of the chapter list, and View has "Title page". NEO scrolls up to it.
+- Every book that can be written has one, imported copies too. Tab and the arrow keys go between the fields. Escape goes back to the chapter.
+- "Skip setup" and Escape stay in setup, so that nobody is held there. NEO has neither. Skip saves the defaults. After Escape the next start asks again.
+- A recovered draft still opens before setup. A window without recovery storage, and a folder that is not a NeoFlash library, do not ask.
+- An empty author is stored as "Anonymous". NEO stores it empty and shows "Anonymous".
+- Undo does not take away the first chapter of a book.
+
+[Results](../../design/review.md#n4-task-32-native-results--24-december-2026).
 
 ## Not in N4
 

@@ -1,4 +1,4 @@
-// The first book: who is writing, how they begin, and how the page looks.
+// The first start: who is writing, how they begin, and how the page looks.
 use super::*;
 use serde_json::{Value, json};
 
@@ -34,6 +34,22 @@ fn save(library: &Path, answers: &Answers) -> io::Result<()> {
 }
 
 impl App {
+    // Asks once, when NeoFlash opens for the first time. A recovered draft comes
+    // first, and so does a folder that is not a NeoFlash library.
+    pub fn welcome(&mut self) {
+        let (Some(home), Some(_), false) = (&self.own_home, &self.store, self.dirty) else {
+            return;
+        };
+        let dir = home.join(own::FOLDER);
+        if std::fs::symlink_metadata(&dir).is_ok() {
+            let seed = neo::json(&dir, "library.json").filter(|_| import::is_marked(&dir));
+            let Some(seed) = seed.filter(|seed| seed["firstRunDone"] != true) else {
+                return;
+            };
+            self.setup.architect |= seed["writingStyle"] == "plotter";
+        }
+        self.ask_setup();
+    }
     pub fn ask_setup(&mut self) {
         self.ask = Some(Ask::Setup {
             looks: false,
@@ -88,7 +104,7 @@ impl App {
             self.setup.architect = architect;
         }
     }
-    // Saves the answers, then makes the book that was asked for.
+    // Saves the answers, then shows the Bookshelf. No book is made yet, as in NEO.
     pub fn finish_setup(&mut self, skip: bool) {
         if !matches!(self.ask, Some(Ask::Setup { .. })) {
             return;
@@ -104,9 +120,8 @@ impl App {
         match own::ensure(home).and_then(|dir| finish(&dir, &answers)) {
             Ok(()) => {
                 self.setup = Answers::default();
-                self.ask = None;
-                self.focus = None;
-                self.new_book();
+                self.enter_shelf();
+                self.focus_on(|msg| matches!(msg, Msg::New));
             }
             Err(why) => {
                 if let Some(Ask::Setup {

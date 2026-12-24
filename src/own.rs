@@ -1,5 +1,5 @@
 // NeoFlash's own library, in NEO's format, where new books go.
-use crate::{chapters, import, markup::Chapter, neo, recovery};
+use crate::{chapters, import, neo, recovery};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -50,7 +50,7 @@ fn make(home: &Path, last: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<(
     last(staging.path())?;
     fs::rename(staging.path(), home.join(FOLDER))
 }
-// A new book with one empty chapter, listed on the first shelf. Returns its ID.
+// A new book without chapters, as NEO makes it, listed on the first shelf. Returns its ID.
 pub fn new_book(library: &Path) -> Result<String, String> {
     add(library).map_err(|error| format!("NeoFlash could not make the book · {error}"))
 }
@@ -65,7 +65,6 @@ fn add(library: &Path) -> io::Result<String> {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     let id = chapters::id("book", now.as_millis(), 5);
-    let chapter = chapters::id("ch", now.as_millis(), 4);
     let when = moment(now.as_millis());
     let meta = json!({
         "id": id,
@@ -76,16 +75,13 @@ fn add(library: &Path) -> io::Result<String> {
         "wordGoal": 0,
         "created": when,
         "modified": when,
-        "chapterOrder": [chapter],
+        "chapterOrder": [],
         "tabNames": { "notes": "Notes", "outline": "Outline" }
     });
     let staging = tempfile::Builder::new()
         .prefix(".neoflash-book-")
         .tempdir_in(library)?;
-    let chapters = staging.path().join("chapters");
-    fs::create_dir(&chapters)?;
-    let page = Chapter::blank("").html();
-    put(&chapters.join(format!("{chapter}.html")), page.as_bytes())?;
+    fs::create_dir(staging.path().join("chapters"))?;
     for (name, data) in [
         ("notes.html", ""),
         ("outline.html", ""),

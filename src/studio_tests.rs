@@ -398,9 +398,10 @@ fn the_chapter_list_works_from_the_keyboard() {
     };
     press(&mut app, Named::F6);
     assert_eq!(focused(&app), "Prologue");
-    press(&mut app, Named::ArrowUp);
-    press(&mut app, Named::ArrowUp);
-    press(&mut app, Named::ArrowUp);
+    for _ in 0..4 {
+        press(&mut app, Named::ArrowUp);
+    }
+    // The title page is at the top, and the list goes round past it.
     assert_eq!(focused(&app), "2 · The Ferry");
     let _ = app.view();
     press(&mut app, Named::Enter);

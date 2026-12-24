@@ -94,7 +94,8 @@ impl App {
         let mut all = Vec::new();
         let page = self.screen == Screen::Page;
         let writing = page && self.writing();
-        let selected = page && self.editor.content.selection().is_some();
+        let front = page && self.front.is_some();
+        let selected = page && !front && self.editor.content.selection().is_some();
         // A question waits for its answer before anything else is done.
         if self.ask.is_some() && !matches!(menu, Menu::File | Menu::Window) {
             return all;
@@ -104,14 +105,11 @@ impl App {
             Menu::File => {
                 all.push(item("&New", "Ctrl+N", Msg::New));
                 all.push(item("&Open…", "Ctrl+O", Msg::Open));
-                if writing {
+                if writing || front {
                     all.push(item("&Save", "Ctrl+S", Msg::Save));
                 }
                 if writing && (self.book.is_none() || self.failed.is_some()) {
                     all.push(item("Save &as…", "Ctrl+Shift+S", Msg::SaveAs));
-                }
-                if self.may_detail() {
-                    all.push(item("&Title and author…", "", Msg::Details));
                 }
                 if page {
                     all.push(item("← &Bookshelf", "", Msg::Shelf));
@@ -139,7 +137,7 @@ impl App {
                 if writing {
                     all.push(item("&Paste", "Ctrl+V", Msg::Paste));
                 }
-                if !self.editor.content.is_empty() {
+                if !front && !self.editor.content.is_empty() {
                     all.push(item("Select &all", "Ctrl+A", Msg::SelectAll));
                 }
             }
@@ -153,6 +151,9 @@ impl App {
             Menu::View if page => {
                 if self.may_outline() {
                     all.push(item("O&utline", "", Msg::Outline(outline::Act::Open)));
+                }
+                if self.may_front() {
+                    all.push(item("&Title page", "", Msg::TitlePage));
                 }
                 if self.book.is_some() {
                     all.push(item("&Chapters", "F6", Msg::Chapters));

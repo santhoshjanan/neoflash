@@ -113,6 +113,14 @@ impl App {
         if !self.may_outline() || !self.ready_to_arrange() {
             return;
         }
+        // The outline of a new book begins with its first chapter, as in NEO. The
+        // title page is still there when the outline closes.
+        let front = self.front.take();
+        let ready = self.ensure_story();
+        self.front = front;
+        if !ready {
+            return;
+        }
         let Some(open) = &self.book else {
             return;
         };

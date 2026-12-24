@@ -23,10 +23,11 @@ use theme::palette;
 mod typography;
 use arrange::{Drag, Naming};
 use document::Document;
-mod details;
+mod front;
 mod setup;
 mod setup_view;
 use editor::Editor;
+use front::Front;
 use history::History;
 use iced::widget::{
     button, column, container, mouse_area, opaque, operation, row, space, stack, text, text_editor,
@@ -156,10 +157,11 @@ enum Msg {
     Maximize,
     Shortcuts,
     About,
-    // The book's title and author, and what is typed for them.
-    Details,
+    // The title page, and Enter on it, which goes to the story.
+    TitlePage,
+    Story,
+    // What is typed in a field that is not on the page.
     Typed(usize, String),
-    DetailsDone,
     // The first-run setup.
     SetupStyle(bool),
     SetupNext,
@@ -224,6 +226,8 @@ struct App {
     over: Option<String>,
     drag: Option<Drag>,
     naming: Option<Naming>,
+    // The title page, while it is shown in place of a chapter.
+    front: Option<Front>,
     dirty: bool,
     store: Option<Recovery>,
     due: Option<Instant>,
@@ -285,6 +289,7 @@ impl Default for App {
             over: None,
             drag: None,
             naming: None,
+            front: None,
             dirty: false,
             store: None,
             due: None,
@@ -372,6 +377,7 @@ impl App {
         // Tests name their own folder, so that they never reach the writer's.
         if !cfg!(test) {
             app.own_home = import::home().ok();
+            app.welcome();
         }
         let ready = app.settle();
         (app, ready)
@@ -421,8 +427,14 @@ impl App {
         if let Some(why) = self.naming.as_ref().and_then(|n| n.failed.as_ref()) {
             return format!("Not saved · {why}");
         }
-        if self.title_changed() {
+        if let Some(why) = self.front.as_ref().and_then(|f| f.failed.as_ref()) {
+            return format!("Not saved · {why}");
+        }
+        if self.title_changed() || self.front_changed() {
             return "Unsaved changes".into();
+        }
+        if self.front.is_some() {
+            return self.status().into();
         }
         if let Some(why) = self.book.as_ref().and_then(OpenBook::why) {
             return why.into();
@@ -503,6 +515,7 @@ impl App {
         self.limit = None;
         self.due = None;
         self.save_title();
+        self.save_front();
         self.keep_line();
         if !self.dirty {
             return true;
@@ -666,6 +679,17 @@ impl App {
                 _ => return self.settle(),
             }
         }
+        // Neither is a title page.
+        if waits && !matches!(msg, Msg::Typed(..)) && !self.save_front() {
+            let leaves = matches!(msg, Msg::New | Msg::Sample | Msg::Open | Msg::Close);
+            if !leaves || !confirm() {
+                return self.settle();
+            }
+            self.show_front();
+        }
+        if matches!(msg, Msg::Save) && self.front.is_some() {
+            return self.settle();
+        }
         if matches!(msg, Msg::Close) && self.dirty && self.store.is_some() {
             if self.flush() {
                 return iced::exit();
@@ -718,6 +742,8 @@ impl App {
                         .show();
                 }
             }
+            // The story is not on the page now.
+            Msg::Edit(_) if self.front.is_some() => return Task::none(),
             Msg::Edit(a) => {
                 let editing = a.is_edit();
                 if !matches!(a, text_editor::Action::Scroll { .. }) {
@@ -761,7 +787,12 @@ impl App {
             Msg::Chapters => {
                 if let Some(open) = &self.book {
                     let now = open.current.clone();
-                    self.focus_on(|msg| matches!(msg, Msg::OpenChapter(id) if *id == now));
+                    let front = self.front.is_some();
+                    self.focus_on(|msg| match msg {
+                        Msg::TitlePage => front,
+                        Msg::OpenChapter(id) => !front && *id == now,
+                        _ => false,
+                    });
                 }
             }
             Msg::KeepChapters => self.keep_list(!self.prefs.pinned),
@@ -802,18 +833,19 @@ impl App {
                 self.ask = Some(Ask::About);
                 self.focus = Some(0);
             }
-            Msg::Details => self.ask_details(),
+            Msg::TitlePage => self.open_front(),
+            Msg::Story => self.begin_story(),
             Msg::Typed(at, words) => {
                 self.type_field(at, words);
-                // A line of the outline is also saved after a pause.
-                if matches!(self.ask, Some(Ask::Outline { .. })) {
+                // The outline and the title page are also saved after a pause.
+                let outlining = matches!(self.ask, Some(Ask::Outline { .. }));
+                if outlining || self.ask.is_none() && self.front.is_some() {
                     let now = Instant::now();
                     self.due = Some(now + Duration::from_secs(2));
                     return self.arm(now);
                 }
                 return Task::none();
             }
-            Msg::DetailsDone => self.save_details(),
             Msg::SetupStyle(architect) => self.setup_style(architect),
             Msg::SetupNext => self.setup_step(true),
             Msg::SetupBack => self.setup_step(false),
@@ -1022,7 +1054,11 @@ impl App {
                 typography::format,
             );
         // The chapter list needs its width from the margins in a small window.
-        let paper = container(column![self.heading(), draft])
+        let sheet: Element<'_, Msg> = match &self.front {
+            Some(front) => self.front_view(front),
+            None => column![self.heading(), draft].into(),
+        };
+        let paper = container(sheet)
             .width(Fill)
             .max_width(810)
             .padding(if in_book { [36, 40] } else { [54, 64] })

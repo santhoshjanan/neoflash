@@ -77,6 +77,7 @@ fn escape_returns_the_caret() {
     let desk = Desk::new();
     let mut app = set_up(&desk);
     let _ = app.update(Msg::New);
+    let _ = app.update(Msg::Story);
     type_in(&mut app, "ab");
     options(&mut app);
     assert!(app.ask.is_some() && !app.typing());

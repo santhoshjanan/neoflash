@@ -80,6 +80,7 @@ fn seen(app: &App) -> String {
             app.dirty,
             // A command that is refused says so.
             app.refused.is_some(),
+            app.front.is_some(),
             (app.prefs.night, app.prefs.pinned, app.list_shown()),
             (app.font, app.size, app.indic, app.indic_size),
         )
@@ -106,14 +107,7 @@ fn every_menu_command_works_or_is_absent() {
     let (_desk, app) = page(Kind::Book, State::Undone);
     assert_eq!(
         names(&app, File),
-        [
-            "New",
-            "Open…",
-            "Save",
-            "Title and author…",
-            "← Bookshelf",
-            "Exit"
-        ]
+        ["New", "Open…", "Save", "← Bookshelf", "Exit"]
     );
     assert_eq!(names(&app, Edit), ["Redo", "Paste", "Select all"]);
     assert_eq!(names(&app, Format), ["Bold", "Italic", "Typography…"]);
