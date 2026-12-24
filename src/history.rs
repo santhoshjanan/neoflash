@@ -19,6 +19,8 @@ pub struct Step {
     pub back: Vec<ListEdit>,
     pub from: Caret,
     pub to: Caret,
+    // What the step earned, for each writing day.
+    pub credit: Vec<(i64, i64)>,
 }
 impl Step {
     pub fn turned(self) -> Self {
@@ -29,6 +31,7 @@ impl Step {
             back: self.edits,
             from: self.to,
             to: self.from,
+            credit: self.credit.into_iter().map(|(day, n)| (day, -n)).collect(),
         }
     }
     // The memory that this step needs and its neighbours do not share.
@@ -75,6 +78,12 @@ impl History {
         }
         last.edits = step.edits;
         last.to = step.to;
+        for (day, credit) in step.credit {
+            match last.credit.iter_mut().find(|(known, _)| *known == day) {
+                Some((_, sum)) => *sum += credit,
+                None => last.credit.push((day, credit)),
+            }
+        }
         self.add(last);
     }
     pub fn can(&self, back: bool) -> bool {

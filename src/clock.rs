@@ -39,10 +39,12 @@ pub fn writing_day(now: Now, ends: u8) -> i64 {
     now.day - i64::from(now.hour < ends)
 }
 // A day as NEO names it: 2026-12-24.
+#[cfg_attr(not(test), expect(dead_code, reason = "Task 38 keeps the days"))]
 pub fn name(day: i64) -> String {
     let (year, month, day) = date(day);
     format!("{year:04}-{month:02}-{day:02}")
 }
+#[cfg_attr(not(test), expect(dead_code, reason = "Task 38 keeps the days"))]
 pub fn day(text: &str) -> Option<i64> {
     let mut parts = text.splitn(3, '-').map(|part| part.parse().ok());
     let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);

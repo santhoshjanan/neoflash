@@ -5,6 +5,7 @@ use chapters::{Arranged, Change, ListEdit, Obstacle};
 use history::{Caret, Step};
 use iced::widget::scrollable;
 use markup::{Chapter, Enter, Place};
+use progress::Change as Counted;
 use text_editor::{Action, Cursor, Edit, Position};
 
 fn caret((line, column): Place) -> Cursor {
@@ -83,6 +84,7 @@ impl App {
         }
         let place = step.to.cursor.unwrap_or(caret((0, 0)));
         self.editor.become_chapter(after.clone(), place);
+        self.count_step(&step, back);
         self.history.moved(back);
     }
     // Puts the last edit on the page into the history of the book.
@@ -99,7 +101,9 @@ impl App {
             id: id.clone(),
             cursor: Some(cursor),
         };
+        let credit = self.count_edit();
         let step = Step {
+            credit: credit.into_iter().collect(),
             from: at(from),
             to: at(self.editor.content.cursor()),
             chapters: vec![(id, Some(before), self.editor.chapter().cloned())],
@@ -131,13 +135,16 @@ impl App {
         let Some(open) = &mut self.book else {
             return false;
         };
-        if open.book.catch_up() {
-            self.history.clear();
-            let gone = !open.book.lists(&open.current);
-            if let Some((id, ..)) = open.book.start().filter(|_| gone) {
-                self.open_chapter(&id);
-                return false;
-            }
+        let changed = open.book.catch_up();
+        self.count(Counted::Elsewhere);
+        let Some(open) = self.book.as_ref().filter(|_| changed) else {
+            return true;
+        };
+        self.history.clear();
+        let gone = !open.book.lists(&open.current);
+        if let Some((id, ..)) = open.book.start().filter(|_| gone) {
+            self.open_chapter(&id);
+            return false;
         }
         true
     }
@@ -162,6 +169,7 @@ impl App {
             back: back.into_iter().collect(),
             from,
             to,
+            credit: Vec::new(),
         };
         let done = self.apply_step(&step);
         if done && first {
@@ -225,6 +233,8 @@ impl App {
         let front = self.front.take();
         self.rearranged(step, done);
         self.front = front.filter(|_| outlining || self.front_stays(step));
+        // Arranging writes no words. Any difference is another program's.
+        self.count(Counted::Elsewhere);
     }
     // Moving or removing other entries leaves the title page where it is.
     fn front_stays(&self, step: &Step) -> bool {
@@ -596,6 +606,7 @@ impl App {
             edits: vec![edit],
             from: moved.clone(),
             to: here,
+            credit: Vec::new(),
         };
         if self.apply_step(&step) {
             step.to = moved;

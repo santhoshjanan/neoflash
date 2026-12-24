@@ -254,11 +254,13 @@ impl App {
                 let Some(words) = self.editor.content.selection() else {
                     return self.settle();
                 };
+                let had = self.today();
                 let task = self.update(Msg::Edit(Action::Edit(Edit::Delete)));
                 // Words that could not be taken out are not copied.
                 if self.refused.is_some() || !self.writing() {
                     return Task::batch([task, self.settle()]);
                 }
+                self.note_cut(&words, had);
                 Task::batch([task, clipboard::write(words), self.settle()])
             }
             Msg::Paste => Task::batch([clipboard::read().map(Msg::Pasted), self.settle()]),

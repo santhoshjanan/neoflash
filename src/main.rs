@@ -1,9 +1,8 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod arrange;
 mod chapters;
-// Used from Task 37 on.
-#[cfg_attr(not(test), allow(dead_code))]
 mod clock;
+use clock::Now;
 mod document;
 mod editor;
 mod history;
@@ -19,14 +18,15 @@ mod options;
 mod outline;
 mod outline_view;
 mod own;
-#[cfg_attr(not(test), allow(dead_code))]
 mod progress;
 mod recovery;
 mod session;
 mod shelf;
 mod studio;
 mod theme;
+mod today;
 use theme::palette;
+use today::Tally;
 mod typography;
 use arrange::{Drag, Naming};
 use document::Document;
@@ -224,6 +224,9 @@ struct App {
     editor: Editor,
     // Undo for the book on the page. Text files keep theirs in the editor.
     history: History,
+    // The local date and hour, which tests set, and the hour that ends a day.
+    clock: fn() -> Now,
+    day_ends: u8,
     // How many outline changes were made, to know whether a save made one.
     steps: usize,
     // How often Enter was pressed in a row, and whether it is still down.
@@ -294,6 +297,8 @@ impl Default for App {
             doc: Document::default(),
             editor: Editor::default(),
             history: History::default(),
+            clock: clock::now,
+            day_ends: 0,
             steps: 0,
             run: 0,
             enter_down: false,
@@ -351,11 +356,18 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
             "s" => Msg::Save,
             "n" => Msg::New,
             "o" => Msg::Open,
-            _ => return text_editor::Binding::from_key_press(key),
+            _ => return known_binding(key),
         };
         return Some(text_editor::Binding::Custom(msg));
     }
-    text_editor::Binding::from_key_press(key)
+    known_binding(key)
+}
+fn known_binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
+    match text_editor::Binding::from_key_press(key) {
+        // What is cut is remembered, so that a moved passage is not new.
+        Some(text_editor::Binding::Cut) => Some(text_editor::Binding::Custom(Msg::Cut)),
+        other => other,
+    }
 }
 
 impl App {
@@ -398,6 +410,8 @@ impl App {
             app.own_home = import::home().ok();
             app.drawn = menu_bar::NEEDED;
             app.welcome();
+            // Words brought back after a crash are counted now.
+            app.count(progress::Change::Typed);
         }
         let ready = app.settle();
         (app, ready)
@@ -780,6 +794,7 @@ impl App {
                 if editing {
                     self.hush();
                 }
+                self.expect_edit(&a);
                 if self.book.is_some()
                     && let Some(task) = self.key_in_book(&a)
                 {

@@ -3,6 +3,7 @@ use super::*;
 use chapters::{Book, Entry, Reason, Saved};
 use iced::widget::{column, mouse_area, scrollable, text::Wrapping, text_input};
 use markup::Chapter;
+use progress::Change;
 use std::collections::BTreeMap;
 
 const ROW: f32 = 52.;
@@ -22,6 +23,8 @@ pub struct OpenBook {
     pub why: Option<String>,
     // Other chapters opened since the book was, with their undo history.
     pub visited: BTreeMap<String, Editor>,
+    // The words of each writing day.
+    pub tally: Tally,
 }
 impl OpenBook {
     // A chapter whose last change is not in its file yet.
@@ -136,6 +139,8 @@ impl App {
         self.save_chapter()
     }
     pub fn save_chapter(&mut self) -> bool {
+        // A recovered draft is counted here at the latest.
+        self.count(Change::Typed);
         let html = self.editor.chapter().map(Chapter::html);
         let (Some(open), Some(html)) = (&mut self.book, html) else {
             return false;
@@ -149,6 +154,7 @@ impl App {
                 if matches!(saved, Saved::KeptBoth { .. }) {
                     self.notice = Some("Saved · Both versions kept");
                 }
+                self.count(Change::Elsewhere);
                 true
             }
             Err(error) => {
@@ -165,9 +171,10 @@ impl App {
         let history = std::mem::take(&mut self.history);
         let fits = |o: &OpenBook| book.is_still(&o.book, history.chapters());
         let history = before.as_ref().is_some_and(fits).then_some(history);
-        let (mut visited, mut place) = (BTreeMap::new(), None);
+        let (mut visited, mut place, mut tally) = (BTreeMap::new(), None, Tally::default());
         if let Some(mut open) = before {
             visited = std::mem::take(&mut open.visited);
+            tally = std::mem::take(&mut open.tally);
             if open.why.is_none() {
                 visited.insert(open.current.clone(), std::mem::take(&mut self.editor));
             }
@@ -198,6 +205,7 @@ impl App {
             saved: String::new(),
             why: Some("Reading only · This book has no chapters yet.".into()),
             visited,
+            tally,
         });
         if let Some((id, paragraph, offset)) = place {
             self.load(&id, (paragraph, offset));
@@ -268,6 +276,7 @@ impl App {
         };
         self.turn(editor);
         self.dirty = false;
+        self.count(Change::Elsewhere);
     }
     // Puts an unsaved chapter back on the page. False when its book already has it.
     pub fn recover(&mut self, draft: Draft) -> bool {
@@ -301,6 +310,7 @@ impl App {
                 let saved = if unsaved { before } else { html.clone() };
                 book.expect(&id, &saved);
                 self.lost = None;
+                let tally = Tally::from(book.words());
                 self.book = Some(OpenBook {
                     owner,
                     dir,
@@ -310,6 +320,8 @@ impl App {
                     saved,
                     why: None,
                     visited: BTreeMap::new(),
+                    // The words that were not saved are still to be counted.
+                    tally,
                 });
             }
             _ => {
@@ -333,6 +345,7 @@ impl App {
     pub fn find_lost(&mut self) {
         let draft = self.draft();
         self.dirty = self.recover(draft);
+        self.count(Change::Typed);
         if !self.dirty {
             self.clear_checkpoint();
         }

@@ -14,6 +14,7 @@ fn typed(id: &str, before: &str, after: &str) -> Step {
         back: Vec::new(),
         from: at(id),
         to: at(id),
+        credit: Vec::new(),
     }
 }
 fn title(old: &str, new: &str) -> Step {
@@ -85,4 +86,17 @@ fn the_history_stays_within_its_limits() {
     let before = chapter.clone();
     chapter.replace((1, 0), (1, 0), "y").unwrap();
     assert!(chapter.weight(Some(&before)) < 200);
+}
+#[test]
+fn steps_that_merge_add_up_what_they_earned() {
+    let step = |credit: Vec<(i64, i64)>| Step {
+        credit,
+        ..typed("a", "", "x")
+    };
+    let mut history = History::default();
+    history.add(step(vec![(1, 2)]));
+    history.merge(step(vec![(1, 3), (2, -1)]));
+    assert_eq!(history.next(true).unwrap().credit, [(1, -5), (2, 1)]);
+    history.moved(true);
+    assert_eq!(history.next(false).unwrap().credit, [(1, 5), (2, -1)]);
 }

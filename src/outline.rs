@@ -284,6 +284,7 @@ impl App {
             back,
             from: here,
             to,
+            credit: Vec::new(),
         };
         let done = self.apply_step(&step);
         if done {

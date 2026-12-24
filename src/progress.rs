@@ -57,6 +57,7 @@ pub enum Change {
 }
 impl Day {
     // None for anything that NEO would not have written.
+    #[cfg_attr(not(test), expect(dead_code, reason = "Task 38 keeps the days"))]
     pub fn read(value: &Value) -> Option<Self> {
         // The largest whole number that JavaScript keeps.
         const MOST: i64 = 1 << 53;
@@ -66,6 +67,7 @@ impl Day {
             end: number("end")?,
         })
     }
+    #[cfg_attr(not(test), expect(dead_code, reason = "Task 38 keeps the days"))]
     pub fn write(self) -> Value {
         json!({ "start": self.start, "end": self.end })
     }

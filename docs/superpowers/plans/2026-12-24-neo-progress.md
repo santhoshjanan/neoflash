@@ -117,8 +117,16 @@ Built on 24 December 2026. `typing_after_a_cut_counts_in_full` first passed agai
 - Cut remembers the text (letters and digits, lower case), the book, the day and the credit it lost. A paste of the same text in the same book on the same day gives that back, once.
 - Opening a book, "Both versions kept" and a chapter changed by another program use `Elsewhere`. A recovered draft uses `Typed` (choice 4).
 
-- [ ] Failing tests: `undo_and_redo_return_today_to_what_it_was`, `cutting_old_words_and_undoing_earns_nothing`, `a_moved_passage_earns_nothing`, `the_same_words_pasted_twice_count_once_as_new`, `splitting_and_joining_leave_today_alone`, `undo_after_the_day_ends_leaves_yesterday_alone`, `another_programs_words_are_not_mine`, `a_recovered_draft_counts_today`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `undo_and_redo_return_today_to_what_it_was`, `cutting_old_words_and_undoing_earns_nothing`, `a_moved_passage_earns_nothing`, `the_same_words_pasted_twice_count_once_as_new`, `splitting_and_joining_leave_today_alone`, `undo_after_the_day_ends_leaves_yesterday_alone`, `another_programs_words_are_not_mine`, `a_recovered_draft_counts_today`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Built on 24 December 2026, in `src/today.rs`, which is not in the plan's file list. The first eleven tests failed first. 353 tests pass on Windows and 346 in Ubuntu. Three things are decided more exactly than above:
+
+- An arranging step (split, join, move, add, remove) earns nothing, even when a split in the middle of a word changes the count by one. A step that is typed keeps what it earned, by writing day.
+- Ctrl+X now goes through the same command as Edit → Cut, on any keyboard layout, so a cut is told apart from Delete. A test found that Ctrl with a letter took another path at first.
+- Undo forgets the last cut, because its words may be on the page again. Pasting them then counts as typing.
+
+Nothing shows the number yet (Task 39), and it is forgotten when the book closes (Task 38).
 
 ### Task 38: Keep the days
 

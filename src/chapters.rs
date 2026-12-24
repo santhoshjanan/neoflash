@@ -367,7 +367,7 @@ impl Book {
     }
     // What the file held when a recovered draft was begun.
     pub fn expect(&mut self, id: &str, html: &str) {
-        self.files.insert(id.into(), html.into());
+        self.learn(id, html);
     }
     pub fn save(&mut self, id: &str, html: &str) -> io::Result<Saved> {
         self.save_with(id, html, &mut |_| Ok(()))
