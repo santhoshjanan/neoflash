@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeoFlash · Studio walkthrough</title>
+<link rel="stylesheet" href="studio.css">
+<div id="top" class="chrome">
+ <div id="menubar" role="menubar" aria-label="Application menu"></div>
+ <header>
+  <span><a href="index.html#shelf">← &nbsp; Bookshelf</a><button id="listButton" aria-expanded="false" aria-controls="chapters">Chapters</button></span>
+  <div id="bookTitle">The Last Ferry</div>
+ </header>
+</div>
+<div id="edge" aria-hidden="true"></div>
+<aside id="chapters" class="chrome" aria-label="Chapters">
+ <div class="paneHead"><h2>Chapters</h2><button id="pin" aria-pressed="false">Keep open</button></div>
+ <div id="list"></div>
+</aside>
+<main id="desk">
+ <article id="manuscript" class="page" aria-label="Manuscript"></article>
+ <article id="outline" class="page" aria-label="Outline" hidden></article>
+</main>
+<div id="toast" role="status"></div>
+<footer>
+ <nav id="tabs" class="chrome" aria-label="Book views"></nav>
+ <div id="saveState"><span id="state" role="status"></span><button id="retry" hidden>Retry</button><button id="saveAs" hidden>Save as…</button><span id="count"></span></div>
+</footer>
+<div id="popup" role="menu" hidden></div>
+<dialog id="dialog"></dialog>
+<script src="studio.js"></script>
+</html>

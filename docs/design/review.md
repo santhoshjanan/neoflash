@@ -71,12 +71,12 @@ Expected insertion order: Copyright, Dedication, Epigraph, Contents, Prologue, P
 **NEO findings that affect the design**
 
 - The + buttons between chapters are skipped by the Tab key (`app/nav.js` renderNav). The chapter menu changes an existing entry but does not insert one.
-- Tab on a chapter in Outline moves its writing into the chapter above as a section, and drops its title (`app/cards.js` joinChapter). Undo restores both.
+- Tab on a chapter in Outline moves its writing into the chapter above as a section. The title names the section only when there is no summary, otherwise it is dropped (`app/cards.js` joinChapter). Undo restores both.
 - Backspace removes an empty Outline line only when its chapter has no words (`app/tabs.js` outlineLine).
 - Only Enter checks for active text composition in Outline. Tab and Backspace do not.
 - F6 moves between the page, chapters, notes and bottom bar (`app/startup.js`).
 
-## T2 proposed design · awaiting approval
+## T2 approved design · 23 December 2026
 
 - **Page.** Paper stays the default. View → Page offers Night, a charcoal page with light text.
 - **Quiet writing.** Typing hides everything except save state and word count. Moving the pointer, F6 or Escape brings all controls back. The text never moves.
@@ -85,6 +85,26 @@ Expected insertion order: Copyright, Dedication, Epigraph, Contents, Prologue, P
 - **Adding.** A + between entries opens the eleven kinds in the order above. It is reachable by keyboard. A second Contents is unavailable.
 - **Reordering.** Drag, or Alt+Up and Alt+Down. Undo restores order, text and selection.
 - **Outline.** Shares its chapters and selection with the list. Enter adds a chapter, Tab makes or adds a section, Shift+Tab promotes it, Backspace removes an empty entry only.
-- **Protected writing.** Tab moves a chapter's text into the chapter above and keeps its title as the section name, unlike NEO. An entry whose chapter has text cannot be removed with Backspace.
+- **Protected writing.** Tab moves a chapter's text into the chapter above and always keeps its title, even when it also has a summary. An entry whose chapter has text cannot be removed with Backspace.
 - **Malayalam input.** While composing, Enter, Tab, Shift+Tab and Backspace belong to the keyboard and never change the outline.
 - **Menus.** File, Edit, Format, View, Window and Help list only commands that work in the walkthrough.
+
+## T2 walkthrough results · 23 December 2026
+
+Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at 780 × 600 and 1120 × 800. Routes are listed in [the walkthrough](walkthrough.md#t2--studio-chapters-and-outline).
+
+| Case | Result |
+|---|---|
+| Add a chapter using only the keyboard | Pass with key presses sent by the browser tool: F6, Tab, Enter, arrows, Enter |
+| Eleven kinds in order, second Contents unavailable | Pass |
+| Typing hides controls, save state and count stay | Pass. The text moved 0 pixels, with and without a pinned chapter list. |
+| F6 and Escape bring all controls back | Pass |
+| Failed save while controls are hidden, failed Retry, second Retry, Save as | Pass. Typed text is kept throughout. |
+| Reorder by drag and Alt+Down, then undo | Pass. Order, text and selection return. Drag used synthetic events. |
+| Outline Enter, Tab, Shift+Tab and empty Backspace, then undo | Pass. Titles, summaries and writing are unchanged by joining and promoting. |
+| Backspace on an entry that still has a title or writing | Pass. Refused with a message. |
+| Composition plus Enter, Tab, Shift+Tab and Backspace | Pass in simulation. No structural edit. |
+| Same chapter selected in the list, page and Outline | Pass |
+| Paste, then undo | Pass |
+
+Not tested: a real input method, a physical keyboard or mouse drag, 150% system scaling, a screen reader and native behavior. Actual Malayalam input testing remains outstanding for the Rust build.

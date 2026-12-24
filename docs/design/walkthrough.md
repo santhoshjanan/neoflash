@@ -24,6 +24,35 @@ python -m http.server 8791 --bind 127.0.0.1
 
 Evidence: [wide](t1-links.png), [compact](t1-links-compact.png), [recovery](t1-recovery.png), [missing book](t1-missing.png), [import](t1-import.png) and the [results](review.md#t1-walkthrough-results--23-december-2026).
 
+## T2 · Studio, chapters and Outline
+
+| Route | Case | Try this | Expected |
+|---|---|---|---|
+| [`#manuscript`](studio.html#manuscript) | W1. Resting studio | Type, then move the pointer or press F6 | Controls hide and return. The text does not move. |
+| [`#chapters`](studio.html#chapters) | W2. Chapter list, kept open | Use a + button, drag a chapter, press Alt+Down, then Ctrl+Z | Eleven kinds, with Contents unavailable. Undo restores order and text. |
+| [`#outline`](studio.html#outline) | W3. Outline | Enter, Tab, Shift+Tab, and Backspace on an empty and a written entry | Structure changes with no writing lost. The written entry stays. |
+| [`#save-error`](studio.html#save-error) | W1. Save fails while controls are hidden | Retry twice, or Save as… | The first Retry also fails. The second succeeds. |
+| [`#night`](studio.html#night) | W1. Night page | View → Page: Paper | The page changes and the text stays put. |
+| [`#quiet`](studio.html#quiet), [`#night-quiet`](studio.html#night-quiet) | W1. Controls hidden | Move the pointer | Controls return. |
+
+Evidence: [Night resting](t2-night.png), [Night hidden](t2-night-quiet.png), [chapters, compact](t2-chapters-compact.png), [Outline](t2-outline.png), [failed save](t2-save-error.png) and the [results](review.md#t2-walkthrough-results--23-december-2026).
+
+### Choices made while building T2
+
+These fill gaps in the approved description. The writer has not reviewed them separately.
+
+- When a section becomes a chapter, the sections after it follow, even if they have writing. NEO leaves written ones behind.
+- Backspace also refuses to remove an entry that has a title but no writing.
+- Malayalam in the interface, such as the chapter list, uses Nirmala UI. Pages keep the chosen Indic font.
+
+Labels awaiting approval: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
+
+### Not covered by T2
+
+- Changing the kind of an existing chapter, deleting a chapter, and restarting numbers at each part. NEO supports all three.
+- Notes and Darlings are shown but unavailable until T3.
+- The menus are drawn in the page. The Rust app will use its own native controls.
+
 ## Choices made while building T1
 
 These fill gaps in the approved description. The writer approved them on 23 December 2026.
@@ -36,7 +65,7 @@ These fill gaps in the approved description. The writer approved them on 23 Dece
 
 Open…, Import…, Locate…, Remove from Bookshelf, Make a copy, Finish setup, Untitled, Recovered draft, File not found, Linked text file and Working copy.
 
-## Not covered
+## Not covered by T1
 
 - Conflicting or unreadable recovery files, and a second running copy of NeoFlash (R1).
 - A Bookshelf catalogue that cannot be saved (N1).
