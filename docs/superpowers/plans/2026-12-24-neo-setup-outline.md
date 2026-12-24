@@ -1,0 +1,122 @@
+# N4 · Start a Book, Setup, Options and Outline: Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Status** Draft for the writer's approval, 24 December 2026. No code is written.
+
+**Goal:** A writer can start a book in NeoFlash, the way NEO does it, and plan it in Outline before or while writing.
+
+**Architecture:** NeoFlash gets a library of its own, in NEO's format, so the chapter code built in N3 writes new books unchanged. `src/library.rs` lists it like any copy. New files `src/setup.rs`, `src/options.rs` and `src/outline.rs` hold the screens and what they save. Settings NeoFlash does not know are kept as they are.
+
+**Tech Stack:** Rust 2024, Iced 0.14, cosmic-text, `serde_json`. No new dependency.
+
+**Spec:** [R3, W3 and Options O1–O4](../specs/2026-12-23-neoflash-design.md#writer-journey), the approved [T2 and T4 walkthroughs](../../design/walkthrough.md#verdict-for-each-route), and [NEO at d01b351](../../discovery.md).
+
+## Why N4 starts with New book
+
+NeoFlash cannot yet make a book. **New** makes a plain text draft, and chapters exist only in imported books. Setup ends by opening a new book, and Architect starts that book in Outline. Both need a way to make one first. The approved delivery row did not include this, so it is part of this plan.
+
+## Two builds
+
+| Build | Version | Adds |
+|---|---|---|
+| 1. Start a book | 0.10.0 | NeoFlash's own library, New book, first-run setup and a small Options window |
+| 2. Outline | 0.11.0 | Outline with chapter and section summaries, and their gray lines on the page |
+
+Build 1 is detailed below. Build 2 has its cases and first failing tests. Its steps are written when it starts.
+
+## Choices for the writer
+
+1. **New books go into a library of NeoFlash's own. Recommended.** It is `NeoFlash\My Library` in your home folder, in NEO's format, so NEO can open it. The alternative is to add books to an imported copy, which mixes new writing with a copy you may want to import again.
+2. **New book makes a book, not a text draft. Recommended.** This covers New book on the Bookshelf, File → New and Ctrl+N. Text files still open with Open… and save as before. The alternative keeps New as a text draft and adds a second command, New book.
+3. **Setup appears the first time you make a book. Recommended.** Your name, pen name, Explorer or Architect, then fonts. Skip is always there. It does not appear at start for someone who only opens files or imported books. The approved walkthrough showed it at first launch, which is the alternative.
+4. **Drop caps are left out of setup. Recommended.** The walkthrough previewed them, but NeoFlash does not draw them yet.
+5. **Options shows only what works. Recommended.** NEO has twelve optional features, and NeoFlash has none of them yet. Options starts with "New books open to". Each switch appears when its feature is built. Stored switches are kept untouched.
+6. **Outline summaries show on the page as gray lines, as in NEO. Recommended.** Typing over one makes it your prose. The alternative shows them only in Outline, which is simpler but loses NEO's way of writing from an outline.
+
+## Global Constraints
+
+- Imported copies and NeoFlash's own library are written. An original NEO library never is.
+- Every file is written whole to a temporary file and then renamed. A failed step leaves what was there.
+- Keys NeoFlash does not know in `library.json` and `book.json` are written back unchanged.
+- Labels already approved: Explorer, Architect, "Explorer: blank page", "Architect: outline first", "Options not saved", Outline, Retry. Any other new label comes to the writer.
+- Every action has a keyboard route. Menus are the Windows menu bar.
+- Program size and memory are measured against 0.9.0 (5,040,640 bytes, about 24 MB at start) and reported.
+- `check.ps1` holds `library`, `setup`, `options` and `outline` code to 95% of lines.
+
+## Review Focus
+
+1. A recovered draft must open before setup does.
+2. A half-made book must not appear on the Bookshelf, or be left where NEO would list it.
+3. The `NeoFlash\My Library` folder may already exist with other things in it. Nothing there is replaced.
+4. A title or name in Malayalam must give a safe folder name and survive a restart.
+5. Controlled folder access or a read-only folder must give a message and keep every answer typed.
+
+## Build 1 · Start a book (0.10.0)
+
+### Task 22: NeoFlash's own library
+
+**Files** Create `src/own.rs` and `src/own_tests.rs`. Extend `src/library.rs`.
+
+**Produces** `pub fn ensure(home: &Path) -> Result<PathBuf, String>`: the library folder, made if absent, with `library.json` as NEO seeds it (`authorName`, `penNames`, `firstRunDone`, `pageTheme`, one shelf `shelf-1` "Works in Progress") and the `neoflash-copy.txt` mark.
+
+- [ ] Failing tests: `a_missing_library_is_made_in_neo_shape`, `an_existing_library_is_left_byte_for_byte`, `a_folder_that_is_not_a_library_is_refused`, `a_failed_start_leaves_nothing_listed`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+### Task 23: New book
+
+**Files** Extend `src/own.rs`, `src/shelf.rs`, `src/main.rs`, `src/menu.rs`.
+
+**Consumes** `own::ensure`. **Produces** `pub fn new_book(library: &Path, author: &str) -> Result<String, String>` returning the book's id, in the form `book-<time>-<five letters or digits>`.
+
+**Rules** The folder gets what NEO's `book:create` writes (`book.json`, `notes.html`, `outline.html`, `darlings.json`, `stickies.json`, `chapters/`) and one empty chapter. It is built under a temporary name, renamed, and only then listed in `library.json`.
+
+- [ ] Failing tests: `a_new_book_reads_as_a_neo_book_with_one_empty_chapter`, `new_book_opens_on_its_first_chapter`, `a_failed_write_lists_no_book`, `two_new_books_never_share_a_folder`, `ctrl_n_asks_about_unsaved_work_first`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+### Task 24: The book's title and author
+
+**Files** Extend `src/chapters.rs`, `src/studio.rs`, `src/shelf.rs`.
+
+**Rules** NEO puts title, subtitle and author on a title page above the first chapter. The new book shows "Untitled" on the Bookshelf until it is named. Where the title is typed, and its label, is shown to the writer as a drawing before this task starts.
+
+- [ ] Failing tests: `a_title_is_saved_to_book_json_and_shown_on_the_bookshelf`, `a_malayalam_title_survives_a_restart`, `unknown_keys_in_book_json_are_kept`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+### Task 25: First-run setup
+
+**Files** Create `src/setup.rs` and `src/setup_tests.rs`. Extend `src/main.rs`.
+
+**Produces** `pub fn finish(library: &Path, answers: &Answers) -> Result<(), String>`, writing `authorName`, `penNames`, `writingStyle` (`pantser` or `plotter`) and `firstRunDone` in one write. Fonts go to `typography.cfg`.
+
+**Rules** R3. Skip uses Anonymous and Explorer. Back keeps answers. Enter and Escape are left to the input method while it composes. In Build 1 an Architect's book opens on the page; Outline arrives in Build 2.
+
+- [ ] Failing tests: `skip_uses_anonymous_and_explorer`, `back_keeps_every_answer`, `a_failed_save_keeps_the_answers_and_retry_succeeds`, `a_recovered_draft_opens_before_setup`, `setup_does_not_return_once_finished`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+### Task 26: Options
+
+**Files** Create `src/options.rs` and `src/options_tests.rs`. Extend `src/menu.rs`.
+
+**Rules** File → Options…. One setting, "New books open to". Each change saves at once. A failed save shows "Options not saved" and Retry. Done and Escape return the focus to where it was.
+
+- [ ] Failing tests: `the_writing_style_is_saved_and_no_book_moves`, `stored_features_and_unknown_keys_are_kept`, `a_failed_save_offers_retry`, `escape_returns_the_caret`.
+- [ ] Implement, run `./check.ps1`, commit.
+
+### Task 27: Accept and record 0.10.0
+
+- [ ] Set the version, run `./check.ps1`, build.
+- [ ] Try the real app with disposable data, by keyboard: setup, New book, title, chapters, restart, a failed save, Options. Open the new library with NEO's own code through a new `--created <library>` mode of `tools/check-neo-copy.js`. Measure size and memory.
+- [ ] Record results and gaps, parity, terminology, `README.md` and the checkpoint. The writer tries 0.10.0. Do not release or push without being asked.
+
+## Build 2 · Outline (0.11.0)
+
+**Cases** W3, from NEO's `renderOutline`. A line for each story chapter, with its part above it, and lettered section lines under it. Enter adds a chapter, Tab makes a section or adds one, Shift+Tab makes it a chapter again, Backspace removes an empty line only. Each is one undo step. Summaries are `chapterNotes` and `sectionNotes` in `book.json`. A section also puts a gray line on the page, with `***` between sections; removing its summary removes the gray line, and never removes written prose. Outline notes are never counted as words. An Architect's new book opens in Outline.
+
+**First failing tests** `summaries_written_by_neo_are_listed`, `a_new_section_adds_a_gray_line_to_the_page`, `removing_an_empty_section_never_removes_prose`, `ghost_lines_are_not_counted`, `outline_changes_undo_as_one_step`, `a_composing_enter_adds_no_chapter`.
+
+## Not in N4
+
+Outline cards, chapter notes pages, pen names on shelves, renaming shelves, covers, spellcheck, interface size and language, counting characters (N5), Markdown emphasis, non-breaking marks and drop caps. Making the twelve optional features.
+
+Needs a person: Enter in setup and Outline with a real Malayalam keyboard, 150% scaling and a screen reader.
