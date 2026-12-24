@@ -1,6 +1,6 @@
 # NeoFlash delivery process
 
-**Current checkpoint · 24 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built and approved. T3, Notes, Darlings and Snapshots, is also built and approved. T4, Options, is also built and approved. T5, Goals, is also built and approved. The T6 review of the whole walkthrough is recorded and answered. N1, the first native Bookshelf, is built as 0.5.0 and approved. [N2](plans/2026-12-24-neo-import.md), separate working copies of NEO libraries, is built as 0.6.0 and approved. [N3](plans/2026-12-24-neo-chapters.md), chapters, quiet studio and resume, is approved with its five choices. Part 1, writing in imported books, is built as 0.7.0 and approved. Part 2, arranging chapters, is built as 0.8.0 and approved. Part 3 is approved. Tasks 14 to 18 are built: returning to the last place, showing its caret, the Night colours, a native Windows menu bar, and the Typography… dialog. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
+**Current checkpoint · 24 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built and approved. T3, Notes, Darlings and Snapshots, is also built and approved. T4, Options, is also built and approved. T5, Goals, is also built and approved. The T6 review of the whole walkthrough is recorded and answered. N1, the first native Bookshelf, is built as 0.5.0 and approved. [N2](plans/2026-12-24-neo-import.md), separate working copies of NEO libraries, is built as 0.6.0 and approved. [N3](plans/2026-12-24-neo-chapters.md), chapters, quiet studio and resume, is approved with its five choices. Part 1, writing in imported books, is built as 0.7.0 and approved. Part 2, arranging chapters, is built as 0.8.0 and approved. Part 3 is approved. Tasks 14 to 19 are built: returning to the last place, showing its caret, the Night colours, a native Windows menu bar, the Typography… dialog, and a chapter list that starts closed. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
 
 ### Start here
 
@@ -9,7 +9,7 @@ Any agent can continue from this page. No chat history is needed.
 | Work | Status | What to do |
 |---|---|---|
 | T1–T6, N1 (0.5.0), N2 (0.6.0), N3 Part 1 (0.7.0), N3 Part 2 (0.8.0) | Built, approved, committed | Nothing. Do not rebuild or replan. |
-| N3 Part 3, Tasks 14–21 (0.9.0) | [Detailed plan](plans/2026-12-24-neo-chapters.md#part-3--quiet-studio-and-resume-090) **approved**. Tasks 14–18 built, Tasks 19–21 not built | Build one task at a time. Start Task 19 when the writer asks. Do not redo Tasks 14 to 18. |
+| N3 Part 3, Tasks 14–21 (0.9.0) | [Detailed plan](plans/2026-12-24-neo-chapters.md#part-3--quiet-studio-and-resume-090) **approved**. Tasks 14–19 built, Tasks 20–21 not built | Build one task at a time. Start Task 20 when the writer asks. Do not redo Tasks 14 to 19. |
 | Faults the writer reports in 0.8.0 | None reported yet | Reproduce each in a failing test, then fix it. |
 | N4–N6, Painted covers C1–C5 | Later | Do not start. |
 
