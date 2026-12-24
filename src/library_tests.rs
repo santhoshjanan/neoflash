@@ -200,3 +200,91 @@ fn an_interrupted_save_keeps_the_old_list_and_retry_keeps_a_removal() {
     library.retry(&settings).unwrap();
     assert_eq!(paths(&Library::load(&settings).unwrap()), [b]);
 }
+#[test]
+fn copies_survive_a_restart_beside_linked_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let (file, one, two) = (
+        dir.path().join("a.txt"),
+        dir.path().join("NEO Library"),
+        dir.path().join("കടൽ v1.2"),
+    );
+    let mut library = Library::default();
+    let first = library.add_copy(&one).unwrap();
+    let linked = library.register(&file).unwrap();
+    let second = library.add_copy(&two).unwrap();
+    library.store(dir.path()).unwrap();
+    let data = fs::read_to_string(dir.path().join(LIST)).unwrap();
+    assert!(data.starts_with("NFB2 3 1 2\n1 "), "{data}");
+    let mut library = Library::load(dir.path()).unwrap();
+    let copies: Vec<_> = library.copies().map(|(id, p)| (id, p.to_owned())).collect();
+    assert_eq!(copies, [(first, one.clone()), (second, two.clone())]);
+    assert_eq!(library.books().count(), 1);
+    assert_eq!(library.path(linked), Some(file.as_path()));
+    assert_eq!(library.path(second), Some(two.as_path()));
+    assert_eq!(library.title(second), "കടൽ v1.2");
+
+    let moved = dir.path().join("moved");
+    library.rebind(first, &moved).unwrap();
+    assert!(library.rebind(first, &two).is_err());
+    assert_eq!(library.path(first), Some(moved.as_path()));
+    library.remove(first);
+    assert_eq!((library.copies().count(), library.books().count()), (1, 1));
+    assert_ne!(library.add_copy(&one).unwrap(), first);
+}
+#[test]
+fn a_list_without_copies_is_still_the_old_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut library = Library::default();
+    let file = dir.path().join("a.txt");
+    library.register(&file).unwrap();
+    let copy = library.add_copy(&dir.path().join("copy")).unwrap();
+    library.remove(copy);
+    library.store(dir.path()).unwrap();
+    assert_eq!(
+        fs::read_to_string(dir.path().join(LIST)).unwrap(),
+        format!("NFB1 2 1\n0 {}\n", file.display())
+    );
+}
+#[test]
+fn a_wrong_copy_count_is_damaged_and_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("copy").display().to_string();
+    for data in [
+        format!("NFB2 1 0 2\n0 {path}\n"),
+        format!("NFB2 1 1 1\n0 {path}\n"),
+        format!("NFB2 1 0\n0 {path}\n"),
+        format!("NFB2 2 1 1\n0 {path}\n0 {path}\n"),
+        format!("NFB1 1 0 1\n0 {path}\n"),
+        "NFB2 1 18446744073709551615 1\n".into(),
+        format!("NFB3 1 0 1\n0 {path}\n"),
+    ] {
+        fs::write(dir.path().join(LIST), &data).unwrap();
+        let error = Library::load(dir.path()).err().expect(&data);
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(Library::default().store(dir.path()).is_err());
+        assert_eq!(fs::read_to_string(dir.path().join(LIST)).unwrap(), data);
+    }
+}
+#[test]
+fn retry_combines_copies_from_both_lists() {
+    let dir = tempfile::tempdir().unwrap();
+    let (one, two) = (dir.path().join("one"), dir.path().join("two"));
+    let mut mine = Library::default();
+    mine.add_copy(&one).unwrap();
+    let mut other = Library::default();
+    other.add_copy(&two).unwrap();
+    other.store(dir.path()).unwrap();
+    assert!(mine.store(dir.path()).is_err());
+    mine.retry(dir.path()).unwrap();
+    let saved = Library::load(dir.path()).unwrap();
+    let paths: Vec<_> = saved.copies().map(|(_, path)| path).collect();
+    assert_eq!(paths, [two.as_path(), one.as_path()]);
+}
+#[test]
+fn the_same_copy_is_listed_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut library = Library::default();
+    let id = library.add_copy(dir.path()).unwrap();
+    assert_eq!(library.add_copy(&dir.path().join(".")).unwrap(), id);
+    assert_eq!(library.copies().count(), 1);
+}

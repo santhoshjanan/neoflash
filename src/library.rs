@@ -15,10 +15,12 @@ impl BookId {
     }
 }
 
-// Links to the writer's text files. The files themselves are never touched here.
+// Links to the writer's text files and to working copies of NEO libraries.
+// The files themselves are never touched here.
 #[derive(Default)]
 pub struct Library {
     books: Vec<(BookId, PathBuf)>,
+    copies: Vec<(BookId, PathBuf)>,
     next: u64,
     seen: Option<String>,
 }
@@ -28,8 +30,11 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 impl Library {
+    fn all(&self) -> impl Iterator<Item = (BookId, &Path)> {
+        self.books().chain(self.copies())
+    }
     fn find(&self, path: &Path) -> Option<BookId> {
-        self.books()
+        self.all()
             .find(|(_, known)| same_file(known, path))
             .map(|(id, _)| id)
     }
@@ -38,37 +43,63 @@ impl Library {
         if let Some(id) = self.find(&path) {
             return Ok(id);
         }
-        let id = BookId(self.next);
-        self.next += 1;
+        let id = self.new_id();
         self.books.push((id, path));
         Ok(id)
     }
+    pub fn add_copy(&mut self, dir: &Path) -> io::Result<BookId> {
+        let dir = std::path::absolute(dir)?;
+        if let Some(id) = self.find(&dir) {
+            return Ok(id);
+        }
+        let id = self.new_id();
+        self.copies.push((id, dir));
+        Ok(id)
+    }
+    fn new_id(&mut self) -> BookId {
+        self.next += 1;
+        BookId(self.next - 1)
+    }
     pub fn path(&self, id: BookId) -> Option<&Path> {
-        self.books()
+        self.all()
             .find(|(known, _)| *known == id)
             .map(|(_, path)| path)
     }
     pub fn books(&self) -> impl Iterator<Item = (BookId, &Path)> {
         self.books.iter().map(|(id, path)| (*id, path.as_path()))
     }
+    pub fn copies(&self) -> impl Iterator<Item = (BookId, &Path)> {
+        self.copies.iter().map(|(id, path)| (*id, path.as_path()))
+    }
     pub fn remove(&mut self, id: BookId) {
         self.books.retain(|(known, _)| *known != id);
+        self.copies.retain(|(known, _)| *known != id);
     }
     pub fn rebind(&mut self, id: BookId, path: &Path) -> io::Result<()> {
         let path = std::path::absolute(path)?;
         if self.find(&path).is_some_and(|other| other != id) {
             return Err(io::Error::other(
-                "That file is already on your Bookshelf. Nothing was changed.",
+                "That is already on your Bookshelf. Nothing was changed.",
             ));
         }
-        if let Some(book) = self.books.iter_mut().find(|(known, _)| *known == id) {
+        if let Some(book) = self
+            .books
+            .iter_mut()
+            .chain(&mut self.copies)
+            .find(|(known, _)| *known == id)
+        {
             book.1 = path;
         }
         Ok(())
     }
     pub fn title(&self, id: BookId) -> String {
+        let name = if self.copies.iter().any(|(known, _)| *known == id) {
+            Path::file_name
+        } else {
+            Path::file_stem
+        };
         self.path(id)
-            .and_then(Path::file_stem)
+            .and_then(name)
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned()
@@ -118,13 +149,22 @@ impl Library {
             for (_, path) in self.books() {
                 merged.register(path)?;
             }
+            for (_, path) in self.copies() {
+                merged.add_copy(path)?;
+            }
             *self = merged;
         }
         self.store(dir)
     }
     fn encode(&self) -> String {
-        let mut data = format!("NFB1 {} {}\n", self.next, self.books.len());
-        for (BookId(id), path) in &self.books {
+        // Without copies the list stays readable by NeoFlash 0.5.
+        let mut data = if self.copies.is_empty() {
+            format!("NFB1 {} {}\n", self.next, self.books.len())
+        } else {
+            let (books, copies) = (self.books.len(), self.copies.len());
+            format!("NFB2 {} {books} {copies}\n", self.next)
+        };
+        for (BookId(id), path) in self.all() {
             data += &format!("{id} {}\n", escape(path));
         }
         data
@@ -152,8 +192,14 @@ fn read(dir: &Path) -> io::Result<Option<String>> {
 }
 fn parse(data: &str) -> Option<Library> {
     let mut lines = data.strip_suffix('\n')?.split('\n');
-    let (next, count) = lines.next()?.strip_prefix("NFB1 ")?.split_once(' ')?;
-    let (next, count): (u64, usize) = (next.parse().ok()?, count.parse().ok()?);
+    let header: Vec<_> = lines.next()?.split(' ').collect();
+    let (next, count, copies) = match header[..] {
+        ["NFB1", next, books] => (next, books, "0"),
+        ["NFB2", next, books, copies] => (next, books, copies),
+        _ => return None,
+    };
+    let next: u64 = next.parse().ok()?;
+    let (count, copies): (usize, usize) = (count.parse().ok()?, copies.parse().ok()?);
     let mut books: Vec<(BookId, PathBuf)> = Vec::new();
     for line in lines {
         let (id, path) = line.split_once(' ')?;
@@ -163,8 +209,13 @@ fn parse(data: &str) -> Option<Library> {
         }
         books.push((BookId(id), path));
     }
-    (books.len() == count).then_some(Library {
+    if count.checked_add(copies) != Some(books.len()) {
+        return None;
+    }
+    let copies = books.split_off(count);
+    Some(Library {
         books,
+        copies,
         next,
         seen: None,
     })
