@@ -4,7 +4,21 @@
 
 A native Windows writing prototype for English and Malayalam. Rust, Iced 0.14, cosmic-text and the tiny-skia software renderer. No embedded browser.
 
+NeoFlash follows [NEO](https://github.com/hughhowey/neo), the distraction-free word processor for authors by novelist Hugh Howey. The way it works for a writer is his design. See [Thanks to Hugh Howey and NEO](#thanks-to-hugh-howey-and-neo).
+
 ![Windows writing sample](docs/preview.png)
+
+## Why NeoFlash
+
+> My personal reason is simple. Electron, NEO's platform, is bulky and as heavy as a black hole. I want something that is light as a feather!
+
+That is about the platform, not about NEO, whose ideas are the reason NeoFlash exists. NEO starts from a simple idea: you are writing a book, so everything else should stay out of the way. NeoFlash keeps that idea and builds it again as a native program, with English and Malayalam as equals from the first day.
+
+- **Light as a feather.** NeoFlash is written in Rust and has no browser inside. The whole Windows program is one file of under 5 MB.
+- **Every script deserves a good page.** A novelist may use English and Malayalam in one sentence. Each script has its own font and size, and typing Malayalam should feel as natural as typing English.
+- **Your words are yours.** Manuscripts stay on your computer, in files that other programs can read. There is no account, and NeoFlash needs no network to work.
+- **Nothing you wrote should be lost.** Work is saved as you write and recovered after a crash. Original NEO libraries are never changed. When NeoFlash cannot do something safely, it refuses and says why.
+- **Follow NEO, and differ with a reason.** NEO's behavior is the starting point, and its changes are reviewed. Differences are deliberate and written down.
 
 ## Try it
 
@@ -76,3 +90,11 @@ The prototype uses bounded whole-text undo snapshots and recounts words after ed
 The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot uses a preloaded sample. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. macOS and Linux have not been tested.
 
 See [discovery](docs/discovery.md) and [upstream parity](docs/parity.md) for the longer-term scope.
+
+## Thanks to Hugh Howey and NEO
+
+[NEO](https://github.com/hughhowey/neo) is made by Hugh Howey and shared under the [MIT License](https://github.com/hughhowey/neo/blob/d01b3518900133ae846f9881454ce9a62e55ba16/LICENSE), Copyright (c) 2026 Hugh Howey. The bookshelf, the chapter list, the three Enters and the book format that NeoFlash reads and writes all come from NEO 2.0.3. So do features still to be built here, such as Darlings and the Outline.
+
+NeoFlash is a separate program, written from scratch in Rust. NEO's source is not included here. A pinned copy is used only for reference and to check that NEO can read what NeoFlash saves, and the loading code in `tools/check-neo-copy.js` follows one of NEO's own tests. NeoFlash is an independent project, not an official version of NEO. Any faults in NeoFlash are its own, not Hugh's.
+
+If you want the finished program, with all its features, [use NEO](https://github.com/hughhowey/neo/releases).

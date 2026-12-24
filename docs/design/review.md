@@ -529,7 +529,7 @@ Not tested: Import…, Change… and Locate… by hand in the Windows folder win
 
 ## N3 Part 2 native results · 24 December 2026
 
-The real app. Waiting for the writer to try it. NeoFlash 0.8.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,827,648 bytes, SHA-256 `D09180EAA3C16702388FF1E94774D249728100C72B717C1030CBF6EDFBE27D73`. The library was the same made-up one as in Part 1. No real NEO library was opened.
+The real app. Not approved yet. NeoFlash 0.8.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,827,648 bytes, SHA-256 `D09180EAA3C16702388FF1E94774D249728100C72B717C1030CBF6EDFBE27D73`. The library was the same made-up one as in Part 1. No real NEO library was opened.
 
 **Automated** 213 tests pass, and one more runs only for acceptance. Clippy reports nothing. Lines: 92.80% overall, arrange 93.75%, chapters 98.43%, document 100%, editor 97.20%, history 100%, import 99.56%, library 99.10%, markup 99.22%, neo 98.57%, recovery 97.46%, typography 100%, studio 89.59%, shelf 83.04%, main 82.78%. One test makes 500 random edits, splits, joins, moves, additions and titles, then undoes and redoes all of them.
 

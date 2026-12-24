@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which waits for the writer to try it. Part 3 starts after the writer has tried Part 2.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which the writer has not approved yet. Part 3 needs that approval and a detailed plan of its own.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
