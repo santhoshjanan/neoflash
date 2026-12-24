@@ -1,8 +1,10 @@
 'use strict';
 
 // Compares a NEO library with its NeoFlash working copy:
-//   node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]...
+//   node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...
 // Only the chapters named as changed may differ, and NEO must read them as saved.
+// A book named as arranged may also have a new chapter list and more chapters. NEO's
+// own names and numbers for it are printed, for NeoFlash to compare with its own.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -100,34 +102,93 @@ async function readWithNeo(library) {
   }
 }
 
-// Everything after the folders: --changed <book>/<chapter>, any number of times.
-function changedChapters(args) {
-  const out = [];
+// NEO's names for chapters live in its window, so only those functions are loaded.
+function neoNames(meta) {
+  const from = (file, start, end) => {
+    const code = fs.readFileSync(path.join(root, 'app', file), 'utf8');
+    const at = code.indexOf(start);
+    const to = code.indexOf(end, at);
+    if (at < 0 || to < 0) throw new Error(`NEO's ${file} has changed`);
+    return code.slice(at, to);
+  };
+  const other = { copyright: 'Copyright', dedication: 'Dedication', epigraph: 'Epigraph', prologue: 'Prologue', part: 'Part', epilogue: 'Epilogue', acknowledgments: 'Acknowledgments', about: 'About the Author' };
+  const context = vm.createContext({
+    book: meta,
+    t: (words, values = {}) => words.replace(/\{(\w+)\}/g, (_, name) => values[name]),
+    pageKindName: (kind) => other[kind]
+  });
+  const code = [
+    from('core.js', 'const CHAPTER_KINDS', '// the chapter a note sits in'),
+    from('core.js', 'function kindName', '// where there'),
+    from('shelf.js', 'function roman', '// the name a bound book'),
+    'JSON.stringify(book.chapterOrder.map((id) => [id, chapterName(id)]))'
+  ];
+  return JSON.parse(vm.runInContext(code.join('\n'), context));
+}
+
+// Everything after the folders, any number of times.
+function named(args) {
+  const changed = [];
+  const arranged = [];
   for (let i = 0; i < args.length; i += 2) {
     const [book, chapter, more] = (args[i + 1] || '').split('/');
-    if (args[i] !== '--changed' || !book || !chapter || more !== undefined) throw new Error('Expected --changed <book>/<chapter>');
-    out.push({ book, chapter, file: `${book}/chapters/${chapter}.html`, read: `chapter:read ${book} ${chapter}` });
+    if (args[i] === '--arranged' && book && chapter === undefined) arranged.push(book);
+    else if (args[i] !== '--changed' || !book || !chapter || more !== undefined) throw new Error('Expected --changed <book>/<chapter> or --arranged <book>');
+    else changed.push({ book, chapter, file: `${book}/chapters/${chapter}.html`, read: `chapter:read ${book} ${chapter}` });
   }
-  return out;
+  return { changed, arranged };
+}
+
+// The chapter list may change, and nothing else that NEO keeps in the same file.
+const LIST = ['chapterOrder', 'chapterTitles', 'chapterKinds', 'removedChapters', 'modified'];
+function listFile(dir, book) {
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, book, 'book.json'), 'utf8'));
+  const rest = Object.fromEntries(Object.entries(meta).filter(([key]) => !LIST.includes(key)));
+  return { meta, rest: JSON.stringify(rest) };
 }
 
 async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
-  if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]...');
-  const changed = changedChapters(rest);
+  if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...');
+  const { changed, arranged } = named(rest);
   const before = [hashes(original), hashes(copy)];
   const other = differences(before[0], before[1]).filter((name) => name !== MARK || name in before[0]);
   for (const { file } of changed) if (!other.includes(file)) throw new Error(`Not changed: ${file}`);
-  let wrong = other.filter((name) => !changed.some(({ file }) => file === name));
+  const expected = (name) => changed.some(({ file }) => file === name) || arranged.some((book) =>
+    name === `${book}/book.json` || name === `${book}/book.json.bak` ||
+    (!(name in before[0]) && name.startsWith(`${book}/chapters/`) && name.endsWith('.html')));
+  let wrong = other.filter((name) => !expected(name));
   if (wrong.length) throw new Error(`Different files: ${wrong.join(', ')}`);
-  console.log(`Same files: ${Object.keys(before[0]).length - changed.length}`);
+  console.log(`Same files: ${Object.keys(before[0]).filter((name) => !other.includes(name)).length}`);
   const [a, b] = [await readWithNeo(original), await readWithNeo(copy)];
-  const text = (seen) => Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, JSON.stringify(v)]));
   for (const { file, read } of changed) {
+    // A chapter that left the list keeps its file, and NEO no longer reads it.
+    if (!(read in b.seen) && arranged.some((book) => file.startsWith(`${book}/`))) continue;
     if (b.seen[read] !== fs.readFileSync(path.join(copy, file), 'utf8')) throw new Error(`NEO reads something else: ${file}`);
     console.log(`NEO reads the changed chapter: ${file}`);
   }
-  wrong = differences(text(a.seen), text(b.seen)).filter((name) => !changed.some(({ read }) => read === name));
+  for (const book of arranged) {
+    const [was, now] = [listFile(original, book), listFile(copy, book)];
+    if (was.rest !== now.rest) throw new Error(`More than the chapter list changed: ${book}`);
+    const seen = b.seen[`book:readMeta ${book}`];
+    if (JSON.stringify(seen.chapterOrder) !== JSON.stringify(now.meta.chapterOrder)) throw new Error(`NEO reads another chapter list: ${book}`);
+    for (const id of seen.chapterOrder) {
+      const file = path.join(copy, book, 'chapters', `${id}.html`);
+      const saved = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      if (saved === null || b.seen[`chapter:read ${book} ${id}`] !== saved) throw new Error(`NEO reads something else: ${book}/${id}`);
+    }
+    console.log(`NEO reads the arranged book: ${book}, ${seen.chapterOrder.length} entries`);
+    for (const [id, name] of neoNames(seen)) console.log(`NEO name\t${book}\t${id}\t${name}`);
+  }
+  // Everything NEO reads that does not belong to a changed chapter or an arranged book.
+  const text = (seen) => Object.fromEntries(Object.entries(seen).filter(([name]) => {
+    const [, book] = name.split(' ');
+    return !changed.some(({ read }) => read === name) && !arranged.includes(book);
+  }).map(([name, value]) => {
+    if (name !== 'library:listBooks' || !arranged.length) return [name, JSON.stringify(value)];
+    return [name, JSON.stringify(value.filter((entry) => !arranged.includes(entry.id || entry)))];
+  }));
+  wrong = differences(text(a.seen), text(b.seen));
   if (wrong.length) throw new Error(`Different in NEO: ${wrong.join(', ')}`);
   if (!a.books) throw new Error('NEO found no books');
   wrong = [...differences(before[0], hashes(original)), ...differences(before[1], hashes(copy))];
@@ -135,7 +196,7 @@ async function main() {
   console.log(`Same in NEO: ${a.books} books, ${a.chapters} chapters`);
 }
 
-module.exports = { loadNeo };
+module.exports = { loadNeo, neoNames };
 if (require.main === module) {
   main().catch((error) => {
     console.error(error.message);

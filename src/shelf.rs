@@ -678,16 +678,19 @@ impl App {
                 iced::advanced::widget::operate(Reveal::default()),
             ]);
         }
-        let naming = self.naming.as_ref().is_some_and(|naming| naming.active);
-        let focus = operation::focus(match self.typing() {
-            true if naming => "title",
-            true => "draft",
-            false => "controls",
-        });
+        let focus = self.focus_keyboard();
         if self.book.is_none() || self.ask.is_some() {
             return focus;
         }
         Task::batch([focus, iced::advanced::widget::operate(Reveal::default())])
+    }
+    pub fn focus_keyboard(&self) -> Task<Msg> {
+        let naming = self.naming.as_ref().is_some_and(|naming| naming.active);
+        operation::focus(match self.typing() {
+            true if naming => "title",
+            true => "draft",
+            false => "controls",
+        })
     }
     pub fn typing(&self) -> bool {
         self.screen == Screen::Page && self.focus.is_none() && self.ask.is_none() && !self.held

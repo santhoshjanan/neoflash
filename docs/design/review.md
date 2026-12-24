@@ -526,3 +526,54 @@ New tests were seen failing first, with one exception. The tests for writing in 
 - The list has no Home or End key.
 
 Not tested: Import…, Change… and Locate… by hand in the Windows folder window, a real NEO library, real Malayalam keyboard composition, a physical keyboard, real cloud files, a full disk, network drives, 150% scaling, a screen reader, macOS and Linux.
+
+## N3 Part 2 native results · 24 December 2026
+
+The real app. Waiting for the writer to try it. NeoFlash 0.8.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,827,648 bytes, SHA-256 `D09180EAA3C16702388FF1E94774D249728100C72B717C1030CBF6EDFBE27D73`. The library was the same made-up one as in Part 1. No real NEO library was opened.
+
+**Automated** 213 tests pass, and one more runs only for acceptance. Clippy reports nothing. Lines: 92.80% overall, arrange 93.75%, chapters 98.43%, document 100%, editor 97.20%, history 100%, import 99.56%, library 99.10%, markup 99.22%, neo 98.57%, recovery 97.46%, typography 100%, studio 89.59%, shelf 83.04%, main 82.78%. One test makes 500 random edits, splits, joins, moves, additions and titles, then undoes and redoes all of them.
+
+New tests were seen failing first, with one exception: the tests for the undo history itself were written together with its code.
+
+**How it was tried** **window** is the real app window with key presses, clicks and a mouse drag sent by the test tool. **code** is a temporary test that was not kept. **tool** is a script. The working copy was prepared by a script, not by Import….
+
+| Check (E01, E05, E06, L05, W2) | How | Result |
+|---|---|---|
+| Add all eleven kinds from the keyboard | window | Pass. Contents was unavailable in the book that had one, and was added to the other. The copyright page named the author and year. |
+| Titles in English and Malayalam | window | Pass. Saved after a pause. Enter went to the page and added no line. |
+| Drag with the mouse, near and far | window | Pass after the repair below. The line shows the place, and the list scrolls at its edges. |
+| Let go outside the list | window | Pass. Nothing changed. |
+| Alt+Up and Alt+Down | window | Pass. The focus follows the entry, and the page stays. |
+| Three Enters at the end and inside a sentence | window | Pass. No `***` is left behind. |
+| Backspace at the start joins | window | Pass. One undo splits the chapters again. |
+| Join a chapter with a title | window | Pass. Refused with "Clear the title first". |
+| Remove entries from the list | window | Pass. Empty ones went. Others were refused with the reason. |
+| Undo everything, then redo everything | window | Pass. All chapter files were byte for byte as before, with the same order and titles. `book.json` gained only NEO's own list of removed chapters. |
+| Close and start again | window | Pass. Everything was there. Undo starts empty. |
+| A read-only `book.json` | window | Pass. Split and move were refused with "Not changed · The book’s chapter list is read-only." Every word stayed on the page. |
+| End the process during a split | window, tool | Pass. It ended after the new file was written and before the list was. The old chapter still had every word. NeoFlash and NEO both ignored the extra file. |
+| Smallest window, 780 × 480 | window | Pass. All kinds can be reached. |
+| Arranged copy read with NEO's own code | tool | Pass. Every listed chapter read exactly as saved. Every name and number equals NeoFlash's. |
+| NEO renames and moves chapters, NeoFlash opens the book | tool, window | Pass. |
+| The original library afterwards | tool | Pass. All 52 files identical to a freshly made one. |
+
+**Long book** Measured by a temporary test, without drawing, in the book of 95,383 words, 15 times each. Moving an entry: 7 ms, 8 ms at worst. Splitting the 20,000-word chapter: 114 ms, 148 ms at worst. Joining it again: 122 ms, 140 ms at worst.
+
+**Found and fixed** After a drop far down the list, the list jumped back to the chapter on the page. It now stays where the entry was dropped. Seen wrong and then right on screen.
+
+**Choices made while building**
+
+- Enter after a `***` that ends the chapter adds a line, so writing can go on below it. In NEO it does nothing.
+- A story chapter is never joined to a page such as About the Author. Backspace does nothing there and gives no reason.
+- Splitting in front of a space keeps that space at the start of the new chapter.
+- If `book.json` cannot be saved, a typed title stays in its field with Not saved and Retry.
+- Two messages are new: "Another program changed this chapter." and "A book keeps at least one entry."
+
+**Known limits**
+
+- Undo goes back one typed letter at a time.
+- An app ended during a split can leave a chapter file that is not in the list. Nothing removes it.
+- A selection cannot be moved between chapters. The kind of an entry cannot be changed. Chapters with writing cannot be deleted before N6.
+- The list has no Home or End key, and cannot be hidden before Part 3.
+
+Not tested by hand: Enter while a real Malayalam keyboard is composing a word, which matters most for the three Enters. Also a held Enter key and Escape during a drag, which the test tool cannot send and only automated tests cover. Import…, Change… and Locate… in the Windows folder window, a real NEO library, a physical keyboard and mouse, real cloud files, a full disk, network drives, 150% scaling, a screen reader, macOS and Linux.

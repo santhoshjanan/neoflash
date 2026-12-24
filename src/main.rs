@@ -621,7 +621,9 @@ impl App {
             }
             Msg::OpenCopied(id, ref folder) => self.open_copied(id, folder),
             // The button also reports a click when a drag ends on it.
-            Msg::OpenChapter(_) if self.drag.as_ref().is_some_and(|d| d.moving) => {}
+            Msg::OpenChapter(_) if self.drag.as_ref().is_some_and(|d| d.moving) => {
+                return Task::none();
+            }
             Msg::OpenChapter(ref id) => self.open_chapter(id),
             Msg::Retry => {
                 self.retry_list();

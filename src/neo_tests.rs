@@ -251,3 +251,28 @@ fn reading_changes_nothing() {
     }
     assert!(listing(&dir) == before);
 }
+// For acceptance: tools/check-neo-copy.js --arranged prints NEO's own names.
+//   NEOFLASH_COPY=<copy> NEOFLASH_NAMES=<its output> cargo test names_match -- --ignored
+#[test]
+#[ignore = "needs a copy and the output of tools/check-neo-copy.js"]
+fn names_match_what_neo_printed() {
+    let var = |name| std::env::var_os(name).expect("both variables are set");
+    let copy = std::path::PathBuf::from(var("NEOFLASH_COPY"));
+    let printed = fs::read_to_string(var("NEOFLASH_NAMES")).unwrap();
+    let mut books: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    for line in printed.lines() {
+        let parts: Vec<_> = line.split('\t').collect();
+        let ["NEO name", folder, id, name] = parts[..] else {
+            continue;
+        };
+        if books.last().is_none_or(|(known, _)| known != folder) {
+            books.push((folder.into(), Vec::new()));
+        }
+        books.last_mut().unwrap().1.push((id.into(), name.into()));
+    }
+    assert!(!books.is_empty());
+    for (folder, names) in books {
+        let own = chapters(&book(&copy, &folder).unwrap()).into_iter();
+        assert_eq!(own.map(|c| (c.id, c.name)).collect::<Vec<_>>(), names);
+    }
+}

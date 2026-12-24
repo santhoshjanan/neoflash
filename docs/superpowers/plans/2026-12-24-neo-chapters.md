@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. The detailed tasks for Part 2 wait for the writer's review. Part 3 starts after the writer has tried Part 2.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which waits for the writer to try it. Part 3 starts after the writer has tried Part 2.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
@@ -271,7 +271,9 @@ impl Book {
 
 ## Part 2 · Arrange chapters (0.8.0)
 
-**Status** Waiting for the writer's review. Do not build before approval.
+**Status** Approved with its five choices and built as 0.8.0, 24 December 2026. See [the results](../../design/review.md#n3-part-2-native-results--24-december-2026).
+
+**Changed while building** `arrange` returns `Arranged`, not `Saved`. `changed_elsewhere` became `catch_up`. The history has `next` and `moved` instead of `put_back`. Tasks 10 and 11 were committed together, and the seeded undo test came with Task 12, because it needs adding, moving and titles. Keeping both versions does not clear the undo history. After a drop the list stays where it is.
 
 **Goal:** Add, move, name, split and join chapters in an imported book, and undo any of it.
 
@@ -487,12 +489,12 @@ impl History {
 
 ### Task 13: Accept Part 2
 
-- [ ] **Step 1: Check with NEO's own code.** Add `--arranged` to `tools/check-neo-copy.js`: files not named as changed are identical, NEO reads every listed chapter exactly as saved, and its names and numbers equal those in NeoFlash. Then let NEO's `book:writeMeta` rename and move chapters, and open the book in NeoFlash.
-- [ ] **Step 2: Build** 0.8.0 with `cargo build --release --locked`.
-- [ ] **Step 3: Try the real app** with disposable data: every kind, a real mouse drag, Alt+Up and Alt+Down, titles in both scripts, the three Enters at the end and in the middle of a sentence, joining, refusals, undo across several chapters and a restart, a read-only `book.json`, ending the process during a split, the smallest window, and the 40-chapter book. Record the time for a move and a split.
-- [ ] **Step 4: Compare hashes** of the synthetic original. Expected: identical.
-- [ ] **Step 5: Record** evidence, labels, parity rows E01, E05 and E06, and the checkpoint. Name every gap, including a real Malayalam keyboard, which matters most for Enter.
-- [ ] **Step 6: Commit**, then ask the writer to try it.
+- [x] **Step 1: Check with NEO's own code.** Add `--arranged` to `tools/check-neo-copy.js`: files not named as changed are identical, NEO reads every listed chapter exactly as saved, and its names and numbers equal those in NeoFlash. Then let NEO's `book:writeMeta` rename and move chapters, and open the book in NeoFlash.
+- [x] **Step 2: Build** 0.8.0 with `cargo build --release --locked`.
+- [x] **Step 3: Try the real app** with disposable data: every kind, a real mouse drag, Alt+Up and Alt+Down, titles in both scripts, the three Enters at the end and in the middle of a sentence, joining, refusals, undo across several chapters and a restart, a read-only `book.json`, ending the process during a split, the smallest window, and the 40-chapter book. Record the time for a move and a split.
+- [x] **Step 4: Compare hashes** of the synthetic original. Expected: identical.
+- [x] **Step 5: Record** evidence, labels, parity rows E01, E05 and E06, and the checkpoint. Name every gap, including a real Malayalam keyboard, which matters most for Enter.
+- [x] **Step 6: Commit**, then ask the writer to try it.
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 

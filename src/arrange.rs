@@ -448,6 +448,8 @@ impl App {
                 if let Some((_, after)) = spot {
                     self.move_entry(&id, after);
                 }
+                // The entry is under the pointer, so the list stays where it is.
+                return self.focus_keyboard();
             }
             Msg::AddAt(after) => {
                 if self.may_arrange() {

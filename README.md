@@ -10,15 +10,24 @@ A native Windows writing prototype for English and Malayalam. Rust, Iced 0.14, c
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **Try bilingual sample** to create a disposable draft. Select the English and Indic fonts independently. Use **Hide fonts** for a quieter writing surface. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Arranging chapters in 0.8.0
+
+- Press Enter once for a paragraph, twice for a section break and three times for a new chapter. Holding Enter only makes paragraphs.
+- Backspace at the very start of a chapter joins it to the one above. A chapter with a title or notes is not joined, and the status line says why.
+- Choose the faint **+** between two chapters to add a chapter, part, prologue or other page there.
+- Drag a chapter to move it, or focus it with F6 and press Alt+Up or Alt+Down. Backspace or Delete there removes an entry that is empty.
+- Type a chapter's title above the page.
+- Undo and redo cover the whole book until you close it. NeoFlash never deletes a chapter's file.
+
 ## Writing in NEO books in 0.7.0
 
 Import a library, then open a book. Its chapters are listed on the left, and one chapter is on the page at a time. Chapters save by themselves in NEO's format, so NEO can open the copy too.
 
-- Ctrl+B and Ctrl+I make words bold or italic. Undo works for each chapter while the book is open.
+- Ctrl+B and Ctrl+I make words bold or italic. Undo works while the book is open.
 - Footnotes show as † and flags as ⚑. They are protected, like any paragraph with formatting that NeoFlash does not know. Scripts and damaged chapters are for reading only.
 - If another program changed the same chapter, both versions are kept. The other one becomes the next chapter, named "(other version)".
 - Copies made with 0.6.0 stay reading only. Import the library again to write in it.
-- F6 and Shift+F6 move between the page, the controls and the chapter list. Chapters cannot be added, moved or renamed yet.
+- F6 and Shift+F6 move between the page, the controls and the chapter list.
 
 ## NEO libraries in 0.6.0
 
@@ -30,7 +39,7 @@ Import a library, then open a book. Its chapters are listed on the left, and one
 - Files that are still only in OneDrive or iCloud stop the import. Make the folder available offline first.
 - Once a library is imported, NeoFlash 0.5.0 reports the Bookshelf list as damaged and leaves it alone.
 
-`node tools/check-neo-copy.js <original> <copy>` compares both folders, then reads duplicates of them with NEO's own code from `reference/neo`. Add `--changed <book>/<chapter>` for each chapter you edited.
+`node tools/check-neo-copy.js <original> <copy>` compares both folders, then reads duplicates of them with NEO's own code from `reference/neo`. Add `--changed <book>/<chapter>` for each chapter you edited, and `--arranged <book>` for each book whose chapters you added, moved, named or removed.
 
 ## Bookshelf in 0.5.0
 
@@ -58,7 +67,7 @@ Ctrl+N starts a draft, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, neo, import, markup and chapters code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup and chapters code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. A book of 95,000 words with one 20,000-word chapter was [measured](docs/design/review.md#n3-part-1-native-results--24-december-2026). A single text file of that length was not.
 

@@ -1389,3 +1389,38 @@ fn undo_all_then_redo_all_returns_both_states() {
         }
     }
 }
+// Putting the keyboard somewhere is one step, and scrolling to an entry another.
+fn on_screen(task: Task<Msg>) -> usize {
+    use iced::futures::{StreamExt, executor::block_on};
+    let Some(mut stream) = iced_runtime::task::into_stream(task) else {
+        return 0;
+    };
+    let mut count = 0;
+    // Each action is dropped at once, because the stream waits for its answer.
+    while let Some(action) = block_on(stream.next()) {
+        count += usize::from(matches!(action, iced_runtime::Action::Widget(_)));
+    }
+    count
+}
+#[test]
+fn a_drop_leaves_the_list_where_it_is() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    for (after, first) in [(None, "c3"), (Some("c9".to_owned()), "c9")] {
+        let _ = app.update(Msg::Over("c3".into(), Some("p2".into())));
+        let _ = app.update(Msg::Pressed);
+        let _ = app.update(Msg::Drag(point(0., 0.)));
+        let _ = app.update(Msg::Drag(point(0., 9.)));
+        let _ = app.update(Msg::Over("c9".into(), after));
+        // The click that a button reports at the same time changes nothing.
+        assert_eq!(on_screen(app.update(Msg::OpenChapter("c9".into()))), 0);
+        // The caret returns to the page, and the list does not scroll away.
+        assert_eq!(on_screen(app.update(Msg::Drop)), 1);
+        assert_eq!(ids(&app)[0], first);
+    }
+    // From the keyboard the list follows the entry.
+    press(&mut app, Named::F6);
+    let down = Msg::Key(Key::Named(Named::ArrowDown), Modifiers::ALT, false);
+    assert_eq!(on_screen(app.update(down)), 2);
+}
