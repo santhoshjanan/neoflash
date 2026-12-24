@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026. Waiting for the writer's approval. No code is written yet.
+**Status** Written on 24 December 2026. Approved by the writer on the same day, with its five recommended choices and the new labels.
 
 **Goal:** A writer sees how much they wrote today, sets a daily goal and a book goal, runs a sprint, and looks back over 30 days.
 
@@ -21,7 +21,7 @@
 
 A version number here marks a build. Neither is released until the writer asks.
 
-## Choices for the writer
+## Choices for the writer (all approved as recommended)
 
 1. **Count words as NEO does. Recommended.** A word is anything between spaces that has a letter or digit, so "well-known" is one word. NeoFlash counts it as two today. Totals of existing books will change a little, once. The alternative keeps our count, and then the two programs disagree about the same book.
 2. **One daily goal and one day end for all books. Recommended.** They are kept in NeoFlash's own library and apply to imported books too. A daily goal already set inside an imported library is left there and not used. The alternative gives each library its own, as separate NEO libraries have.
@@ -29,7 +29,7 @@ A version number here marks a build. Neither is released until the writer asks.
 4. **Words recovered after a crash count for the day you get them back. Recommended.** They are your own words and were not counted yet. The alternative leaves them out of today.
 5. **Goal bars on the Bookshelf come in Build 2. Recommended.** T5 left them for later, and the delivery row for N5 asks for them. A book with a goal shows a thin bar on its cover.
 
-New labels to approve: **Goals…**, **Earlier** and **Later** (for Day ends at), and "midnight", "3 am", "noon", "3 pm" as NEO writes them. All others were approved with T5.
+New labels, approved: **Goals…**, **Earlier** and **Later** (for Day ends at), and "midnight", "3 am", "noon", "3 pm" as NEO writes them. All others were approved with T5.
 
 ## Global Constraints
 
