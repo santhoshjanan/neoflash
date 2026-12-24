@@ -211,12 +211,12 @@ impl Book {
 - Consumes: `markup::Chapter`.
 - Produces: `Editor::styled(chapter: Chapter) -> Self`, `Editor::chapter(&self) -> Option<&Chapter>`, `Editor::toggle(&mut self, Style) -> bool`. `Editor::apply` returns `bool`, false when the edit was refused. `Editor::new(&str)` is unchanged for text files.
 
-**Rules:** Work out the replaced range and the inserted text from the selection and the action, not by comparing texts, so a repeated letter keeps the right style. Apply it to the chapter first. If that is refused, the editor does not change. Undo restores text, styles and caret together, within today's limits. Highlighting combines styles with the Indic font. Indic runs always use the regular, upright face, because cosmic-text drops a family that has no matching style (`attrs.rs` 323). A chosen English font without an italic also stays upright.
+**Rules:** Work out the replaced range and the inserted text from the selection and the action, not by comparing texts, so a repeated letter keeps the right style. Apply it to the chapter first. If that is refused, the editor does not change. Undo restores text, styles and caret together, within today's limits. Highlighting combines styles with the Indic font. Indic runs always use the regular, upright face, because cosmic-text drops a family that has no matching style (`attrs.rs` 323). A chosen English font without an italic also stays upright. With nothing selected, Ctrl+B or Ctrl+I applies to the next words typed.
 
-- [ ] **Step 1: Write the failing tests.** `typing_pasting_and_deleting_keep_page_and_chapter_equal`, `a_refused_edit_changes_nothing_and_adds_no_undo_step`, `undo_and_redo_restore_styles_and_caret`, `toggling_a_style_undoes_in_one_step`, `deleting_one_of_two_same_letters_keeps_the_right_style`, `a_malayalam_commit_inside_italics_is_one_edit`, `indic_runs_keep_their_font_in_bold_and_italic` (inspect the shaped glyphs' font), `the_caret_is_right_after_a_style_changes_the_wrap`. The existing editor and typography tests stay unchanged.
-- [ ] **Step 2: Run them.** `cargo test --release --locked editor::` and `typography::`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
-- [ ] **Step 4: Commit** "Show and edit bold and italic".
+- [x] **Step 1: Write the failing tests.** `typing_pasting_and_deleting_keep_page_and_chapter_equal`, `a_refused_edit_changes_nothing_and_adds_no_undo_step`, `undo_and_redo_restore_styles_and_caret`, `toggling_a_style_undoes_in_one_step`, `deleting_one_of_two_same_letters_keeps_the_right_style`, `a_malayalam_commit_inside_italics_is_one_edit`, `indic_runs_keep_their_font_in_bold_and_italic` (inspect the shaped glyphs' font), `the_caret_is_right_after_a_style_changes_the_wrap`. The existing editor and typography tests stay unchanged.
+- [x] **Step 2: Run them.** `cargo test --release --locked editor::` and `typography::`. Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
+- [x] **Step 4: Commit** "Show and edit bold and italic".
 
 ### Task 5: Recover a chapter
 

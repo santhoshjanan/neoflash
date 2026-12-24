@@ -2,6 +2,7 @@
 #[allow(dead_code)]
 mod chapters;
 mod document;
+#[allow(dead_code)]
 mod editor;
 mod import;
 mod library;
@@ -10,6 +11,7 @@ mod markup;
 mod neo;
 mod recovery;
 mod shelf;
+#[allow(dead_code)]
 mod typography;
 use document::Document;
 use editor::Editor;

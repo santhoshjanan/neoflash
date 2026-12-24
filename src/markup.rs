@@ -324,6 +324,38 @@ impl Para {
             _ => "<p>".into(),
         }
     }
+    fn styles(&self) -> Vec<Vec<Shown>> {
+        let mut lines: Vec<Vec<Shown>> = vec![Vec::new(); self.lines()];
+        let (mut line, mut column) = (0, 0);
+        for piece in &self.pieces {
+            let bold = has(&piece.tags, Style::Bold);
+            let italic = has(&piece.tags, Style::Italic);
+            for (i, part) in piece.text.split('\n').enumerate() {
+                if i > 0 {
+                    (line, column) = (line + 1, 0);
+                }
+                let range = column..column + part.len();
+                column = range.end;
+                if range.is_empty() || !(bold || italic) {
+                    continue;
+                }
+                match lines[line].last_mut() {
+                    Some(last)
+                        if last.range.end == range.start
+                            && (last.bold, last.italic) == (bold, italic) =>
+                    {
+                        last.range.end = range.end;
+                    }
+                    _ => lines[line].push(Shown {
+                        range,
+                        bold,
+                        italic,
+                    }),
+                }
+            }
+        }
+        lines
+    }
     fn may_lose(&self, range: Range<usize>) -> bool {
         let mut start = 0;
         self.kind == Kind::Break
@@ -471,39 +503,25 @@ impl Chapter {
         (above + text.matches('\n').count(), byte - start)
     }
     // Where the bold and italic words of a line are.
+    #[cfg(test)]
     pub fn styles(&self, line: usize) -> Vec<Shown> {
-        let (para, start) = self.find(line);
-        let para = &self.paras[para];
-        let end = para.text[start..]
-            .find('\n')
-            .map_or(para.text.len(), |i| start + i);
-        let mut out: Vec<Shown> = Vec::new();
-        let mut at = 0;
-        for piece in &para.pieces {
-            let from = at.max(start);
-            at += piece.text.len();
-            let to = at.min(end);
-            let bold = has(&piece.tags, Style::Bold);
-            let italic = has(&piece.tags, Style::Italic);
-            if from >= to || !(bold || italic) {
-                continue;
-            }
-            let range = from - start..to - start;
-            match out.last_mut() {
-                Some(last)
-                    if last.range.end == range.start
-                        && (last.bold, last.italic) == (bold, italic) =>
-                {
-                    last.range.end = range.end;
-                }
-                _ => out.push(Shown {
-                    range,
-                    bold,
-                    italic,
-                }),
-            }
-        }
-        out
+        self.all_styles().swap_remove(line)
+    }
+    // The same for every line.
+    pub fn all_styles(&self) -> Vec<Vec<Shown>> {
+        self.paras.iter().flat_map(|para| para.styles()).collect()
+    }
+    // Whether new words here would be bold and italic.
+    pub fn typing(&self, at: Place) -> (bool, bool) {
+        let (para, byte) = self.locate(at);
+        let (left, right) = cut(&self.paras[para].pieces, byte);
+        let like = left.last().or(right.first());
+        like.map_or((false, false), |piece| {
+            (
+                has(&piece.tags, Style::Bold),
+                has(&piece.tags, Style::Italic),
+            )
+        })
     }
     // NEO's saved caret, moved to the nearest place that is on the page.
     pub fn place(&self, paragraph: usize, utf16: usize) -> Place {

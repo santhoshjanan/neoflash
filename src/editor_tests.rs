@@ -1,6 +1,6 @@
 use super::*;
 fn commit(e: &mut Editor, s: &str) {
-    e.apply(Action::Edit(Edit::Paste(s.to_owned().into())))
+    e.apply(Action::Edit(Edit::Paste(s.to_owned().into())));
 }
 #[test]
 fn committed_phrase_undo_redo_and_new_branch() {
@@ -71,4 +71,214 @@ fn arrows_step_over_conjunct_and_vowel_as_units() {
     assert_eq!(e.content.cursor().position.column, "ക്ഷകെ".len());
     e.apply(Action::Move(text_editor::Motion::Left));
     assert_eq!(e.content.cursor().position.column, "ക്ഷ".len());
+}
+
+use crate::markup::Style;
+use text_editor::{Motion, Position};
+const FOOTNOTE: &str = r#"<span class="fn" data-note="n"></span>"#;
+fn styled(html: &str) -> Editor {
+    Editor::styled(Chapter::parse(html).unwrap())
+}
+fn html(e: &Editor) -> String {
+    let chapter = e.chapter().unwrap();
+    assert_eq!(e.text(), chapter.text(), "the page and the chapter differ");
+    chapter.html()
+}
+fn select(e: &mut Editor, from: (usize, usize), to: (usize, usize)) {
+    let position = |(line, column)| Position { line, column };
+    e.apply(Action::Move(Motion::DocumentStart));
+    e.content.move_to(Cursor {
+        position: position(to),
+        selection: (from != to).then(|| position(from)),
+    });
+}
+fn caret(e: &Editor) -> (usize, usize) {
+    let at = e.content.cursor().position;
+    (at.line, at.column)
+}
+#[test]
+fn typing_pasting_and_deleting_keep_page_and_chapter_equal() {
+    let mut e = styled("<p>One <i>two</i>.</p><p class=\"scene-break\">***</p><p>Last.</p>");
+    assert_eq!(e.words, 3);
+    select(&mut e, (0, 7), (0, 7));
+    for edit in [
+        Edit::Insert('!'),
+        Edit::Insert('\u{7}'),
+        Edit::Enter,
+        Edit::Paste("a\r\n\r<b>".to_owned().into()),
+        Edit::Backspace,
+        Edit::Indent,
+        Edit::Unindent,
+    ] {
+        assert!(e.apply(Action::Edit(edit)));
+        html(&e);
+    }
+    assert_eq!(e.text(), "One two!\na\n\n<b.\n***\nLast.");
+    assert_eq!(caret(&e), (3, 2));
+    assert_eq!(e.words, 5);
+    // Backspace joins lines, and takes a section break as a whole.
+    select(&mut e, (5, 0), (5, 0));
+    assert!(e.apply(Action::Edit(Edit::Backspace)));
+    assert_eq!(
+        (e.text(), caret(&e)),
+        ("One two!\na\n\n<b.\nLast.".into(), (4, 0))
+    );
+    select(&mut e, (1, 1), (1, 1));
+    e.apply(Action::Edit(Edit::Delete));
+    e.apply(Action::Edit(Edit::Delete));
+    assert_eq!(e.text(), "One two!\na<b.\nLast.");
+    // Nothing is left to delete at either end, and that is no step to undo.
+    let steps = e.past.len();
+    e.apply(Action::Move(Motion::DocumentStart));
+    assert!(e.apply(Action::Edit(Edit::Backspace)));
+    e.apply(Action::Move(Motion::DocumentEnd));
+    assert!(e.apply(Action::Edit(Edit::Delete)));
+    assert_eq!(e.past.len(), steps);
+    e.apply(Action::SelectAll);
+    e.apply(Action::Edit(Edit::Delete));
+    assert_eq!(html(&e), "<p><br></p>");
+    while e.can_undo() {
+        e.undo();
+        html(&e);
+    }
+    assert_eq!(e.text(), "One two.\n***\nLast.");
+}
+#[test]
+fn a_selected_word_or_line_is_replaced_whole() {
+    for (action, result) in [
+        (Action::SelectWord, "<p>one -<i> two</i></p><p>x</p>"),
+        (Action::SelectLine, "<p>-</p><p>x</p>"),
+    ] {
+        let mut e = styled("<p>one മഴ<i> two</i></p><p>x</p>");
+        select(&mut e, (0, 7), (0, 7));
+        e.apply(action);
+        let word = e.content.selection().unwrap();
+        assert!(word.contains("മഴ") && !word.contains('x'));
+        // Some engines take the space before a word with it.
+        let result = if word.starts_with(' ') {
+            result.replace("one -", "one-")
+        } else {
+            result.into()
+        };
+        assert!(e.apply(Action::Edit(Edit::Insert('-'))));
+        assert_eq!(html(&e), result);
+        e.undo();
+        assert_eq!(e.text(), "one മഴ two\nx");
+    }
+}
+#[test]
+fn a_refused_edit_changes_nothing_and_adds_no_undo_step() {
+    let source =
+        format!("<p>a{FOOTNOTE}b</p><p class=\"scene-break\">***</p><p class=\"litrpg\">x</p>");
+    let mut e = styled(&source);
+    for (from, to, edit) in [
+        ((0, 4), (0, 4), Edit::Backspace),
+        ((0, 1), (0, 1), Edit::Delete),
+        ((0, 0), (0, 5), Edit::Paste("x".to_owned().into())),
+        ((1, 1), (1, 1), Edit::Insert('x')),
+        ((2, 0), (2, 1), Edit::Delete),
+        ((2, 1), (2, 1), Edit::Insert('x')),
+    ] {
+        select(&mut e, from, to);
+        let cursor = e.content.cursor();
+        assert!(!e.apply(Action::Edit(edit)));
+        assert_eq!((html(&e), e.content.cursor()), (source.clone(), cursor));
+        assert!(!e.can_undo() && !e.can_redo());
+    }
+    select(&mut e, (2, 0), (2, 1));
+    assert!(!e.toggle(Style::Bold) && html(&e) == source && !e.can_undo());
+}
+#[test]
+fn undo_and_redo_restore_styles_and_caret() {
+    let start = "<p>a<b>bc</b>d</p><p>e&#39;</p>";
+    let mut e = styled(start);
+    select(&mut e, (0, 2), (0, 2));
+    e.apply(Action::Edit(Edit::Insert('x')));
+    let typed = html(&e);
+    assert_eq!(typed, "<p>a<b>bxc</b>d</p><p>e&#39;</p>");
+    e.apply(Action::Edit(Edit::Enter));
+    let split = html(&e);
+    e.undo();
+    assert_eq!((html(&e), caret(&e)), (typed.clone(), (0, 3)));
+    e.undo();
+    assert_eq!((html(&e), caret(&e)), (start.into(), (0, 2)));
+    e.redo();
+    assert_eq!((html(&e), caret(&e)), (typed, (0, 3)));
+    e.redo();
+    assert_eq!((html(&e), caret(&e)), (split, (1, 0)));
+    assert_eq!(e.styles.len(), 3);
+}
+#[test]
+fn toggling_a_style_undoes_in_one_step() {
+    let mut e = styled("<p>one two</p>");
+    select(&mut e, (0, 4), (0, 7));
+    assert!(e.toggle(Style::Italic));
+    assert_eq!(html(&e), "<p>one <i>two</i></p>");
+    assert_eq!(e.content.selection().unwrap(), "two");
+    assert!(e.styles[0][0].italic && e.past.len() == 1);
+    e.toggle(Style::Bold);
+    assert_eq!(html(&e), "<p>one <b><i>two</i></b></p>");
+    e.undo();
+    e.undo();
+    assert!(html(&e) == "<p>one two</p>" && e.styles[0].is_empty());
+    assert!(!e.can_undo());
+    // Plain text files have no styles.
+    let mut plain = Editor::new("one");
+    plain.apply(Action::SelectAll);
+    assert!(plain.toggle(Style::Bold) && !plain.can_undo() && plain.chapter().is_none());
+}
+#[test]
+fn a_style_can_be_switched_on_for_the_next_words() {
+    let mut e = styled("<p>ab</p>");
+    select(&mut e, (0, 1), (0, 1));
+    assert!(e.toggle(Style::Italic) && !e.can_undo());
+    e.apply(Action::Edit(Edit::Insert('x')));
+    e.apply(Action::Edit(Edit::Insert('y')));
+    assert_eq!(html(&e), "<p>a<i>xy</i>b</p>");
+    e.toggle(Style::Italic);
+    e.toggle(Style::Bold);
+    commit(&mut e, "മഴ");
+    assert_eq!(html(&e), "<p>a<i>xy</i><b>മഴ</b>b</p>");
+    e.undo();
+    assert_eq!(html(&e), "<p>a<i>xy</i>b</p>");
+    // Twice changes nothing, and neither does moving away.
+    e.toggle(Style::Bold);
+    e.toggle(Style::Bold);
+    e.apply(Action::Edit(Edit::Insert('z')));
+    assert_eq!(html(&e), "<p>a<i>xyz</i>b</p>");
+    e.toggle(Style::Bold);
+    e.apply(Action::Move(Motion::Left));
+    e.apply(Action::Edit(Edit::Insert('!')));
+    assert_eq!(html(&e), "<p>a<i>xy!z</i>b</p>");
+}
+#[test]
+fn deleting_one_of_two_same_letters_keeps_the_right_style() {
+    for (at, edit, result) in [
+        (1, Edit::Backspace, "<p><i>a</i>a</p>"),
+        (2, Edit::Backspace, "<p>a<i></i>a</p>"),
+        (3, Edit::Backspace, "<p>a<i>a</i></p>"),
+        (0, Edit::Delete, "<p><i>a</i>a</p>"),
+        (1, Edit::Delete, "<p>aa</p>"),
+        (2, Edit::Delete, "<p>a<i>a</i></p>"),
+    ] {
+        let mut e = styled("<p>a<i>a</i>a</p>");
+        select(&mut e, (0, at), (0, at));
+        e.apply(Action::Edit(edit));
+        assert_eq!(html(&e), result.replace("<i></i>", ""), "{at}");
+    }
+}
+#[test]
+fn a_malayalam_commit_inside_italics_is_one_edit() {
+    let mut e = styled("<p><i>കൃത്രിമ .</i></p>");
+    let at = "കൃത്രിമ ".len();
+    select(&mut e, (0, at), (0, at));
+    commit(&mut e, "ശ്വാസോച്ഛ്വാസം");
+    assert_eq!(html(&e), "<p><i>കൃത്രിമ ശ്വാസോച്ഛ്വാസം.</i></p>");
+    assert_eq!((e.past.len(), e.words), (1, 2));
+    // A whole letter goes at once, as in a text file.
+    e.apply(Action::Edit(Edit::Backspace));
+    assert!(html(&e).contains("ശ്വാസോച്ഛ്വാ."));
+    e.undo();
+    e.undo();
+    assert_eq!(html(&e), "<p><i>കൃത്രിമ .</i></p>");
 }

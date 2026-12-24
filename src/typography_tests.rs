@@ -174,3 +174,151 @@ fn mixed_runs_use_independent_sizes_on_one_baseline() {
         }
     }
 }
+
+fn look(english: &'static str, indic: &'static str, html: &str) -> Look {
+    let chapter = crate::markup::Chapter::parse(html).unwrap();
+    Look {
+        english,
+        size: 22,
+        indic,
+        indic_size: 28,
+        styles: std::rc::Rc::new(chapter.all_styles()),
+    }
+}
+#[test]
+fn styles_choose_faces_that_exist() {
+    use iced::font::{Style, Weight};
+    let html = "<p>x<i>Hello മഴ, ⚑ 漢 é—</i><b>ക്ഷ bold</b></p><p><b><i>b</i></b></p>";
+    let lines = ["xHello മഴ, ⚑ 漢 é—ക്ഷ bold", "b"];
+    let mut page = Page::new(&look("Georgia", "Rachana", html));
+    let mut runs = Vec::new();
+    for line in lines {
+        for (range, face) in page.highlight_line(line) {
+            let font = format(&face, &Theme::Light).font.unwrap();
+            let slant = font.style == Style::Italic;
+            runs.push((
+                line[range].to_owned(),
+                font.weight == Weight::Bold,
+                slant,
+                f32::from(face.size),
+            ));
+            let indic = font.family == Font::with_name("Rachana").family;
+            assert_eq!(indic, runs.last().unwrap().0.chars().all(is_indic));
+            assert!(!indic || (!slant && font.weight == Weight::Normal));
+        }
+    }
+    let run = |s: &str, bold, italic, size| (s.to_owned(), bold, italic, size);
+    assert_eq!(
+        runs,
+        [
+            run("Hello ", false, true, 22.),
+            run("മഴ", false, false, 28.),
+            run(", ", false, true, 22.),
+            run(" ", false, true, 22.),
+            run(" é—", false, true, 22.),
+            run("ക്ഷ", false, false, 28.),
+            run(" bold", true, false, 22.),
+            run("b", true, true, 22.),
+        ]
+    );
+    assert_eq!(page.current_line(), 2);
+    assert_eq!(page.highlight_line("past the end").count(), 0);
+    // Nirmala UI has a bold face but no italic one.
+    let mut page = Page::new(&look("Nirmala UI", "Rachana", "<p><b><i>b</i></b></p>"));
+    let font = page.highlight_line("b").next().unwrap().1.font;
+    assert_eq!((font.weight, font.style), (Weight::Bold, Style::Normal));
+}
+#[test]
+fn only_changed_lines_are_drawn_again() {
+    let first = look("Georgia", "Rachana", "<p>a</p><p>b</p><p>c</p>");
+    let mut page = Page::new(&first);
+    for line in ["a", "b", "c"] {
+        page.highlight_line(line);
+    }
+    assert!(first == first.clone());
+    let second = look("Georgia", "Rachana", "<p>a</p><p><i>b</i></p><p>c</p>");
+    assert!(first != second);
+    page.update(&second);
+    assert_eq!(page.current_line(), 1);
+    page.change_line(9);
+    assert_eq!(page.current_line(), 1);
+    page.update(&look(
+        "Georgia",
+        "Nirmala UI",
+        "<p>a</p><p><i>b</i></p><p>c</p>",
+    ));
+    assert_eq!(page.current_line(), 0);
+}
+#[cfg(target_os = "windows")]
+#[test]
+fn styled_words_are_shaped_with_real_letters_and_the_caret_follows() {
+    use iced::advanced::{
+        graphics::text as graphics,
+        text::{
+            Editor as _, Wrapping,
+            editor::{Action, Motion, Selection},
+        },
+    };
+    use iced::{Pixels, Size};
+    use std::borrow::Cow;
+    graphics::font_system()
+        .write()
+        .unwrap()
+        .load_font(Cow::Borrowed(include_bytes!(
+            "../assets/Rachana-Regular.ttf"
+        )));
+    let text = "The rain began again. മഴ ക്ഷ ⚑† fell on us";
+    let mut editor = graphics::Editor::with_text(text);
+    let plain = format!("<p>{text}</p>");
+    let bold = format!("<p><b>{text}</b></p>");
+    let slanted = format!("<p><i>{text}</i></p>");
+    let font = Font::with_name("Georgia");
+    let mut page = Page::new(&look("Georgia", "Rachana", &plain));
+    let mut widths = Vec::new();
+    let mut rows = Vec::new();
+    // First as wide as it likes, then with room for the plain words only.
+    let mut room = 9999.;
+    for html in [&plain, &plain, &bold, &slanted, &bold, &plain] {
+        page.update(&look("Georgia", "Rachana", html));
+        editor.update(
+            Size::new(room, 400.),
+            font,
+            Pixels(22.),
+            line_height(22, 28),
+            Wrapping::WordOrGlyph,
+            &mut page,
+        );
+        editor.perform(Action::Move(Motion::DocumentEnd));
+        let _ime_anchor = editor.selection();
+        editor.highlight(font, &mut page, |face| format(face, &Theme::Light));
+        let Selection::Caret(painted) = editor.selection() else {
+            panic!("expected caret")
+        };
+        let runs: Vec<_> = editor.buffer().layout_runs().collect();
+        let last = runs.last().unwrap();
+        assert!((painted.y - last.line_top).abs() < 0.1 && (painted.x - last.line_w).abs() < 0.1);
+        if room == 9999. {
+            room = last.line_w + 1.;
+            continue;
+        }
+        rows.push(runs.len());
+        let glyphs = || runs.iter().flat_map(|run| run.glyphs);
+        assert!(
+            glyphs().all(|g| g.glyph_id != 0),
+            "a missing letter in {html}"
+        );
+        let rain = text.find("മഴ").unwrap();
+        let indic: Vec<_> = glyphs()
+            .filter(|g| is_indic(text[g.start..].chars().next().unwrap()))
+            .map(|g| (g.font_id, g.glyph_id))
+            .collect();
+        assert!(glyphs().any(|g| g.start == rain) && !indic.is_empty());
+        let english = glyphs().find(|g| g.start == 0).unwrap();
+        widths.push((english.font_id, indic));
+    }
+    // Malayalam keeps its face and letters, and English changes and comes back.
+    assert!(widths.iter().all(|(_, indic)| *indic == widths[0].1));
+    assert!(widths[0].0 != widths[1].0 && widths[1].0 != widths[2].0);
+    assert_eq!(widths[0].0, widths[4].0);
+    assert!(rows[1] > rows[0], "bold should have wrapped: {rows:?}");
+}

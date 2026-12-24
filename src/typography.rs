@@ -1,12 +1,15 @@
+use crate::markup::Shown;
 use iced::advanced::graphics::text::editor::SizedFont;
 use iced::{
     Font, Theme,
     advanced::text::{Highlighter, highlighter::Format},
+    font::{Style as Slant, Weight},
 };
 use std::{
     io::{self, Write},
     ops::Range,
     path::Path,
+    rc::Rc,
 };
 use unicode_script::{Script, UnicodeScript};
 use unicode_segmentation::UnicodeSegmentation;
@@ -110,6 +113,108 @@ impl Highlighter for Indic {
                 }
             }
         }
+        runs.into_iter()
+    }
+}
+// How the page looks: the chosen fonts, and the bold and italic words of each line.
+#[derive(Clone)]
+pub struct Look {
+    pub english: &'static str,
+    pub size: u16,
+    pub indic: &'static str,
+    pub indic_size: u16,
+    pub styles: Rc<Vec<Vec<Shown>>>,
+}
+impl Look {
+    fn fonts(&self) -> (&str, u16, &str, u16) {
+        (self.english, self.size, self.indic, self.indic_size)
+    }
+}
+impl PartialEq for Look {
+    // Every change makes a new list, so the lists need no comparing here.
+    fn eq(&self, other: &Self) -> bool {
+        self.fonts() == other.fonts() && Rc::ptr_eq(&self.styles, &other.styles)
+    }
+}
+// Italic and bold faces hold letters of these scripts. Anything else would
+// show as an empty box in them, so it keeps its regular face.
+fn has_faces(c: char) -> bool {
+    match c.script() {
+        Script::Latin | Script::Greek | Script::Cyrillic => true,
+        Script::Common | Script::Inherited => c < '\u{2100}',
+        _ => false,
+    }
+}
+// Draws a page: Indic runs in their own font, and bold and italic in the English one.
+pub struct Page {
+    look: Look,
+    indic: Indic,
+}
+impl Page {
+    fn face(&self, bold: bool, italic: bool) -> SizedFont {
+        // Nirmala UI comes without an italic.
+        let italic = italic && self.look.english != "Nirmala UI";
+        SizedFont {
+            font: Font {
+                weight: if bold { Weight::Bold } else { Weight::Normal },
+                style: if italic { Slant::Italic } else { Slant::Normal },
+                ..Font::with_name(self.look.english)
+            },
+            size: iced::Pixels(f32::from(self.look.size)),
+        }
+    }
+}
+impl Highlighter for Page {
+    type Settings = Look;
+    type Highlight = SizedFont;
+    type Iterator<'a> = std::vec::IntoIter<(Range<usize>, SizedFont)>;
+    fn new(look: &Look) -> Self {
+        Self {
+            look: look.clone(),
+            indic: Indic::new(&(look.indic, look.indic_size)),
+        }
+    }
+    fn update(&mut self, look: &Look) {
+        if self.look.fonts() != look.fonts() {
+            *self = Self::new(look);
+            return;
+        }
+        let (old, new) = (&self.look.styles, &look.styles);
+        let same = old.iter().zip(new.iter()).take_while(|(a, b)| a == b);
+        self.indic.change_line(same.count());
+        self.look = look.clone();
+    }
+    fn change_line(&mut self, line: usize) {
+        self.indic.change_line(line)
+    }
+    fn current_line(&self) -> usize {
+        self.indic.current_line()
+    }
+    fn highlight_line(&mut self, line: &str) -> Self::Iterator<'_> {
+        let shown = self.look.styles.get(self.indic.current_line());
+        let shown = shown.cloned().unwrap_or_default();
+        let mut runs: Vec<_> = self.indic.highlight_line(line).collect();
+        for style in shown {
+            let mut last: Option<Range<usize>> = None;
+            let face = self.face(style.bold, style.italic);
+            let words = line.get(style.range.clone()).unwrap_or_default();
+            for (i, cluster) in words.grapheme_indices(true) {
+                if !cluster.chars().all(has_faces) {
+                    continue;
+                }
+                let start = style.range.start + i;
+                let end = start + cluster.len();
+                match &mut last {
+                    Some(range) if range.end == start => range.end = end,
+                    _ => {
+                        runs.extend(last.take().map(|range| (range, face)));
+                        last = Some(start..end);
+                    }
+                }
+            }
+            runs.extend(last.map(|range| (range, face)));
+        }
+        runs.sort_by_key(|(range, _)| range.start);
         runs.into_iter()
     }
 }
