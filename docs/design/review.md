@@ -695,7 +695,7 @@ Setup at first start, and a new book that opens on its title page, as the writer
 
 ## N4 Task 33 native results · 24 December 2026
 
-A menu bar that NeoFlash draws on Linux, as the writer asked. Built after 0.11.0 and not released. The writer has not tried it.
+A menu bar that NeoFlash draws on Linux, as the writer asked. Built after 0.11.0 and not released. The writer tried it on Linux on 24 December 2026.
 
 **Build** `neoflash.exe` is 5,235,200 bytes. The Linux program, built in Ubuntu 26.04, is 10,677,952 bytes. No dependency was added.
 
@@ -707,4 +707,17 @@ A menu bar that NeoFlash draws on Linux, as the writer asked. Built after 0.11.0
 
 **Fixed on the way** Every menu opened at the left edge instead of under its title. The frames showed it, and `each_menu_opens_under_its_title` now tests it.
 
-**Not tried by hand** The program in a real Linux window. The Ubuntu here has no display, so real key presses, X11, Wayland, a desktop that keeps F10 or Alt for itself, and the file windows are all untried. macOS has no menu bar yet.
+**By the writer, on their Linux computer** The desktop was not noted.
+
+| Step | Result |
+|---|---|
+| Alt+F, the arrow keys, Enter on a command | Pass |
+| F10 | Pass |
+| Alt+F while typing | Pass. No letter was typed. |
+| Open… and Import… | Pass. The desktop's file window opened. |
+| First start with an empty home folder | Pass. Setup opened. |
+| New book | Pass. The title page opened. |
+
+**Reported, and not a fault in this build** Setup and the title page were missing on Linux at first. With an empty home folder the same source showed setup. The likely causes are a program built before Task 32, and a library where setup was already marked as done. All these builds call themselves 0.11.0, so the version does not tell them apart.
+
+**Not tried by hand** Other Linux desktops, a Malayalam keyboard on Linux, and a screen reader. macOS has no menu bar yet.

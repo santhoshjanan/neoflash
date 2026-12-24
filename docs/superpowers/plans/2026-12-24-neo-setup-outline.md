@@ -230,7 +230,7 @@ The writer built NeoFlash on Linux and found no menu. The native bar is made onl
 - No dependency was added.
 
 - [x] Failing tests in `src/menu_bar_tests.rs`, implement, run `./check.ps1`, run the tests and Clippy on Linux, look at drawn frames, commit.
-- [ ] Try it by keys in a real Linux window.
+- [x] Try it by keys in a real Linux window. The writer did, on 24 December 2026.
 
 [Results](../../design/review.md#n4-task-33-native-results--24-december-2026).
 

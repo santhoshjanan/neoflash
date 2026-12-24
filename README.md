@@ -119,7 +119,7 @@ The prototype uses bounded whole-text undo snapshots and recounts words after ed
 
 ## Manual input checks
 
-The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot uses a preloaded sample. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. On Linux the program builds and its tests pass, but its window has not been tried by the developers. macOS has no menu bar yet and has not been tested.
+The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot uses a preloaded sample. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. On Linux the menu bar, setup, new books and the file windows were tried by hand on one computer. Malayalam keyboards were not tried there. macOS has no menu bar yet and has not been tested.
 
 See [discovery](docs/discovery.md) and [upstream parity](docs/parity.md) for the longer-term scope.
 
