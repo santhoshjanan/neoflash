@@ -61,8 +61,10 @@ New labels, approved: **Goals…**, **Earlier** and **Later** (for Day ends at),
 
 **Rules** Words are `split_whitespace` pieces that hold a letter or a digit. NEO splits Thai, Lao, Khmer, Burmese and similar scripts with a dictionary; keep `unicode_words` for a text with those, and record that it is not the same. Characters are Unicode scalars without whitespace, combining marks, U+200B–U+200D, U+2060, U+FEFF and U+00AD. Combining marks need general category M: check what `unicode-segmentation`, `unicode-script` or cosmic-text already bring before adding a table.
 
-- [ ] Failing tests: `words_are_counted_as_neo_counts_them` ("well-known" 1, "« oui »" 1, "end — start" 2, "ക്ഷ ജ്ഞ" 2, "" 0), `characters_leave_out_marks_and_spaces` (മലയാളം is 4, an emoji is 1, "é" as two scalars is 1), `a_paragraph_end_parts_two_words`.
-- [ ] Implement. Fix older tests only where the new rule explains the number. Run `./check.ps1`, commit.
+- [x] Failing tests: `words_are_counted_as_neo_counts_them` ("well-known" 1, "« oui »" 1, "end — start" 2, "ക്ഷ ജ്ഞ" 2, "" 0), `characters_leave_out_marks_and_spaces` (മലയാളം is 4, an emoji is 1, "é" as two scalars is 1), `a_paragraph_end_parts_two_words`.
+- [x] Implement. Fix older tests only where the new rule explains the number. Run `./check.ps1`, commit.
+
+Built on 24 December 2026. The expected numbers come from running NEO's own `wordsOf` and `countChars`. Four of six tests failed first; the other two guard what must stay. No older test had to change. 330 tests pass on Windows and 323 in Ubuntu, with Clippy clean on both. `neoflash.exe` is 5,232,128 bytes, 3,072 fewer than before. No crate in the Windows build knows combining marks, so `tools/make-marks.js` writes them to `src/marks.rs` (Unicode 17.0). Characters are counted correctly but not offered yet: `Unit::Characters` waits for Task 43. Thai, Lao, Burmese and Khmer keep the earlier rule, so their totals still differ from NEO's.
 
 ### Task 35: The writing day
 

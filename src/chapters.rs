@@ -1,6 +1,13 @@
 // A NEO book inside a marked working copy: its chapter list, and saving one chapter.
 // Rules follow reference/neo at d01b351, main.js and app/saving.js (MIT, Hugh Howey).
-use crate::{document::canonical, import, markup::Chapter, neo, recovery::replace};
+use crate::{
+    document::canonical,
+    import,
+    markup::Chapter,
+    neo,
+    progress::{Unit, count},
+    recovery::replace,
+};
 use serde_json::Value;
 use std::{
     collections::BTreeMap,
@@ -251,7 +258,7 @@ impl Book {
         let text = self.files.get(id).map(|html| counted(html));
         let text = text.unwrap_or_default();
         for entry in self.entries.iter_mut().filter(|e| e.id == id) {
-            entry.words = text.unicode_words().count();
+            entry.words = count(&text, Unit::Words);
             let first = text.split('\n').find(|line| !line.trim().is_empty());
             let first = first.unwrap_or_default().trim().graphemes(true);
             entry.opening = first.take(80).collect();

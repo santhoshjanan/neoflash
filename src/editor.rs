@@ -1,6 +1,7 @@
 use crate::{
     document::canonical,
     markup::{Chapter, Place, Shown, Style},
+    progress::{Unit, count},
 };
 use iced::widget::text_editor::{self, Action, Content, Cursor, Edit};
 use std::rc::Rc;
@@ -29,7 +30,7 @@ impl Editor {
     pub fn new(s: &str) -> Self {
         Self {
             content: Content::with_text(s),
-            words: s.unicode_words().count(),
+            words: count(s, Unit::Words),
             ..Default::default()
         }
     }
@@ -67,7 +68,7 @@ impl Editor {
     fn restore(&mut self, s: Snapshot) {
         self.content = Content::with_text(&s.text);
         self.content.move_to(s.cursor);
-        self.words = s.text.unicode_words().count();
+        self.words = count(&s.text, Unit::Words);
         self.next = None;
         self.show(s.chapter);
     }
@@ -155,7 +156,7 @@ impl Editor {
             if self.text() != new {
                 self.content = Content::with_text(&new);
             }
-            self.words = new.unicode_words().count();
+            self.words = count(&new, Unit::Words);
         }
         self.content.move_to(cursor);
         self.next = None;
@@ -296,7 +297,7 @@ impl Editor {
     fn remember(&mut self, before: Snapshot) {
         self.words = match &self.chapter {
             Some(chapter) => chapter.words(),
-            None => self.text().unicode_words().count(),
+            None => count(&self.text(), Unit::Words),
         };
         self.future.clear();
         self.past.push(before);
