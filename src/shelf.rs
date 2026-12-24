@@ -55,6 +55,13 @@ pub enum Ask {
     // The chosen folder is not a NEO library.
     Refused(String),
     NotMade(String),
+    Options {
+        // As shown, saved or not.
+        architect: bool,
+        failed: Option<String>,
+        // Where the focus was.
+        back: Option<usize>,
+    },
     Setup {
         looks: bool,
         // Whether it was Skip that could not be saved.
@@ -217,7 +224,9 @@ impl App {
     }
     pub fn stay(&mut self) {
         let asked = self.ask.take();
-        if self.screen == Screen::Page {
+        if let Some(Ask::Options { back, .. }) = asked {
+            self.focus = back;
+        } else if self.screen == Screen::Page {
             self.focus = None;
         } else if let Some(Ask::Missing(id, _)) = asked {
             self.focus_book(Some(id));
@@ -290,12 +299,13 @@ impl App {
     // Makes a book in NeoFlash's own library and opens it. A draft that was
     // given up is only cleared once the book is there.
     pub fn new_book(&mut self) {
-        let Some(home) = &self.own_home else {
+        let Some(home) = self.own_home.clone() else {
             return;
         };
-        let made = own::ensure(home).and_then(|dir| {
+        let made = own::ensure(&home).and_then(|dir| {
             let seed = neo::json(&dir, "library.json").unwrap_or_default();
             if seed["firstRunDone"] != true {
+                self.setup.architect |= seed["writingStyle"] == "plotter";
                 return Ok(None);
             }
             let folder = own::new_book(&dir)?;
@@ -512,6 +522,9 @@ impl App {
             ) => {
                 vec![own("Close", Msg::Stay)]
             }
+            Some(Ask::Options {
+                architect, failed, ..
+            }) => self.options_choices(*architect, failed.is_some()),
             Some(Ask::Setup {
                 looks,
                 skipped,
@@ -1142,6 +1155,13 @@ impl App {
                 ],
             ),
             Some(Ask::Typography) => ("Typography", self.font_choices(look)),
+            Some(Ask::Options { failed, .. }) => {
+                let mut lines = vec![line("New books open to".into()).into()];
+                if let Some(why) = failed {
+                    lines.push(line(format!("Options not saved · {why}")).into());
+                }
+                ("Options", lines)
+            }
             Some(Ask::Setup { looks, failed, .. }) => (
                 if *looks {
                     "Make the page yours"

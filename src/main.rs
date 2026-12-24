@@ -10,6 +10,7 @@ mod markup;
 mod menu;
 mod native_menu;
 mod neo;
+mod options;
 mod own;
 mod recovery;
 mod session;
@@ -163,6 +164,9 @@ enum Msg {
     SetupBack,
     SetupSkip,
     SetupDone,
+    Options,
+    // Whether new books open to the outline.
+    WritingStyle(bool),
     // Paper or Night.
     Night(bool),
     // Shows the chapter list and goes to it.
@@ -799,6 +803,8 @@ impl App {
             Msg::SetupBack => self.setup_step(false),
             Msg::SetupSkip => self.finish_setup(true),
             Msg::SetupDone => self.finish_setup(false),
+            Msg::Options => self.ask_options(),
+            Msg::WritingStyle(architect) => self.set_writing_style(architect),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,

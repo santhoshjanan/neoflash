@@ -118,6 +118,9 @@ impl App {
                 } else if self.settings_dir.is_some() {
                     all.push(item("&Import…", "", Msg::Import));
                 }
+                if self.own_home.is_some() {
+                    all.push(item("O&ptions…", "", Msg::Options));
+                }
                 all.push(item("E&xit", "Alt+F4", Msg::Close));
             }
             Menu::Edit if page => {

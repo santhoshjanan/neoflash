@@ -124,8 +124,10 @@ Decided while building, as the writer asked on 2026-12-24 to continue without ap
 
 **Rules** File → Options…. One setting, "New books open to". Each change saves at once. A failed save shows "Options not saved" and Retry. Done and Escape return the focus to where it was.
 
-- [ ] Failing tests: `the_writing_style_is_saved_and_no_book_moves`, `stored_features_and_unknown_keys_are_kept`, `a_failed_save_offers_retry`, `escape_returns_the_caret`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `the_writing_style_is_saved_and_no_book_moves`, `stored_features_and_unknown_keys_are_kept`, `a_failed_save_offers_retry`, `escape_returns_the_caret`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Decided while building: File → "Options…" is offered on the page and the Bookshelf. The setting has no visible effect until Outline exists (Build 2). The current choice is marked with a dot.
 
 ### Task 27: Accept and record 0.10.0
 
