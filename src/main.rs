@@ -1,6 +1,9 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod arrange;
 mod chapters;
+// Used from Task 37 on.
+#[cfg_attr(not(test), allow(dead_code))]
+mod clock;
 mod document;
 mod editor;
 mod history;

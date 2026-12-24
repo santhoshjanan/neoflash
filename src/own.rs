@@ -1,5 +1,5 @@
 // NeoFlash's own library, in NEO's format, where new books go.
-use crate::{chapters, import, neo, recovery};
+use crate::{chapters, clock, import, neo, recovery};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -144,26 +144,11 @@ fn put(path: &Path, data: &[u8]) -> io::Result<()> {
 }
 // The time as NEO writes it: 2026-07-12T14:03:05.123Z.
 fn moment(millis: u128) -> String {
-    let seconds = (millis / 1000) as u64;
-    let (year, month, day) = date(seconds / 86_400);
+    let seconds = (millis / 1000) as i64;
+    let (year, month, day) = clock::date(seconds / 86_400);
     let (hour, minute, second) = (seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
     let millis = millis % 1000;
     format!("{year}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
-}
-// Days since 1970 as a calendar date.
-fn date(days: u64) -> (u64, u64, u64) {
-    let days = days + 719_468;
-    let (era, of_era) = (days / 146_097, days % 146_097);
-    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let of_year = of_era - (365 * year + year / 4 - year / 100);
-    let shifted = (5 * of_year + 2) / 153;
-    let day = of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 {
-        shifted + 3
-    } else {
-        shifted - 9
-    };
-    (year + era * 400 + u64::from(month <= 2), month, day)
 }
 #[cfg(test)]
 #[path = "own_tests.rs"]

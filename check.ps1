@@ -22,7 +22,7 @@ $report = & "$bin/llvm-cov.exe" export $testExe "-instr-profile=target/neo.profd
 if ($LASTEXITCODE) {throw "Coverage export failed"}
 $data=$report.data[0]
 foreach ($file in $data.files) {
-    if (($file.filename -match '[\\/](chapters|editor|document|history|import|library|markup|menu|neo|options|outline|own|progress|recovery|session|setup|theme)\.rs$') -and $file.summary.lines.percent -lt 95) { throw "Line coverage below 95% in $($file.filename)" }
+    if (($file.filename -match '[\\/](chapters|clock|editor|document|history|import|library|markup|menu|neo|options|outline|own|progress|recovery|session|setup|theme)\.rs$') -and $file.summary.lines.percent -lt 95) { throw "Line coverage below 95% in $($file.filename)" }
 }
 if ($data.totals.lines.percent -lt 85) {throw "Overall line coverage below 85%"}
 Write-Host "Passed. Open target/coverage/index.html for details."

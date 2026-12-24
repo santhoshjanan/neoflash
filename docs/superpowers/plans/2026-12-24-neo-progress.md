@@ -74,8 +74,10 @@ Built on 24 December 2026. The expected numbers come from running NEO's own `wor
 
 **Rules** An hour before `ends` belongs to the day before. Work on day numbers, never on seconds, so daylight saving cannot skip or repeat a day. `App` gets a `clock: fn() -> Now` field, so tests give their own time.
 
-- [ ] Failing tests: `a_day_ends_at_the_chosen_hour` (ends 3: 02:59 is the day before, 03:00 is the day), `the_year_turns` (1 January at 01:00 with ends 3 is 31 December), `names_go_both_ways`, `a_wrong_name_is_no_day` ("2026-02-30", "x").
-- [ ] Implement, run `./check.ps1`, run the tests in Ubuntu, commit.
+- [x] Failing tests: `a_day_ends_at_the_chosen_hour` (ends 3: 02:59 is the day before, 03:00 is the day), `the_year_turns` (1 January at 01:00 with ends 3 is 31 December), `names_go_both_ways`, `a_wrong_name_is_no_day` ("2026-02-30", "x").
+- [x] Implement, run `./check.ps1`, run the tests in Ubuntu, commit.
+
+Built on 24 December 2026. Five tests failed first, then 335 pass on Windows and 328 in Ubuntu. The clock is read from the system on both. `libc` is now named in `Cargo.toml` for Linux and macOS; it was already compiled there, so nothing new is downloaded. The `clock` field of `App` comes with Task 37, which is the first to need it. macOS uses the same code as Linux but has not been tried.
 
 ### Task 36: What a day earns
 
