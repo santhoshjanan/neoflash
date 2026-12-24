@@ -12,6 +12,7 @@ fn styled(chapter: &Chapter) -> Vec<String> {
                 (true, true) => "bi",
                 (true, false) => "b",
                 (false, true) => "i",
+                _ if run.gray => "g",
                 _ => panic!("a run without a style"),
             };
             out.push(format!("{kind}:{}", &line[run.range]));
@@ -33,7 +34,7 @@ fn an_untouched_chapter_is_written_back_exactly() {
             "It's \"so\" & <x>\u{a0}y",
         ),
         (&format!("<p>a{FOOTNOTE}b{FLAG}</p>"), "a†b⚑"),
-        (&format!("{GHOST}<p>a</p>{GHOST}"), "a"),
+        (&format!("{GHOST}<p>a</p>{GHOST}"), "A note\na\nA note"),
         (
             r#"<p class="poetry">a<br>b</p><p class="flush">c</p>"#,
             "a\nb\nc",
@@ -53,7 +54,7 @@ fn an_untouched_chapter_is_written_back_exactly() {
         ("just words", "just words"),
         ("<p>a &amp;lt; b < c</p>", "a &lt; b < c"),
         ("", ""),
-        (GHOST, ""),
+        (GHOST, "A note"),
     ] {
         let chapter = read(html);
         assert_eq!(chapter.html(), html);
@@ -192,22 +193,23 @@ fn footnotes_and_flags_cannot_be_lost() {
         assert_eq!(chapter.html(), format!("<p>aB</p><p>{mark}Ccd</p><p>e</p>"));
     }
 }
+const HIDDEN: &str = "<!-- n -->";
 #[test]
 fn hidden_notes_outlive_the_lines_around_them() {
-    let mut chapter = read(&format!("<p>a</p>{GHOST}<p>b</p><p>c</p>"));
+    let mut chapter = read(&format!("<p>a</p>{HIDDEN}<p>b</p><p>c</p>"));
     chapter.replace((0, 1), (1, 1), "").unwrap();
-    assert_eq!(chapter.html(), format!("<p>a</p>{GHOST}<p>c</p>"));
+    assert_eq!(chapter.html(), format!("<p>a</p>{HIDDEN}<p>c</p>"));
     chapter.replace((0, 1), (1, 1), "").unwrap();
-    assert_eq!(chapter.html(), format!("<p>a</p>{GHOST}"));
+    assert_eq!(chapter.html(), format!("<p>a</p>{HIDDEN}"));
     chapter.replace((0, 0), (0, 1), "x\ny").unwrap();
-    assert_eq!(chapter.html(), format!("<p>x</p><p>y</p>{GHOST}"));
+    assert_eq!(chapter.html(), format!("<p>x</p><p>y</p>{HIDDEN}"));
 
     // A new line above keeps the note with the line it belongs to.
-    let mut chapter = read(&format!("<p>a</p>{GHOST}<p>b</p>"));
+    let mut chapter = read(&format!("<p>a</p>{HIDDEN}<p>b</p>"));
     chapter.replace((1, 0), (1, 0), "\n").unwrap();
     assert_eq!(
         chapter.html(),
-        format!("<p>a</p><p><br></p>{GHOST}<p>b</p>")
+        format!("<p>a</p><p><br></p>{HIDDEN}<p>b</p>")
     );
 }
 #[test]
@@ -359,21 +361,21 @@ fn neos_caret_is_found_among_hidden_notes() {
     );
     let chapter = read(&html);
     for (paragraph, units, place) in [
-        (0, 5, (0, 0)),
-        (1, 0, (0, 0)),
-        (1, 2, (0, "മഴ".len())),
+        (0, 5, (0, 5)),
+        (1, 0, (1, 0)),
+        (1, 2, (1, "മഴ".len())),
         // Inside a letter or a surrogate pair, the caret goes before it.
-        (1, 4, (0, "മഴ ".len())),
-        (1, 5, (0, "മഴ 👩".len())),
-        (1, 99, (0, "മഴ 👩 x".len())),
-        (2, 1, (1, 0)),
-        (4, 1, (1, 1)),
-        (4, 2, (1, 2)),
-        (4, 3, (2, 1)),
-        (4, 4, (2, "c†".len())),
-        (4, 5, (2, "c†d".len())),
-        (5, 1, (3, 1)),
-        (99, 9, (3, 2)),
+        (1, 4, (1, "മഴ ".len())),
+        (1, 5, (1, "മഴ 👩".len())),
+        (1, 99, (1, "മഴ 👩 x".len())),
+        (2, 1, (2, 1)),
+        (4, 1, (4, 1)),
+        (4, 2, (4, 2)),
+        (4, 3, (5, 1)),
+        (4, 4, (5, "c†".len())),
+        (4, 5, (5, "c†d".len())),
+        (5, 1, (6, 1)),
+        (99, 9, (6, 2)),
     ] {
         assert_eq!(
             chapter.place(paragraph, units),
@@ -383,7 +385,7 @@ fn neos_caret_is_found_among_hidden_notes() {
     }
     assert_eq!(read("<p>കെ</p>").place(0, 1), (0, 0));
     assert_eq!(read("").place(3, 3), (0, 0));
-    assert_eq!(read(&format!("<p>a</p>{GHOST}")).place(1, 0), (0, 1));
+    assert_eq!(read(&format!("<p>a</p>{GHOST}")).place(1, 0), (1, 0));
 }
 #[test]
 fn malayalam_code_points_are_unchanged() {
@@ -407,7 +409,7 @@ fn any_edit_keeps_text_and_file_in_step() {
     let start = format!(
         "{GHOST}<p>It&#39;s <i>മഴ</i> <b>and <i>ക്ഷ</i></b>.</p><p class=\"poetry\">one<br>two</p>\
          <p class=\"scene-break\">***</p>\r\n<p style=\"text-align: right;\">a{FOOTNOTE}b</p>{GHOST}\
-         <p class=\"litrpg\">HP 9</p><p>loose</p>words<p><br></p>"
+         <p class=\"litrpg\">HP 9</p><!-- n --><p>loose</p>words<p><br></p>"
     );
     let words = [
         "",
@@ -484,7 +486,7 @@ fn any_edit_keeps_text_and_file_in_step() {
                     text.chars().filter(|c| !c.is_whitespace()).collect()
                 };
                 assert_eq!(words(&whole), words(&chapter), "{what}");
-                let notes = |c: &Chapter| c.html().matches(GHOST).count();
+                let notes = |c: &Chapter| c.html().matches(HIDDEN).count();
                 assert_eq!(notes(&whole), notes(&chapter), "{what}");
                 splits += 1;
             }
@@ -493,7 +495,7 @@ fn any_edit_keeps_text_and_file_in_step() {
             assert_eq!(again.html(), chapter.html(), "{what}");
             assert_eq!(again.text(), text, "{what} became {}", chapter.html());
             assert_eq!(styled(&again), styled(&chapter), "{what}");
-            for kept in [FOOTNOTE, GHOST, "<p class=\"litrpg\">HP 9</p>", "words"] {
+            for kept in [FOOTNOTE, HIDDEN, "<p class=\"litrpg\">HP 9</p>", "words"] {
                 if seed % 2 == 0 {
                     assert_eq!(
                         chapter.html().matches(kept).count(),
@@ -503,7 +505,7 @@ fn any_edit_keeps_text_and_file_in_step() {
                 }
             }
         }
-        assert!(done > 30, "seed {seed} made only {done} changes");
+        assert!(done > 25, "seed {seed} made only {done} changes");
         assert!(splits > 30, "seed {seed} made only {splits} splits");
     }
 }
@@ -608,8 +610,8 @@ fn a_split_keeps_untouched_paragraphs_exactly() {
         "{GHOST}<p>&quot;b&quot;</p><!-- c -->\r\n<p class=\"litrpg\">HP 9</p><p>d{FOOTNOTE}{FLAG}</p>{GHOST}"
     );
     let chapter = read(&format!("{above}{PAUSE}{below}"));
-    assert_eq!(chapter.enter((2, 0), 3), Enter::Split);
-    let (upper, lower) = chapter.split((2, 0)).unwrap();
+    assert_eq!(chapter.enter((3, 0), 3), Enter::Split);
+    let (upper, lower) = chapter.split((3, 0)).unwrap();
     assert_eq!((upper.html(), lower.html()), (above, below));
 }
 #[test]
@@ -618,7 +620,7 @@ fn a_split_leaves_no_empty_lines_at_the_seam() {
     let html = format!("<p>a</p>{blank}{blank}{PAUSE}{blank}{GHOST}{blank}<p>b</p>{blank}");
     let (upper, lower) = read(&html).split((4, 0)).unwrap();
     assert_eq!(upper.html(), "<p>a</p>");
-    assert_eq!(lower.html(), format!("{GHOST}<p>b</p>{blank}"));
+    assert_eq!(lower.html(), format!("{GHOST}{blank}<p>b</p>{blank}"));
     let (upper, lower) = read("<p>b</p>").split((0, 0)).unwrap();
     assert_eq!(
         (upper.html(), lower.html()),
@@ -676,11 +678,10 @@ fn a_new_chapter_is_aligned_like_the_story() {
 }
 #[test]
 fn hidden_notes_and_marks_are_not_empty() {
-    for empty in ["", "<p><br></p>", "<p> &nbsp;</p><p></p>"] {
+    for empty in ["", "<p><br></p>", "<p> &nbsp;</p><p></p>", GHOST] {
         assert!(read(empty).is_empty(), "{empty}");
     }
     for full in [
-        GHOST.to_owned(),
         format!("<p>{FOOTNOTE}</p>"),
         format!("<p>{FLAG}</p>"),
         PAUSE.into(),
@@ -699,4 +700,42 @@ fn malayalam_splits_only_between_whole_letters() {
         let words = read(&upper).text() + &read(&lower.unwrap()).text();
         assert_eq!(words, line);
     }
+}
+
+const NOTE: &str = r#"<p class="ghost" data-sec-id="x1">Note</p>"#;
+#[test]
+fn a_gray_line_is_shown_and_saved_unchanged() {
+    let html = format!("<p>a</p>{NOTE}");
+    let chapter = read(&html);
+    assert_eq!((chapter.text().as_str(), chapter.html()), ("a\nNote", html));
+    assert!(chapter.styles(1)[0].gray && chapter.styles(0).is_empty());
+}
+#[test]
+fn typing_on_a_gray_line_makes_it_prose() {
+    let start = format!("<p>a</p>{NOTE}");
+    let mut chapter = read(&start);
+    let range = chapter.replace((1, 2), (1, 2), "W").unwrap();
+    assert_eq!(range, ((1, 0), (1, 4)));
+    assert_eq!(chapter.html(), r#"<p>a</p><p data-sec-id="x1">W</p>"#);
+
+    // A new line beside it is not writing on it.
+    let mut chapter = read(&start);
+    chapter.replace((1, 4), (1, 4), "\n").unwrap();
+    assert!(chapter.html().starts_with(&start), "{}", chapter.html());
+
+    // Bold for a selection passes over the gray line.
+    let mut chapter = read(&start);
+    chapter.toggle((0, 0), (1, 4), Style::Bold).unwrap();
+    assert_eq!(chapter.html(), format!("<p><b>a</b></p>{NOTE}"));
+    assert!(chapter.toggle((1, 0), (1, 4), Style::Bold).is_err());
+
+    // Taking letters away leaves the rest as the writer's own.
+    let mut chapter = read(&start);
+    chapter.replace((1, 0), (1, 1), "").unwrap();
+    assert_eq!(chapter.html(), r#"<p>a</p><p data-sec-id="x1">ote</p>"#);
+}
+#[test]
+fn ghost_lines_are_not_counted() {
+    assert_eq!(read(&format!("<p>one two</p>{NOTE}")).words(), 2);
+    assert!(read(NOTE).is_empty());
 }

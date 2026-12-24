@@ -62,7 +62,7 @@ fn a_book_lists_its_chapters_as_neo_does() {
     let story: Vec<_> = book.entries.iter().map(|e| e.story).collect();
     assert_eq!(story, [true, false, true, true, false, true]);
     assert_eq!(book.words(), 4);
-    assert_eq!(book.chapter("c1").unwrap().text(), "One two†");
+    assert_eq!(book.chapter("c1").unwrap().text(), "One two†\nhidden");
     assert_eq!(book.chapter("p2").unwrap().text(), "");
     assert!(Book::open(&copy, "../copy").is_err() && Book::open(&copy, "book-none").is_err());
 }
@@ -396,21 +396,25 @@ fn the_book_opens_where_neo_left_it() {
         let place = book.chapter(&id).unwrap().place(paragraph, off);
         (id, place)
     };
-    let spot = |id: &str, column: usize| (id.to_owned(), (0, column));
+    // The gray line above is a line of the page too.
+    let spot = |id: &str, column: usize| (id.to_owned(), (1, column));
     assert_eq!(at(r#"{"chapterId":"c2","pIdx":1,"off":2}"#), spot("c2", 6));
     assert_eq!(at(r#"{"chapterId":"c2","pIdx":1,"off":5}"#), spot("c2", 11));
     assert_eq!(
         at(r#"{"chapterId":"c2","pIdx":9,"off":99}"#),
         spot("c2", 13)
     );
-    assert_eq!(at(r#"{"chapterId":"c2","scroll":120}"#), spot("c2", 0));
+    assert_eq!(
+        at(r#"{"chapterId":"c2","scroll":120}"#),
+        ("c2".to_owned(), (0, 0))
+    );
     assert_eq!(
         at(r#"{"chapterId":"c2","pIdx":-1,"off":"x"}"#),
-        spot("c2", 0)
+        ("c2".to_owned(), (0, 0))
     );
     // Otherwise the first page of the story.
     for none in ["null", r#"{"chapterId":"gone","pIdx":1,"off":1}"#] {
-        assert_eq!(at(none), spot("c1", 0));
+        assert_eq!(at(none), ("c1".to_owned(), (0, 0)));
     }
     assert!(Book::open(&copy, "book-sea").unwrap().start().is_none());
 }

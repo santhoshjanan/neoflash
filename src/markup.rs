@@ -14,6 +14,8 @@ pub struct Shown {
     pub range: Range<usize>,
     pub bold: bool,
     pub italic: bool,
+    // An outline note that is not yet the writer's prose.
+    pub gray: bool,
 }
 // The edit would lose something that NeoFlash cannot write back.
 #[derive(Debug, PartialEq, Eq)]
@@ -41,6 +43,8 @@ pub struct Chapter {
 enum Kind {
     Prose,
     Break,
+    // An outline note standing on the page.
+    Ghost,
     // Formatting that NeoFlash does not know.
     Locked,
     // Words outside any paragraph.
@@ -112,14 +116,21 @@ fn element(html: &str, wanted: &str) -> Option<usize> {
 fn has_class(tag: &str, wanted: &str) -> bool {
     neo::classes(tag).split_whitespace().any(|c| c == wanted)
 }
-fn ghosts(hidden: &str) -> usize {
-    let (mut rest, mut count) = (hidden, 0);
-    while !rest.is_empty() {
-        let (tag, _, after) = token(rest);
-        count += usize::from(name(tag.unwrap_or_default()) == (false, "p".into()));
-        rest = after;
+// The tag of a gray line that has become prose. It keeps its section's mark.
+fn written(open: &str) -> String {
+    if !has_class(open, "ghost") {
+        return open.to_owned();
     }
-    count
+    let kept = neo::classes(open).split_whitespace();
+    let kept: Vec<_> = kept.filter(|c| *c != "ghost").collect();
+    let kept = kept.join(" ");
+    let class = format!(" class=\"{}\"", neo::classes(open));
+    let new = if kept.is_empty() {
+        String::new()
+    } else {
+        format!(" class=\"{kept}\"")
+    };
+    open.replacen(&class, &new, 1)
 }
 // None when the browser would read more here than NeoFlash does.
 fn decoded(raw: &str) -> Option<String> {
@@ -266,7 +277,7 @@ impl Para {
         } else {
             class
                 .split_whitespace()
-                .all(|c| matches!(c, "poetry" | "flush"))
+                .all(|c| matches!(c, "poetry" | "flush" | "ghost"))
         };
         let inner = &source[open.len()..end];
         let pieces = plain.then(|| read_pieces(inner)).flatten();
@@ -276,6 +287,8 @@ impl Para {
             (para.kind, para.text) = (Kind::Break, "***".into());
         } else if !known {
             (para.kind, para.text) = (Kind::Locked, neo::plain_text(source));
+        } else if has_class(tag, "ghost") {
+            para.kind = Kind::Ghost;
         }
         para.source = Some(source.into());
         para
@@ -361,8 +374,19 @@ impl Para {
                         range,
                         bold,
                         italic,
+                        gray: false,
                     }),
                 }
+            }
+        }
+        if self.kind == Kind::Ghost {
+            for (line, text) in lines.iter_mut().zip(self.text.split('\n')) {
+                *line = vec![Shown {
+                    range: 0..text.len(),
+                    bold: false,
+                    italic: false,
+                    gray: true,
+                }];
             }
         }
         lines
@@ -376,7 +400,7 @@ impl Para {
     fn may_lose(&self, range: Range<usize>) -> bool {
         let mut start = 0;
         self.kind == Kind::Break
-            || self.kind == Kind::Prose
+            || matches!(self.kind, Kind::Prose | Kind::Ghost)
                 && self.pieces.iter().all(|piece| {
                     let at = start;
                     start += piece.text.len();
@@ -451,14 +475,9 @@ impl Chapter {
             if starts {
                 let (whole, after) = rest.split_at(element(rest, "p")?);
                 rest = after;
-                let tag = tag.unwrap_or_default();
-                if has_class(tag, "ghost") {
-                    before += whole;
-                } else {
-                    let mut para = Para::read(tag, whole);
-                    para.before = std::mem::take(&mut before);
-                    paras.push(Rc::new(para));
-                }
+                let mut para = Para::read(tag.unwrap_or_default(), whole);
+                para.before = std::mem::take(&mut before);
+                paras.push(Rc::new(para));
                 continue;
             }
             // The browser does not read tags inside these.
@@ -544,10 +563,6 @@ impl Chapter {
     pub fn place(&self, paragraph: usize, utf16: usize) -> Place {
         let mut count = 0;
         for (i, para) in self.paras.iter().enumerate() {
-            count += ghosts(&para.before);
-            if paragraph < count {
-                return self.whereis(i, 0);
-            }
             if para.kind == Kind::Stray || para.source.as_deref() == Some("") {
                 continue;
             }
@@ -568,6 +583,13 @@ impl Chapter {
         if from == to && text.is_empty() {
             return Ok((a, b));
         }
+        // Writing on a gray line takes its place whole, as in NEO.
+        if from.0 == to.0
+            && self.paras[from.0].kind == Kind::Ghost
+            && !text.trim_matches('\n').is_empty()
+        {
+            (from.1, to.1) = (0, self.paras[from.0].text.len());
+        }
         let mut next = self.whole_lines(from, to, &text);
         if next.is_none() {
             (from, to) = self.widen(from, to, &text)?;
@@ -578,11 +600,7 @@ impl Chapter {
             None => self.join(from, to, &text)?,
         };
         next.settle();
-        let loose = |pair: &[Rc<Para>]| {
-            pair[0].kind == Kind::Stray
-                && pair[1].kind == Kind::Stray
-                && ghosts(&pair[1].before) == 0
-        };
+        let loose = |pair: &[Rc<Para>]| pair[0].kind == Kind::Stray && pair[1].kind == Kind::Stray;
         if next.paras.windows(2).any(loose) {
             return Err(Protected);
         }
@@ -697,7 +715,7 @@ impl Chapter {
                 left.extend_from_slice(&right);
             }
             let open = if fresh.is_empty() {
-                lead.open.clone()
+                written(&lead.open)
             } else {
                 lead.next_open()
             };
@@ -734,10 +752,12 @@ impl Chapter {
         for (i, para) in self.paras.iter().enumerate().take(last + 1).skip(first) {
             let start = if i == first { from } else { 0 };
             let end = if i == last { to } else { para.text.len() };
-            if start >= end || para.kind == Kind::Break {
+            let passed = para.kind == Kind::Break || para.kind == Kind::Ghost && first < last;
+            if start >= end || passed {
                 continue;
             }
             if para.kind != Kind::Prose {
+                // A gray line is made bold by writing on it first.
                 return Err(Protected);
             }
             let (left, rest) = cut(&para.pieces, start);
@@ -936,11 +956,19 @@ impl Chapter {
             tail: String::new(),
         }
     }
-    // Hidden notes, footnotes and flags count as content.
+    // Footnotes and flags count as content. Gray lines do not.
     pub fn is_empty(&self) -> bool {
-        let hidden = |html: &str| ghosts(html) > 0;
-        let blank = |p: &Rc<Para>| p.is_blank() && !hidden(&p.before);
-        self.paras.iter().all(blank) && !hidden(&self.tail)
+        let blank = |p: &Rc<Para>| p.kind == Kind::Ghost || p.is_blank();
+        self.paras.iter().all(blank)
+    }
+    // The words to count, which leave out gray lines.
+    pub fn counted(&self) -> String {
+        let written = self.paras.iter().filter(|p| p.kind != Kind::Ghost);
+        let written: Vec<_> = written.map(|p| p.text.as_str()).collect();
+        written.join("\n")
+    }
+    pub fn words(&self) -> usize {
+        self.counted().unicode_words().count()
     }
 }
 #[cfg(test)]

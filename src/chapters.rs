@@ -115,8 +115,12 @@ fn shown(html: &str) -> String {
         |chapter| chapter.text(),
     )
 }
+// The same without the gray lines of an outline.
+fn counted(html: &str) -> String {
+    Chapter::parse(html).map_or_else(|| shown(html), |chapter| chapter.counted())
+}
 fn has_words(html: &str) -> bool {
-    shown(html).chars().any(char::is_alphanumeric)
+    counted(html).chars().any(char::is_alphanumeric)
 }
 fn writable(path: &Path) -> io::Result<()> {
     if fs::metadata(path).is_ok_and(|data| data.permissions().readonly()) {
@@ -235,7 +239,7 @@ impl Book {
     }
     // The opening words and the count of one chapter in the list.
     fn describe(&mut self, id: &str) {
-        let text = self.files.get(id).map(|html| shown(html));
+        let text = self.files.get(id).map(|html| counted(html));
         let text = text.unwrap_or_default();
         for entry in self.entries.iter_mut().filter(|e| e.id == id) {
             entry.words = text.unicode_words().count();

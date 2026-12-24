@@ -169,8 +169,9 @@ impl Page {
 }
 impl Highlighter for Page {
     type Settings = Look;
-    type Highlight = SizedFont;
-    type Iterator<'a> = std::vec::IntoIter<(Range<usize>, SizedFont)>;
+    // The face, and whether the words are a gray outline note.
+    type Highlight = (SizedFont, bool);
+    type Iterator<'a> = std::vec::IntoIter<(Range<usize>, (SizedFont, bool))>;
     fn new(look: &Look) -> Self {
         Self {
             look: look.clone(),
@@ -197,6 +198,25 @@ impl Highlighter for Page {
         let shown = self.look.styles.get(self.indic.current_line());
         let shown = shown.cloned().unwrap_or_default();
         let mut runs: Vec<_> = self.indic.highlight_line(line).collect();
+        if shown.iter().any(|style| style.gray) {
+            // Every letter of a gray line needs a run, so the gaps get the page's face.
+            let (mut all, mut at) = (Vec::new(), 0);
+            for (range, face) in runs {
+                if at < range.start {
+                    all.push((at..range.start, (self.face(false, false), true)));
+                }
+                at = range.end;
+                all.push((range, (face, true)));
+            }
+            if at < line.len() {
+                all.push((at..line.len(), (self.face(false, false), true)));
+            }
+            return all.into_iter();
+        }
+        let mut runs: Vec<_> = runs
+            .drain(..)
+            .map(|(range, face)| (range, (face, false)))
+            .collect();
         for style in shown {
             let mut last: Option<Range<usize>> = None;
             let face = self.face(style.bold, style.italic);
@@ -210,20 +230,21 @@ impl Highlighter for Page {
                 match &mut last {
                     Some(range) if range.end == start => range.end = end,
                     _ => {
-                        runs.extend(last.take().map(|range| (range, face)));
+                        runs.extend(last.take().map(|range| (range, (face, false))));
                         last = Some(start..end);
                     }
                 }
             }
-            runs.extend(last.map(|range| (range, face)));
+            runs.extend(last.map(|range| (range, (face, false))));
         }
         runs.sort_by_key(|(range, _)| range.start);
         runs.into_iter()
     }
 }
-pub fn format(font: &SizedFont, _: &Theme) -> Format<Font> {
+pub fn format(&(font, gray): &(SizedFont, bool), theme: &Theme) -> Format<Font> {
+    let night = *theme != Theme::Light;
     Format {
-        color: None,
+        color: gray.then(|| crate::theme::palette(night).soft),
         font: Some(font.font),
     }
 }

@@ -153,8 +153,10 @@ The writer asked to continue without approvals, so these were not reviewed befor
 
 **Rules** A `<p class="ghost">` paragraph is a visible gray line. Any edit of it makes it prose: typed words take its place whole, as NEO writes over it, and `data-sec-id` stays. It is never counted as words, and does not stop a chapter from being removed. An unchanged chapter is written back byte for byte.
 
-- [ ] Failing tests: `a_gray_line_is_shown_and_saved_unchanged`, `typing_on_a_gray_line_makes_it_prose`, `ghost_lines_are_not_counted`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `a_gray_line_is_shown_and_saved_unchanged`, `typing_on_a_gray_line_makes_it_prose`, `ghost_lines_are_not_counted`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Decided while building: a new line beside a gray line does not write on it, so only typed letters replace the note. Deleting letters keeps the rest as prose. Bold and italic for a selection pass over gray lines.
 
 #### Task 29: Outline changes in the book
 

@@ -7,7 +7,7 @@ fn mixed_paragraph_keeps_joiners_marks_digits_and_chillus() {
         .highlight_line(s)
         .map(|(range, font)| {
             assert_eq!(
-                format(&font, &Theme::Light).font,
+                format(&(font, false), &Theme::Light).font,
                 Some(Font::with_name("Rachana"))
             );
             &s[range]
@@ -113,7 +113,7 @@ fn caret_follows_indic_font_reflow_in_both_directions() {
         high.update(&(face, size));
         layout(&mut editor, &mut high, size);
         let _ime_anchor = editor.selection();
-        editor.highlight(font, &mut high, |f| format(f, &Theme::Light));
+        editor.highlight(font, &mut high, |f| format(&(*f, false), &Theme::Light));
         let Selection::Caret(painted) = editor.selection() else {
             panic!("expected caret")
         };
@@ -158,7 +158,9 @@ fn mixed_runs_use_independent_sizes_on_one_baseline() {
             Wrapping::WordOrGlyph,
             &mut high,
         );
-        editor.highlight(font, &mut high, |span| format(span, &Theme::Light));
+        editor.highlight(font, &mut high, |span| {
+            format(&(*span, false), &Theme::Light)
+        });
         let runs: Vec<_> = editor.buffer().layout_runs().collect();
         assert_eq!(runs.len(), 1);
         let run = &runs[0];
@@ -201,7 +203,7 @@ fn styles_choose_faces_that_exist() {
                 line[range].to_owned(),
                 font.weight == Weight::Bold,
                 slant,
-                f32::from(face.size),
+                f32::from(face.0.size),
             ));
             let indic = font.family == Font::with_name("Rachana").family;
             assert_eq!(indic, runs.last().unwrap().0.chars().all(is_indic));
@@ -226,7 +228,7 @@ fn styles_choose_faces_that_exist() {
     assert_eq!(page.highlight_line("past the end").count(), 0);
     // Nirmala UI has a bold face but no italic one.
     let mut page = Page::new(&look("Nirmala UI", "Rachana", "<p><b><i>b</i></b></p>"));
-    let font = page.highlight_line("b").next().unwrap().1.font;
+    let font = page.highlight_line("b").next().unwrap().1.0.font;
     assert_eq!((font.weight, font.style), (Weight::Bold, Style::Normal));
 }
 #[test]
@@ -386,5 +388,23 @@ fn half_visible_lines_stay_inside_the_page() {
             outside.is_empty(),
             "end {end}: ink outside the page, rows {outside:?}"
         );
+    }
+}
+#[test]
+fn a_gray_line_is_drawn_gray_from_end_to_end() {
+    let html = r#"<p class="ghost" data-sec-id="x">a മഴ b</p>"#;
+    let mut page = Page::new(&look("Georgia", "Rachana", html));
+    let line = "a മഴ b";
+    let runs: Vec<_> = page.highlight_line(line).collect();
+    let words: Vec<_> = runs.iter().map(|(range, _)| &line[range.clone()]).collect();
+    assert_eq!(words, ["a ", "മഴ", " b"]);
+    for theme in [Theme::Light, crate::theme::theme(true)] {
+        let night = theme != Theme::Light;
+        for (_, face) in &runs {
+            assert_eq!(
+                format(face, &theme).color,
+                Some(crate::theme::palette(night).soft)
+            );
+        }
     }
 }

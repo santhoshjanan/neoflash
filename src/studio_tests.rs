@@ -90,7 +90,7 @@ fn an_imported_book_can_be_written_and_reopened() {
     assert!(app.screen == Screen::Page && current(&app) == "c1" && !app.dirty);
     read(&mut app, id, "book-salt");
     go(&mut app, "c1");
-    assert_eq!(app.editor.text(), "മഴ One two†");
+    assert_eq!(app.editor.text(), "മഴ One two†\nhidden");
     assert!(app.editor.styles[0][0].bold);
 }
 #[test]
@@ -196,7 +196,7 @@ fn closing_with_an_unsaved_chapter_recovers_it() {
     let mut app = desk_relaunch(&desk, app);
     assert!(app.screen == Screen::Page && app.dirty && current(&app) == "c1");
     assert_eq!(app.page_status(), "Recovered draft");
-    assert_eq!(app.editor.text(), "മഴ\nOne two†");
+    assert_eq!(app.editor.text(), "മഴ\nOne two†\nhidden");
     assert_eq!(app.editor.content.cursor().position, caret);
     let _ = app.view();
     lock(&chapter(&dir, "c1"), false);
@@ -273,7 +273,7 @@ fn a_draft_without_its_book_can_still_be_saved() {
     let mut app = desk_relaunch(&desk, app);
     assert!(app.screen == Screen::Page && app.dirty && app.book.is_none());
     assert_eq!(app.page_status(), "Recovered draft");
-    assert_eq!(app.editor.text(), "മഴ One two†");
+    assert_eq!(app.editor.text(), "മഴ One two†\nhidden");
     assert!(labels(&app).contains(&"Retry".into()));
     let _ = app.view();
     // Changes are kept with the chapter's place and formatting.
@@ -378,9 +378,10 @@ fn a_refused_edit_is_explained_until_the_next_one() {
     let (mut app, id, _) = imported(&desk);
     read(&mut app, id, "book-salt");
     go(&mut app, "c1");
-    act(&mut app, Action::Move(Motion::DocumentEnd));
+    act(&mut app, Action::Move(Motion::DocumentStart));
+    act(&mut app, Action::Move(Motion::End));
     act(&mut app, Action::Edit(Edit::Backspace));
-    assert!(!app.dirty && app.editor.text() == "One two†");
+    assert!(!app.dirty && app.editor.text() == "One two†\nhidden");
     assert_eq!(app.page_status(), "This part cannot be changed yet");
     type_in(&mut app, "!");
     assert_eq!(app.page_status(), "Unsaved changes");

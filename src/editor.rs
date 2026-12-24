@@ -41,6 +41,7 @@ impl Editor {
         .with(chapter)
     }
     fn with(mut self, chapter: Chapter) -> Self {
+        self.words = chapter.words();
         self.chapter = Some(chapter);
         self
     }
@@ -73,6 +74,9 @@ impl Editor {
     fn show(&mut self, chapter: Option<Chapter>) {
         let styles = chapter.as_ref().map(Chapter::all_styles);
         self.styles = Rc::new(styles.unwrap_or_default());
+        if let Some(chapter) = &chapter {
+            self.words = chapter.words();
+        }
         self.chapter = chapter;
     }
     pub fn undo(&mut self) {
@@ -290,7 +294,10 @@ impl Editor {
         true
     }
     fn remember(&mut self, before: Snapshot) {
-        self.words = self.text().unicode_words().count();
+        self.words = match &self.chapter {
+            Some(chapter) => chapter.words(),
+            None => self.text().unicode_words().count(),
+        };
         self.future.clear();
         self.past.push(before);
         while self.past.len() > 1
