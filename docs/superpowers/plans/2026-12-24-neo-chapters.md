@@ -227,10 +227,10 @@ impl Book {
 
 **Rules:** Text drafts keep the `NF1` format exactly. Chapter drafts use `NF2`, with the length of every part checked on reading. 0.6.0 reports an `NF2` file as incomplete and leaves it alone. `before` is what the file held when last read, so Task 3's rule for changed files still applies after a restart. Opening the draft at start belongs to Task 6.
 
-- [ ] **Step 1: Write the failing tests.** `a_chapter_draft_returns_exactly` (Malayalam folder and text), `a_cut_or_changed_chapter_draft_is_refused_and_kept`, `text_drafts_keep_their_exact_format`.
-- [ ] **Step 2: Run them.** Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass.
-- [ ] **Step 4: Commit** "Recover unsaved chapters".
+- [x] **Step 1: Write the failing tests.** `a_chapter_draft_returns_exactly` (Malayalam folder and text), `a_cut_or_changed_chapter_draft_is_refused_and_kept`, `text_drafts_keep_their_exact_format`.
+- [x] **Step 2: Run them.** Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass.
+- [x] **Step 4: Commit** "Recover unsaved chapters".
 
 ### Task 6: Chapters on the page
 

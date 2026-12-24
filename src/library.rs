@@ -229,7 +229,7 @@ fn plain(c: char) -> bool {
     c != '%' && !c.is_control()
 }
 #[cfg(windows)]
-fn escape(path: &Path) -> String {
+pub fn escape(path: &Path) -> String {
     use std::os::windows::ffi::OsStrExt;
     let mut out = String::new();
     for unit in char::decode_utf16(path.as_os_str().encode_wide()) {
@@ -242,7 +242,7 @@ fn escape(path: &Path) -> String {
     out
 }
 #[cfg(not(windows))]
-fn escape(path: &Path) -> String {
+pub fn escape(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
     let mut out = String::new();
     for chunk in path.as_os_str().as_bytes().utf8_chunks() {
@@ -261,7 +261,7 @@ fn escape(path: &Path) -> String {
     }
     out
 }
-fn unescape(text: &str) -> Option<PathBuf> {
+pub fn unescape(text: &str) -> Option<PathBuf> {
     let mut parts = text.split('%');
     let mut units = Units::default();
     units.text(parts.next()?);

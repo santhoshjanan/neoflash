@@ -203,7 +203,8 @@ fn idle_checkpoint_then_immediate_close_restores_latest_text_and_caret() {
     type_phrase(&mut app, "മഴ");
     let _ = app.tick(app.due.unwrap());
     assert!(app.dirty);
-    assert_eq!(app.store.as_ref().unwrap().read().unwrap().unwrap().0, "മഴ");
+    let draft = app.store.as_ref().unwrap().read().unwrap();
+    assert!(matches!(draft, Some(Draft::Text { text, .. }) if text == "മഴ"));
     type_phrase(&mut app, " tonight");
     let _ = app.update(Msg::Edit(text_editor::Action::Move(
         text_editor::Motion::Left,

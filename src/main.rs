@@ -20,7 +20,7 @@ use iced::widget::{
 };
 use iced::{Background, Color, Element, Fill, Font, Task, Theme, color, keyboard, window};
 use library::{BookId, Library};
-use recovery::Recovery;
+use recovery::{Draft, Recovery};
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
 use shelf::{Ask, Screen};
 use std::{
@@ -211,7 +211,7 @@ impl App {
     fn resume(dir: &Path) -> io::Result<Self> {
         let store = Recovery::acquire(dir)?;
         let mut app = Self::default();
-        if let Some((text, line, column)) = store.read()? {
+        if let Some(Draft::Text { text, line, column }) = store.read()? {
             app.editor = Editor::new(&text);
             let mut cursor = app.editor.content.cursor();
             cursor.position = text_editor::Position { line, column };
@@ -333,7 +333,13 @@ impl App {
         };
         let text = self.editor.text();
         let p = self.editor.content.cursor().position;
-        let protected = store.write(&text, p.line, p.column).is_ok();
+        let protected = store
+            .write(&Draft::Text {
+                text: text.clone(),
+                line: p.line,
+                column: p.column,
+            })
+            .is_ok();
         if let Some(path) = self.doc.path.clone() {
             if self.doc.save(&path, &text).is_ok() {
                 self.dirty = false;
