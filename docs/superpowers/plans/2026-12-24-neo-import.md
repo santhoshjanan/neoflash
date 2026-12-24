@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** For the writer's review. No N2 code exists.
+**Status** Approved by the writer, with its three choices, on 24 December 2026. Built as 0.6.0. The writer has not reviewed the build. Task 6 Step 3 is open for the folder window. See [the N2 results](../../design/review.md#n2-native-results--24-december-2026).
 
 **Goal:** Import… makes a complete, separate copy of a NEO library, lists its shelves on the Bookshelf, and opens its books for reading. The original is never written to.
 
@@ -89,8 +89,8 @@ pub fn read_book(dir: &Path, folder: &str) -> io::Result<Reading>;
 
 **Text rules:** Each `<p>` is a line, and `<br>` breaks one. Other tags are dropped and their text kept. Attribute values may contain `>`. Decode `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&nbsp;` and numeric entities, and leave unknown ones as written. Leave out `p.ghost` (outline notes) and `.ph-mark` (placeholder flags), as NEO's export does (`app/export.js` 68). Keep joiners and chillus exactly.
 
-- [ ] **Step 1: Add the dependency.** `serde_json = { version = "1", features = ["preserve_order"] }`. The version already cached on this machine is 1.0.154, so try `cargo add --offline` first. If a download is needed, ask the writer.
-- [ ] **Step 2: Write the failing tests.** Build fixtures in a temporary folder with a `neo_library(root) -> PathBuf` helper shared by later tasks: two shelves, a Malayalam title, `മഴ` in a chapter, italics, a footnote with `data-note="a > b"`, a `ghost`, a prologue, a part with `restartNumbering`, an unknown JSON field, an unknown file, a snapshot and a cover.
+- [x] **Step 1: Add the dependency.** `serde_json = { version = "1", features = ["preserve_order"] }`. The version already cached on this machine is 1.0.154, so try `cargo add --offline` first. If a download is needed, ask the writer.
+- [x] **Step 2: Write the failing tests.** Build fixtures in a temporary folder with a `neo_library(root) -> PathBuf` helper shared by later tasks: two shelves, a Malayalam title, `മഴ` in a chapter, italics, a footnote with `data-note="a > b"`, a `ghost`, a prologue, a part with `restartNumbering`, an unknown JSON field, an unknown file, a snapshot and a cover.
 
 | Test | Asserts |
 |---|---|
@@ -104,10 +104,10 @@ pub fn read_book(dir: &Path, folder: &str) -> io::Result<Reading>;
 | `a_book_name_cannot_leave_the_library` | `..`, `a/b` and `a\b` are errors. |
 | `reading_changes_nothing` | Names, bytes and modified times are identical after every call above. |
 
-- [ ] **Step 3: Run them.** `cargo test --release --locked neo::`. Expected: they fail because the functions return nothing useful yet, not because of typing mistakes.
-- [ ] **Step 4: Implement `src/neo.rs`** until they pass. Use a small hand-written tag scanner for display text. It never produces text that is saved.
-- [ ] **Step 5: Extend the 95% rule** in `check.ps1` to `import` and `neo`. Run `./check.ps1`. Expected: Passed.
-- [ ] **Step 6: Commit** "Read NEO libraries without changing them".
+- [x] **Step 3: Run them.** `cargo test --release --locked neo::`. Expected: they fail because the functions return nothing useful yet, not because of typing mistakes.
+- [x] **Step 4: Implement `src/neo.rs`** until they pass. Use a small hand-written tag scanner for display text. It never produces text that is saved.
+- [x] **Step 5: Extend the 95% rule** in `check.ps1` to `import` and `neo`. Run `./check.ps1`. Expected: Passed.
+- [x] **Step 6: Commit** "Read NEO libraries without changing them".
 
 ### Task 2: Copy, verify and publish
 
@@ -135,7 +135,7 @@ pub fn copy(source: &Path, destination: &Path, cancel: &AtomicBool) -> io::Resul
 
 Any error or cancellation removes the staging folder. If NeoFlash is killed mid-copy, the staging folder stays. It is never listed and never deleted automatically.
 
-- [ ] **Step 1: Write the failing tests.** Give a private `copy_with` a callback at each stage, so tests can change files or fail at that point.
+- [x] **Step 1: Write the failing tests.** Give a private `copy_with` a callback at each stage, so tests can change files or fail at that point.
 
 | Test | Asserts |
 |---|---|
@@ -149,10 +149,10 @@ Any error or cancellation removes the staging folder. If NeoFlash is killed mid-
 | `links_are_refused_not_followed` | A junction inside the library is an error. |
 | `cancel_stops_and_cleans_up` | Setting `cancel` midway gives `ErrorKind::Interrupted` and leaves nothing. |
 
-- [ ] **Step 2: Run them.** `cargo test --release --locked import::`. Expected: FAIL on the assertions.
-- [ ] **Step 3: Implement `src/import.rs`** until they pass.
-- [ ] **Step 4: Run `./check.ps1`.** Expected: Passed.
-- [ ] **Step 5: Commit** "Copy a NEO library safely".
+- [x] **Step 2: Run them.** `cargo test --release --locked import::`. Expected: FAIL on the assertions.
+- [x] **Step 3: Implement `src/import.rs`** until they pass.
+- [x] **Step 4: Run `./check.ps1`.** Expected: Passed.
+- [x] **Step 5: Commit** "Copy a NEO library safely".
 
 ### Task 3: Remember working copies
 
@@ -163,10 +163,10 @@ Any error or cancellation removes the staging folder. If NeoFlash is killed mid-
 
 **Format:** With no copies the list stays `NFB1`, so 0.5.0 can still read it. With copies it is `NFB2 <next> <books> <copies>`, then book lines, then copy lines, escaped as today. Both are read. NeoFlash 0.5.0 treats `NFB2` as damaged and leaves it unchanged.
 
-- [ ] **Step 1: Write the failing tests.** `copies_survive_a_restart_beside_linked_files`, `a_list_without_copies_is_still_the_old_format` (exact bytes), `a_wrong_copy_count_is_damaged_and_left_alone`, `retry_combines_copies_from_both_lists`, `the_same_copy_is_listed_once`.
-- [ ] **Step 2: Run them.** `cargo test --release --locked library::`. Expected: the new tests fail and the 11 existing ones pass.
-- [ ] **Step 3: Implement.** Expected: all pass.
-- [ ] **Step 4: Commit** "List working copies on the Bookshelf".
+- [x] **Step 1: Write the failing tests.** `copies_survive_a_restart_beside_linked_files`, `a_list_without_copies_is_still_the_old_format` (exact bytes), `a_wrong_copy_count_is_damaged_and_left_alone`, `retry_combines_copies_from_both_lists`, `the_same_copy_is_listed_once`.
+- [x] **Step 2: Run them.** `cargo test --release --locked library::`. Expected: the new tests fail and the 11 existing ones pass.
+- [x] **Step 3: Implement.** Expected: all pass.
+- [x] **Step 4: Commit** "List working copies on the Bookshelf".
 
 ### Task 4: Import from the Bookshelf
 
@@ -185,10 +185,10 @@ Any error or cancellation removes the staging folder. If NeoFlash is killed mid-
 - With `unshelved` or `missing` above zero, a line under the imported shelves says so: "2 books are not on a shelf in NEO. They were copied too." and "1 book was already missing from the original."
 - A copy whose folder is gone shows one File not found tile with its name, and offers Locate… and Remove from Bookshelf. Locate accepts only a NEO library folder. Removing never deletes the folder.
 
-- [ ] **Step 1: Write the failing tests.** `import_lists_every_shelf_in_order_after_the_linked_files`, `a_failed_import_lists_nothing_and_retry_succeeds`, `cancelling_an_import_changes_nothing`, `closing_while_copying_waits_for_the_clean_up`, `a_window_that_cannot_save_the_list_cannot_import`, `a_published_copy_survives_a_list_that_cannot_be_saved`, `a_missing_copy_can_be_located_or_removed_without_deleting`, `the_import_dialog_works_from_the_keyboard`. Extend `every_screen_draws` with all three import states. Run the copy directly in tests, and send `Imported` by hand.
-- [ ] **Step 2: Run them.** `cargo test --release --locked shelf::`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass. Then `./check.ps1`. Expected: Passed.
-- [ ] **Step 4: Commit** "Import NEO libraries from the Bookshelf".
+- [x] **Step 1: Write the failing tests.** `import_lists_every_shelf_in_order_after_the_linked_files`, `a_failed_import_lists_nothing_and_retry_succeeds`, `cancelling_an_import_changes_nothing`, `closing_while_copying_waits_for_the_clean_up`, `a_window_that_cannot_save_the_list_cannot_import`, `a_published_copy_survives_a_list_that_cannot_be_saved`, `a_missing_copy_can_be_located_or_removed_without_deleting`, `the_import_dialog_works_from_the_keyboard`. Extend `every_screen_draws` with all three import states. Run the copy directly in tests, and send `Imported` by hand.
+- [x] **Step 2: Run them.** `cargo test --release --locked shelf::`. Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass. Then `./check.ps1`. Expected: Passed.
+- [x] **Step 4: Commit** "Import NEO libraries from the Bookshelf".
 
 ### Task 5: Read an imported book
 
@@ -200,21 +200,21 @@ Any error or cancellation removes the staging folder. If NeoFlash is killed mid-
 
 **Behavior:** Selecting, copying text, scrolling and font choices work. Typing, pasting, cutting, undo, Save and Save as do nothing, and their controls are not offered. No recovery draft is written. Opening a text file or New leaves reading. The Bookshelf then has the focus on the book just read. A book with unreadable chapters opens and names them.
 
-- [ ] **Step 1: Write the failing tests.** `an_imported_book_opens_for_reading_and_cannot_be_changed` (send every edit, save and undo message, then compare the copy's bytes, the text and the settings folder, which must have no `draft.nf`), `text_from_an_imported_book_can_be_selected`, `leaving_an_imported_book_returns_to_it_on_the_shelf`, `a_new_page_after_reading_can_be_edited_and_saved`.
-- [ ] **Step 2: Run them.** Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass. Then `./check.ps1`. Expected: Passed.
-- [ ] **Step 4: Commit** "Open imported books for reading".
+- [x] **Step 1: Write the failing tests.** `an_imported_book_opens_for_reading_and_cannot_be_changed` (send every edit, save and undo message, then compare the copy's bytes, the text and the settings folder, which must have no `draft.nf`), `text_from_an_imported_book_can_be_selected`, `leaving_an_imported_book_returns_to_it_on_the_shelf`, `a_new_page_after_reading_can_be_edited_and_saved`.
+- [x] **Step 2: Run them.** Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass. Then `./check.ps1`. Expected: Passed.
+- [x] **Step 4: Commit** "Open imported books for reading".
 
 ### Task 6: Accept the slice
 
 **Files:** Create `tools/check-neo-copy.js`. Modify `Cargo.toml`, `Cargo.lock`, `README.md` and the process documents.
 
-- [ ] **Step 1: Check with NEO's own code.** `node tools/check-neo-copy.js <original> <copy>` compares both folders by hash. It then makes disposable duplicates of each, loads `reference/neo/main.js` with Electron replaced, as `scripts/filesystem.test.js` does, and compares the results of `library:read`, `library:listBooks`, `book:readMeta`, `chapter:read` and `snapshot:list`. NEO's code may repair files as it reads, so it never runs on the original or the copy itself. Expected: "Same in NEO".
-- [ ] **Step 2: Build** 0.6.0 with `cargo build --release --locked`.
+- [x] **Step 1: Check with NEO's own code.** `node tools/check-neo-copy.js <original> <copy>` compares both folders by hash. It then makes disposable duplicates of each, loads `reference/neo/main.js` with Electron replaced, as `scripts/filesystem.test.js` does, and compares the results of `library:read`, `library:listBooks`, `book:readMeta`, `chapter:read` and `snapshot:list`. NEO's code may repair files as it reads, so it never runs on the original or the copy itself. Expected: "Same in NEO".
+- [x] **Step 2: Build** 0.6.0 with `cargo build --release --locked`.
 - [ ] **Step 3: Try the real app** with a synthetic library and `LOCALAPPDATA` and `USERPROFILE` set to disposable folders. Import, restart, read a mixed English and Malayalam book, fail and retry, cancel a large copy, import twice, move the copy and Locate it. Check the smallest window and the keyboard.
-- [ ] **Step 4: Compare hashes** of the synthetic original from before Step 3 with now. Expected: identical.
-- [ ] **Step 5: Record** the evidence in `docs/design/review.md`, the labels in `docs/terminology.md`, and the checkpoint. Mark L04 and L05 Partial for the cases verified. Update `README.md`.
-- [ ] **Step 6: Commit**, then ask the writer to try it. They choose whether to import their own library.
+- [x] **Step 4: Compare hashes** of the synthetic original from before Step 3 with now. Expected: identical.
+- [x] **Step 5: Record** the evidence in `docs/design/review.md`, the labels in `docs/terminology.md`, and the checkpoint. Mark L04 and L05 Partial for the cases verified. Update `README.md`.
+- [x] **Step 6: Commit**, then ask the writer to try it. They choose whether to import their own library.
 
 ## Not in N2
 

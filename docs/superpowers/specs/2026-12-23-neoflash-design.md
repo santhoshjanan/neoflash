@@ -6,7 +6,7 @@
 
 Follow Hugh Howey’s [NEO 2.0.3 at d01b351](https://github.com/hughhowey/neo/tree/d01b3518900133ae846f9881454ce9a62e55ba16) for desktop behavior. Paths below are relative to `reference/neo`. [Parity](../../parity.md) tracks the full backlog. The supplied Night screenshots establish layout and entry points for chapters, Outline, Darlings, Shelf and Goals. Options was inspected in `app/options.js` and `app/core.js`. The [visual review](../../design/review.md) and HTML are design aids only.
 
-**Today** 0.5.0 opens on a Bookshelf of linked text files, edits local UTF-8 text, and supports undo, recovery and independent fonts. Windows Phonetic typing, recovery and font reflow have had hands-on checks. Full library compatibility, setup, regular saved-book resume, Goals and Options remain unverified targets.
+**Today** 0.6.0 opens on a Bookshelf of linked text files and imported NEO working copies. It opens imported books for reading only, edits local UTF-8 text, and supports undo, recovery and independent fonts. Windows Phonetic typing, recovery and font reflow have had hands-on checks. Full library compatibility, setup, regular saved-book resume, Goals and Options remain unverified targets.
 
 **Settled** Native Rust, Iced and cosmic-text. Windows first, macOS and Linux later. No embedded browser or required service. Keep the approved warm paper, charcoal, restrained gold and readable bilingual typography. Keep the page, quiet save state and count during typing. Recover first, otherwise resume the last manuscript with quick access to the bookshelf. Use [Explorer, Architect and Indic](../../terminology.md).
 

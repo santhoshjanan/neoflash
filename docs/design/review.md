@@ -426,3 +426,49 @@ The real app, not a mockup. Approved by the writer on 24 December 2026. NeoFlash
 - Only missing books can be removed from the Bookshelf.
 
 Not tested: real Malayalam keyboard composition, 150% scaling, a screen reader, a physical keyboard, a full disk, macOS and Linux. The tool found no named controls inside the window, so a screen reader probably cannot read the Bookshelf yet. Recovered drafts, unreadable files and Save As beside an existing book were checked by automated tests only.
+
+## N2 native results · 24 December 2026
+
+The real app. Not yet reviewed by the writer. NeoFlash 0.6.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,375,040 bytes, SHA-256 `E0D73E669238E72B5279240073F52FC78B9B75388C28B256AB14A89F8E991C91`. The libraries were made up and written by NEO's own storage code at d01b351, with English and Malayalam text. No real NEO library was opened.
+
+**Automated** `./check.ps1` passed 107 tests. Lines: 89.44% overall, document 100%, editor 95.60%, import 99.45%, library 99.10%, neo 97.42%, recovery 100%, shelf 82.94%, main 81.87%. New tests were seen failing first, except four guards that passed from the start: reading changes nothing, a damaged list count is refused, a second window cannot import, and a held file is tried again.
+
+**How it was tried** The test tool is not allowed to choose a folder in the Windows folder window. So these cases ran in three ways: **window** is the real app window, **dialog** is the real window in a throwaway build that started with the import dialog open, and **code** is the app's own import code run by a temporary test. Neither the throwaway build nor the temporary test was kept.
+
+| Check (B3) | How | Result |
+|---|---|---|
+| Something blocks the copy's place, then Retry | code | Pass. The reason is shown, nothing is listed, and Retry then succeeds. |
+| Import the same library twice | code | Pass. The second became NEO Library 2 and the first did not change. |
+| Three copies compared with their originals | tool | Pass. 56, 56 and 206 files and folders are identical. |
+| The same copies read with NEO's own code | tool | Pass. "Same in NEO: 5 books, 9 chapters" for each. A changed letter in a test copy was caught. |
+| Retry, then Cancel during a 3 GB copy | dialog | Pass. The window kept responding and nothing was left behind. |
+| Cancel at 0.3, 1.5 and 3 seconds | code | Pass. Cleaned up within 0.2 seconds each time. |
+| Close the window during a copy | dialog | Pass. NeoFlash closed within a second and left nothing behind. |
+| Let the 3 GB copy finish | dialog | Pass. Its shelves were listed and its first book was in view with the focus. It took 6 seconds in code. |
+| Start again | window | Pass. All shelves returned in NEO's order, with the notes about unshelved and missing books. |
+| Read a mixed English and Malayalam book | window | Pass. Typing, Enter, Delete, cut and Ctrl+S changed nothing. |
+| Rename a copy's folder | window | Pass. File not found, with Locate…, Remove from Bookshelf and Close. |
+| Smallest window | dialog | Pass. The longest message and all buttons fit. |
+| Keyboard | window | Pass with key presses sent by the tool. |
+| Both originals, before and after everything | tool | Pass. 238 files with the same bytes and times. |
+
+**Found and fixed**
+
+- A chapter beginning with a Malayalam letter stopped the reader. Found by a test.
+- Opening a question moved the Bookshelf back to the top, and with several shelves the keyboard's place could be out of view. The shelf now keeps its place and scrolls only as far as needed. Seen wrong and then right on screen.
+- Very long folder names could have pushed the import dialog's buttons out of the smallest window. The text now scrolls inside the dialog.
+
+**Choices made while building**
+
+- A folder that is not a NEO library is refused with only Close, because Retry could not help.
+- If Cancel comes just after a copy is finished, the copy is listed, not hidden.
+- Save as, Save, Undo and Redo are not shown while reading.
+- `serde_json` is the one new direct dependency. Adding it offline also moved `indexmap` from 2.15.0 to 2.14.2.
+
+**Known limits**
+
+- If NeoFlash or Windows stops during a copy, a hidden `.neoflash-import-…` folder can remain beside the copies. It is safe to delete.
+- The word count while reading includes the chapter names.
+- Two copies of the same library look alike except for the name beside each shelf.
+
+Not tested: choosing the library, Change… and Locate… by hand in the Windows folder window, a real NEO library, real OneDrive or iCloud files, a full disk, network drives, 150% scaling, a screen reader, a physical keyboard, macOS and Linux.

@@ -799,3 +799,15 @@ fn unreadable_chapters_and_missing_books_are_named() {
     read(&mut app, id, "book-salt");
     assert!(matches!(app.ask, Some(Ask::Missing(found, None)) if found == id));
 }
+#[test]
+fn the_shelf_scrolls_only_as_far_as_the_focus_needs() {
+    // A 700 high view of the shelf, and a cover 210 high at the given place.
+    let moved = |shown, at| scrolled(700., shown, at, at + 210.);
+    assert_eq!(moved(0., 200.), None);
+    assert_eq!(moved(300., 400.), None);
+    assert_eq!(moved(0., 900.), Some(900. + 210. + BELOW - 700.));
+    assert_eq!(moved(900., 500.), Some(500. - ABOVE));
+    assert_eq!(moved(900., 20.), Some(0.));
+    // In a view lower than a cover and its margins, the top of the cover stays in sight.
+    assert_eq!(scrolled(250., 0., 600., 810.), Some(600. - ABOVE));
+}

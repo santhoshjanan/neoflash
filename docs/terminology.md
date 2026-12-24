@@ -39,6 +39,10 @@ Use this register for interface copy, design reviews, help and tests. Hugh’s t
 
 Approved on 23 December 2026: Open…, Import…, Locate…, Remove from Bookshelf, Make a copy, Finish setup, Untitled, Recovered draft, File not found, Linked text file and Working copy. **Linked text file** identifies a Bookshelf entry that saves to the original text path. **Working copy** identifies an imported NEO library that saves separately. **Remove from Bookshelf** removes a link only. These labels have no upstream storage mapping.
 
+Approved with the N2 plan on 24 December 2026: Change…, Making a copy… and Reading only.
+
+Added while building N2, for the writer's review: “Could not read Chapter 1 and 2 more” after Reading only, and “Removing the working copy never deletes its folder.”
+
 Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
 Approved with T3 on 23 December 2026: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.

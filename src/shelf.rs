@@ -1,7 +1,12 @@
 use super::*;
 use crate::neo::Overview;
+use iced::advanced::widget::operation::{
+    Operation, Outcome,
+    scrollable::{Scrollable, scroll_to},
+};
 use iced::widget::{center, column, opaque, scrollable, stack};
 use iced::{Border, event, widget::text::Wrapping};
+use iced::{Rectangle, Vector, widget::Id};
 use keyboard::{Key, key::Named};
 use std::sync::atomic::Ordering;
 use unicode_segmentation::UnicodeSegmentation;
@@ -555,18 +560,18 @@ impl App {
         let focus = (focus + step) % choices.len();
         self.focus = Some(focus);
         if self.screen == Screen::Shelf && self.ask.is_none() {
-            return operation::snap_to(
-                "books",
-                scrollable::RelativeOffset {
-                    x: 0.,
-                    y: focus as f32 / (choices.len() - 1) as f32,
-                },
-            );
+            return self.settle();
         }
         Task::none()
     }
     // Typing goes to the page only when nothing else is waiting for a key.
     pub fn settle(&self) -> Task<Msg> {
+        if self.screen == Screen::Shelf && self.ask.is_none() {
+            return Task::batch([
+                operation::focus("controls"),
+                iced::advanced::widget::operate(Reveal::default()),
+            ]);
+        }
         operation::focus(if self.typing() { "draft" } else { "controls" })
     }
     pub fn typing(&self) -> bool {
@@ -761,33 +766,36 @@ impl App {
             Some(_) => CLOTH[shade],
             None => NIGHT,
         };
-        button(content)
-            .width(148)
-            .height(210)
-            .padding([16, 10])
-            .on_press(msg)
-            .style(move |_, status| button::Style {
-                background: Some(cloth.into()),
-                text_color: CREAM,
-                border: Border {
-                    color: if focused || status == button::Status::Hovered {
-                        GOLD
-                    } else if id.is_none() {
-                        color!(0x777265)
-                    } else {
-                        cloth
+        marked(
+            button(content)
+                .width(148)
+                .height(210)
+                .padding([16, 10])
+                .on_press(msg)
+                .style(move |_, status| button::Style {
+                    background: Some(cloth.into()),
+                    text_color: CREAM,
+                    border: Border {
+                        color: if focused || status == button::Status::Hovered {
+                            GOLD
+                        } else if id.is_none() {
+                            color!(0x777265)
+                        } else {
+                            cloth
+                        },
+                        width: if focused { 3. } else { 1. },
+                        radius: 4.into(),
                     },
-                    width: if focused { 3. } else { 1. },
-                    radius: 4.into(),
-                },
-                ..Default::default()
-            })
-            .into()
+                    ..Default::default()
+                }),
+            focused,
+        )
     }
     pub fn ask_view<'a>(&self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let line = |s: String| text(s).size(15).wrapping(Wrapping::WordOrGlyph);
         let (title, lines): (_, Vec<Element<_>>) = match &self.ask {
-            None => return base,
+            // Always a stack, so the Bookshelf keeps its place under a question.
+            None => return stack![base].into(),
             Some(Ask::Leave) if !self.dirty => (
                 "Your changes are saved",
                 vec![line("You can go to the Bookshelf now.".into()).into()],
@@ -861,12 +869,13 @@ impl App {
         let card = container(
             column![
                 text(title).font(Font::with_name("Georgia")).size(26),
-                column(lines).spacing(8),
+                // Long paths scroll, so the buttons stay in the smallest window.
+                container(scrollable(column(lines).spacing(8).width(Fill))).max_height(300),
                 row(actions).spacing(10)
             ]
             .spacing(20),
         )
-        .width(470)
+        .width(560)
         .padding(28)
         .style(|_| container::Style {
             text_color: Some(CREAM),
@@ -915,6 +924,71 @@ fn notes(found: &Overview) -> Option<String> {
     }
     (!all.is_empty()).then(|| all.join(" "))
 }
+// Room for the shelf's name above a cover, and its location below.
+const ABOVE: f32 = 80.;
+const BELOW: f32 = 60.;
+// Where to scroll so that the focus is in view, or None when it already is.
+fn scrolled(height: f32, shown: f32, top: f32, bottom: f32) -> Option<f32> {
+    let highest = (top - ABOVE).max(0.);
+    let lowest = bottom + BELOW - height;
+    if highest < shown || lowest >= highest {
+        (highest != shown).then_some(highest)
+    } else {
+        (lowest > shown).then_some(lowest)
+    }
+}
+// Finds the focused control on the Bookshelf, then scrolls to it.
+#[derive(Default)]
+struct Reveal {
+    view: Option<(Rectangle, f32)>,
+    focus: Option<Rectangle>,
+}
+impl Operation<Msg> for Reveal {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<Msg>)) {
+        operate(self);
+    }
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        if id == Some(&Id::new("focus")) {
+            self.focus = Some(bounds);
+        }
+    }
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        _: Rectangle,
+        translation: Vector,
+        _: &mut dyn Scrollable,
+    ) {
+        if id == Some(&Id::new("books")) {
+            self.view = Some((bounds, translation.y));
+        }
+    }
+    fn finish(&self) -> Outcome<Msg> {
+        let (Some((view, shown)), Some(focus)) = (self.view, self.focus) else {
+            return Outcome::None;
+        };
+        let top = focus.y - view.y;
+        match scrolled(view.height, shown, top, top + focus.height) {
+            Some(y) => Outcome::Chain(Box::new(scroll_to(
+                Id::new("books"),
+                scrollable::AbsoluteOffset {
+                    x: None,
+                    y: Some(y),
+                },
+            ))),
+            None => Outcome::None,
+        }
+    }
+}
+fn marked<'a>(control: impl Into<Element<'a, Msg>>, focused: bool) -> Element<'a, Msg> {
+    let control = container(control);
+    if focused {
+        control.id("focus").into()
+    } else {
+        control.into()
+    }
+}
 // Shrinks long words to the cover's width, then breaks what is still too long.
 fn cover(title: &str) -> (String, f32) {
     let (largest, letter) = if title.chars().any(typography::is_indic) {
@@ -952,20 +1026,22 @@ fn break_words(line: &str, size: f32) -> String {
     out
 }
 fn plain<'a>(label: String, msg: Msg, focused: bool) -> Element<'a, Msg> {
-    button(text(label).size(15))
-        .padding([8, 14])
-        .on_press(msg)
-        .style(move |_, status| button::Style {
-            background: (status == button::Status::Hovered).then(|| color!(0x3a3b37).into()),
-            text_color: CREAM,
-            border: Border {
-                color: if focused { GOLD } else { color!(0x54544b) },
-                width: if focused { 2. } else { 1. },
-                radius: 5.into(),
-            },
-            ..Default::default()
-        })
-        .into()
+    marked(
+        button(text(label).size(15))
+            .padding([8, 14])
+            .on_press(msg)
+            .style(move |_, status| button::Style {
+                background: (status == button::Status::Hovered).then(|| color!(0x3a3b37).into()),
+                text_color: CREAM,
+                border: Border {
+                    color: if focused { GOLD } else { color!(0x54544b) },
+                    width: if focused { 2. } else { 1. },
+                    radius: 5.into(),
+                },
+                ..Default::default()
+            }),
+        focused,
+    )
 }
 
 #[cfg(test)]

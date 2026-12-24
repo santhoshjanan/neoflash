@@ -10,6 +10,18 @@ A native Windows writing prototype for English and Malayalam. Rust, Iced 0.14, c
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **Try bilingual sample** to create a disposable draft. Select the English and Indic fonts independently. Use **Hide fonts** for a quieter writing surface. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## NEO libraries in 0.6.0
+
+**Import…** on the Bookshelf makes a complete, separate copy of a NEO library. NeoFlash only reads the original. Close NEO first: if anything changes during the copy, nothing is imported.
+
+- Choose the folder that contains `library.json`. The copy goes to `NeoFlash` in your home folder, or where you choose with **Change…**. An existing folder is never replaced. A second import becomes "NEO Library 2".
+- Your NEO shelves appear below Works in Progress in NEO's order. Books open for **reading only** in this version. Italics, footnotes, notes, snapshots and covers are kept in the copy but not shown yet.
+- Later changes in NEO do not reach the copy. Import again for a fresh one.
+- Files that are still only in OneDrive or iCloud stop the import. Make the folder available offline first.
+- Once a library is imported, NeoFlash 0.5.0 reports the Bookshelf list as damaged and leaves it alone.
+
+`node tools/check-neo-copy.js <original> <copy>` compares both folders, then reads duplicates of them with NEO's own code from `reference/neo`.
+
 ## Bookshelf in 0.5.0
 
 NeoFlash opens a recovered draft first, and otherwise the Bookshelf. Every text file you open or save is listed under Works in Progress. The files stay where they are, and Save writes to the original. Files with the same title show their folder.
@@ -36,7 +48,7 @@ Ctrl+N starts a draft, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery and editor code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, neo and import code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. It is intended for short drafts. Performance on novel-length manuscripts remains unmeasured.
 
