@@ -157,6 +157,10 @@ enum Msg {
     KeepChapters,
     // The pointer reached the left edge, or left the list.
     Peek(bool),
+    // The pointer moved while the controls were hidden.
+    Stir(iced::Point),
+    // How tall Windows draws the menu bar.
+    MenuHeight(f32),
     // A page is being drawn that has not yet been scrolled to its caret.
     Reveal,
     // Another window has the keyboard now.
@@ -214,6 +218,12 @@ struct App {
     shown_menu: Option<menu::Model>,
     // The pointer holds the chapter list open.
     peek: bool,
+    // Set by typing, until the pointer or a key asks for the controls again.
+    hushed: bool,
+    // Where the pointer was first seen while the controls were hidden.
+    pointer: Option<iced::Point>,
+    // The room the menu bar takes, which stays empty while it is hidden.
+    menu_height: f32,
     prefs: theme::Prefs,
     font: &'static str,
     size: u16,
@@ -261,6 +271,9 @@ impl Default for App {
             window: None,
             shown_menu: None,
             peek: false,
+            hushed: false,
+            pointer: None,
+            menu_height: 0.,
             prefs: Default::default(),
             size: 22,
             indic_size: 28,
@@ -296,6 +309,19 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
 }
 
 impl App {
+    // Whether the controls around the page are out of sight.
+    pub fn quiet(&self) -> bool {
+        self.hushed && self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none()
+    }
+    fn hush(&mut self) {
+        if !self.quiet() {
+            self.pointer = None;
+        }
+        self.hushed = true;
+    }
+    pub fn stir(&mut self) {
+        self.hushed = false;
+    }
     fn boot() -> (Self, Task<Msg>) {
         let app = if cfg!(test) {
             Self::default()
@@ -549,11 +575,17 @@ impl App {
                 | Msg::Reveal
                 | Msg::Released
                 | Msg::EnterReleased
+                | Msg::Stir(_)
+                | Msg::MenuHeight(_)
         );
         if keeps {
             self.remember();
         }
         let task = self.handle(msg, confirm);
+        // A question or the Bookshelf ends the quiet until there is typing again.
+        if self.ask.is_some() || self.screen != Screen::Page {
+            self.stir();
+        }
         if keeps {
             self.remember();
         }
@@ -571,9 +603,12 @@ impl App {
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
-            Msg::Opened(_) | Msg::Chosen(_) => false,
+            Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
             _ => true,
         };
+        if matches!(msg, Msg::Title(_)) {
+            self.hush();
+        }
         // A title that cannot be saved is only given up after a clear answer.
         if self.naming.is_some() && waits && !self.end_title() {
             match msg {
@@ -653,6 +688,9 @@ impl App {
                 if editing && !self.writing() {
                     return Task::none();
                 }
+                if editing {
+                    self.hush();
+                }
                 if self.book.is_some()
                     && let Some(task) = self.key_in_book(&a)
                 {
@@ -688,6 +726,13 @@ impl App {
             Msg::KeepChapters => self.keep_list(!self.prefs.pinned),
             Msg::Peek(true) => self.peek = true,
             Msg::Peek(false) => self.close_peek(),
+            // The first report may only be the window moving under a still pointer.
+            Msg::Stir(at) => match self.pointer {
+                Some(from) if from.distance(at) > 2. => self.stir(),
+                Some(_) => {}
+                None => self.pointer = Some(at),
+            },
+            Msg::MenuHeight(height) => self.menu_height = height,
             Msg::Opened(id) => {
                 self.window = Some(id);
                 self.shown_menu = None;
@@ -754,7 +799,10 @@ impl App {
                     self.save_book();
                 }
             }
-            Msg::Unfocused => return Task::none(),
+            Msg::Unfocused => {
+                self.stir();
+                return Task::none();
+            }
             Msg::Reveal => {
                 self.reveal_caret();
                 return Task::none();
@@ -856,6 +904,7 @@ impl App {
         let choices = self.controls();
         let focus = self.focus.filter(|_| self.ask.is_none());
         let colours = self.paint();
+        let quiet = self.quiet();
         // A label without an available action is drawn disabled.
         let control = |label: &'static str| {
             // A chapter may have the same name as a control.
@@ -922,10 +971,12 @@ impl App {
                 ..Default::default()
             });
         let words = self.words();
+        // What is not the save state or the word count is not seen while quiet.
+        let shade = move |colour: Color| if quiet { Color::TRANSPARENT } else { colour };
         let bottom =
             row![
-                text(name).size(14).color(colours.ink),
-                text("·").color(colours.soft),
+                text(name).size(14).color(shade(colours.ink)),
+                text("·").color(shade(colours.soft)),
                 // A long reason is cut before it pushes the controls away.
                 container(text(status).size(13).wrapping(text::Wrapping::None).color(
                     if self.dirty {
@@ -947,17 +998,21 @@ impl App {
                 (!in_book).then(|| {
                     button(text("Try bilingual sample").size(14))
                         .padding([7, 9])
-                        .style(button::text)
-                        .on_press(Msg::Sample)
+                        .style(move |theme, status| {
+                            let mut style = button::text(theme, status);
+                            style.text_color = shade(style.text_color);
+                            style
+                        })
+                        .on_press_maybe((!quiet).then_some(Msg::Sample))
                 }),
-                text("·").color(colours.soft),
+                text("·").color(shade(colours.soft)),
                 text(format!(
                     "{words} {}",
                     if words == 1 { "word" } else { "words" }
                 ))
                 .size(14)
                 .color(colours.ink),
-                (!in_book).then(|| text("UTF-8").size(12).color(colours.soft))
+                (!in_book).then(|| text("UTF-8").size(12).color(shade(colours.soft)))
             ]
             .spacing(12)
             .align_y(iced::Center)
@@ -967,7 +1022,22 @@ impl App {
             .center_x(Fill)
             .height(Fill)
             .style(move |_| container::background(colours.desk));
-        let list = self.list_shown().then(|| self.chapter_list()).flatten();
+        // Hidden controls leave their room empty, so nothing moves.
+        let list = self.list_shown().then(|| {
+            if quiet {
+                Some(
+                    container(space().width(studio::LIST).height(Fill))
+                        .style(move |_| container::background(colours.desk))
+                        .into(),
+                )
+            } else {
+                self.chapter_list()
+            }
+        });
+        let list = list.flatten();
+        let strip = container(space().height(if quiet { self.menu_height } else { 0. }))
+            .width(Fill)
+            .style(move |_| container::background(colours.desk));
         let (beside, over) = if self.prefs.pinned {
             (list, None)
         } else {
@@ -982,6 +1052,7 @@ impl App {
             None => space().into(),
         };
         column![
+            strip,
             stack![row![beside, desk], edge].height(Fill),
             container(bottom).style(move |_| container::background(colours.bar))
         ]

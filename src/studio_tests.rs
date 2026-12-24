@@ -1533,3 +1533,144 @@ fn the_list_is_arranged_the_same_pinned_or_not() {
         assert_eq!(app.list_shown(), pinned);
     }
 }
+
+// The words drawn on the page's window, whatever their colour.
+fn drawn(app: &App) -> Vec<String> {
+    use iced::advanced::{layout, renderer::Headless, widget};
+    struct Words(Vec<String>);
+    impl widget::Operation for Words {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn widget::Operation)) {
+            operate(self);
+        }
+        fn text(&mut self, _: Option<&widget::Id>, _: iced::Rectangle, text: &str) {
+            self.0.push(text.to_owned());
+        }
+    }
+    let renderer = iced::futures::executor::block_on(<iced::Renderer as Headless>::new(
+        Default::default(),
+        iced::Pixels(16.),
+        Some("tiny-skia"),
+    ))
+    .unwrap();
+    let mut view = app.view();
+    let mut tree = widget::Tree::new(&view);
+    let limits = layout::Limits::new(iced::Size::ZERO, iced::Size::new(1050., 780.));
+    let node = view.as_widget_mut().layout(&mut tree, &renderer, &limits);
+    let mut words = Words(Vec::new());
+    let place = layout::Layout::new(&node);
+    view.as_widget_mut()
+        .operate(&mut tree, place, &renderer, &mut words);
+    words.0
+}
+#[test]
+fn typing_hides_controls_without_moving_the_text() {
+    use crate::theme::tests::page_bounds;
+    for pinned in [false, true] {
+        for night in [false, true] {
+            for (width, height) in [(780., 480.), (1050., 780.)] {
+                let desk = Desk::new();
+                let (mut app, id, _) = imported(&desk);
+                read(&mut app, id, "book-salt");
+                let _ = app.update(Msg::MenuHeight(20.));
+                let _ = app.update(Msg::Night(night));
+                if pinned {
+                    let _ = app.update(Msg::KeepChapters);
+                }
+                let before = page_bounds(&app, iced::Size::new(width, height));
+                assert!(!app.quiet() && !app.menu_model().hidden);
+                type_in(&mut app, "x");
+                assert!(app.quiet() && app.menu_model().hidden);
+                // Without the menu bar the window starts that much higher, so the
+                // same place on the screen is that much further down in it.
+                let after = page_bounds(&app, iced::Size::new(width, height + 20.));
+                let moved = iced::Rectangle {
+                    y: before.y + 20.,
+                    ..before
+                };
+                assert_eq!(after, moved, "{pinned} {night} {width}");
+                assert_eq!(app.page_status(), "Unsaved changes");
+                assert!(drawn(&app).contains(&"Unsaved changes".into()));
+                assert!(drawn(&app).iter().any(|word| word.ends_with(" words")));
+                // An entry only the list names.
+                assert!(!drawn(&app).contains(&"Part I".into()));
+            }
+        }
+    }
+}
+#[test]
+fn quiet_ends_with_the_pointer_a_menu_key_or_a_question() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    let quieten = |app: &mut App| {
+        type_in(app, "x");
+        assert!(app.quiet());
+    };
+    // The first report only says where the pointer is: hiding the bar moves the
+    // window under a pointer that stays still.
+    quieten(&mut app);
+    let _ = app.update(Msg::Stir(point(300., 300.)));
+    let _ = app.update(Msg::Stir(point(301., 301.)));
+    assert!(app.quiet());
+    let _ = app.update(Msg::Stir(point(310., 300.)));
+    assert!(!app.quiet());
+    for key in [Named::Alt, Named::F10, Named::Escape, Named::F6] {
+        quieten(&mut app);
+        press(&mut app, key);
+        assert!(!app.quiet(), "{key:?}");
+        press(&mut app, Named::Escape);
+    }
+    quieten(&mut app);
+    let _ = app.update(Msg::Chosen("&About NeoFlash".into()));
+    assert!(!app.quiet());
+    let _ = app.update(Msg::Stay);
+    assert!(!app.quiet());
+    quieten(&mut app);
+    let _ = app.update(Msg::Unfocused);
+    assert!(!app.quiet());
+    quieten(&mut app);
+    let _ = app.update(Msg::Shelf);
+    assert!(!app.quiet());
+    // A title is writing too.
+    read(&mut app, id, "book-salt");
+    let _ = app.update(Msg::TitleEdit);
+    assert!(!app.quiet());
+    let _ = app.update(Msg::Title("Sea".into()));
+    assert!(app.quiet());
+}
+#[test]
+fn a_failed_save_stays_in_view_while_quiet() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c1");
+    lock(&chapter(&dir, "c1"), true);
+    type_in(&mut app, "x");
+    autosave(&mut app);
+    type_in(&mut app, "y");
+    assert!(app.quiet());
+    let words = drawn(&app);
+    for shown in [&app.page_status()[..], "Retry", "Save as…"] {
+        assert!(words.contains(&shown.into()), "{shown}: {words:?}");
+    }
+    assert!(app.page_status().starts_with("Not saved"));
+    lock(&chapter(&dir, "c1"), false);
+    let _ = app.update(Msg::Retry);
+    assert!(!app.dirty);
+}
+#[test]
+fn composing_does_not_hide_controls_or_lose_escape() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    let _ = app.update(Msg::Composing(true));
+    assert!(!app.quiet());
+    let _ = app.update(Msg::Composing(false));
+    type_in(&mut app, "മഴ");
+    assert!(app.quiet());
+    let _ = app.update(Msg::Composing(true));
+    press(&mut app, Named::Escape);
+    assert!(!app.quiet());
+    let _ = app.update(Msg::Composing(false));
+    assert!(app.typing());
+}

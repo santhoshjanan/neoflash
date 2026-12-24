@@ -557,6 +557,14 @@ impl App {
     pub fn key(&mut self, key: Key, modifiers: keyboard::Modifiers, repeat: bool) -> Task<Msg> {
         self.held &= repeat;
         let on_page = self.screen == Screen::Page && self.ask.is_none();
+        // Keys that lead to the controls bring them back. Alt does it before its
+        // letter arrives, so that Windows finds the menu bar there.
+        if matches!(
+            key,
+            Key::Named(Named::Alt | Named::F10 | Named::F6 | Named::Escape)
+        ) {
+            self.stir();
+        }
         // Windows opens the menu for Alt and its letter by itself.
         if menu::opened_by(&key, modifiers).is_some() {
             return Task::none();
@@ -765,6 +773,12 @@ impl App {
         } else if self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none() {
             event::listen_with(|event, _, _| match event {
                 Keyboard(KeyPressed {
+                    key: key @ Key::Named(Named::Alt | Named::F10),
+                    modifiers,
+                    repeat: false,
+                    ..
+                }) => Some(Msg::Key(key, modifiers, false)),
+                Keyboard(KeyPressed {
                     key,
                     modifiers,
                     repeat: false,
@@ -794,7 +808,16 @@ impl App {
                 _ => None,
             })
         };
-        iced::Subscription::batch([pointer, frames, drawn, keys])
+        // Where the pointer is only matters while the controls are hidden.
+        let stirs = if self.quiet() {
+            event::listen_with(|event, _, _| match event {
+                Mouse(Pointer::CursorMoved { position }) => Some(Msg::Stir(position)),
+                _ => None,
+            })
+        } else {
+            iced::Subscription::none()
+        };
+        iced::Subscription::batch([pointer, stirs, frames, drawn, keys])
     }
 
     pub fn shelf_view(&self) -> Element<'_, Msg> {

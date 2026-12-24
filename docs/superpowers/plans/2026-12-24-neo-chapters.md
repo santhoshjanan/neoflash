@@ -668,9 +668,11 @@ Built on 24 December 2026. A list that is not kept open lies over the left margi
 
 A committed edit on the page or in the title sets quiet. Pointer movement (followed only while quiet), F6, Escape, F10 or any question ends it. Hidden controls leave empty space of the same size.
 
-- [ ] `typing_hides_controls_without_moving_the_text`: the page's bounds are identical before and after, pinned and unpinned, Paper and Night, at 780 × 480 and 1050 × 780. Save state and word count are drawn.
-- [ ] `a_failed_save_stays_in_view_while_quiet`: Not saved, Retry and Save as… are drawn and run.
-- [ ] `composing_does_not_hide_controls_or_lose_escape`.
+- [x] `typing_hides_controls_without_moving_the_text`: the page's bounds are identical before and after, pinned and unpinned, Paper and Night, at 780 × 480 and 1050 × 780. Save state and word count are drawn.
+- [x] `a_failed_save_stays_in_view_while_quiet`: Not saved, Retry and Save as… are drawn and run.
+- [x] `composing_does_not_hide_controls_or_lose_escape`.
+
+Built on 24 December 2026. The writer chose to hide the menu bar too. Alt, F10, F6, Escape, the pointer, a question, another window and the Bookshelf bring the controls back. A blank strip as tall as the bar stands in for it; `src/native_menu.rs` measures the bar through `windows-sys` and hides it with `muda`. Alt brings the bar back before its letter arrives, so Windows still opens the menu by itself: NeoFlash never asks Windows to open one. 242 tests pass; `chapters::tests::cloud_only_and_linked_chapters_are_refused` failed once because Windows did not make its junction, and passed on the next run. The release build is 5,040,640 bytes. **Real app** with a made-up book: typing hid the menu bar, the kept-open list and the bar's other words; the text did not move; the pointer, Alt alone, Alt+F and F10 brought them back. Night hid them too, but its empty list area was lighter than the desk. It now takes the desk colour, which has **not been seen** in the real app. Not tried: a failed save, a real Malayalam keyboard, a maximized window.
 
 ### Task 21: Accept and record 0.9.0
 

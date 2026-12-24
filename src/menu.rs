@@ -61,6 +61,7 @@ fn item(label: &'static str, keys: &'static str, msg: Msg) -> Item {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {
     pub night: bool,
+    pub hidden: bool,
     pub menus: Vec<(&'static str, Vec<Row>)>,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -184,6 +185,7 @@ impl App {
         };
         Model {
             night: self.prefs.night && self.screen == Screen::Page,
+            hidden: self.quiet(),
             menus: MENUS
                 .iter()
                 .map(|(menu, title, _)| (*title, rows(*menu)))
@@ -207,7 +209,12 @@ impl App {
         };
         match self.menu_changed() {
             Some(model) => {
-                window::run(id, move |window| native_menu::show(window, &model)).discard()
+                window::run(id, move |window| native_menu::show(window, &model)).then(|height| {
+                    match height {
+                        Some(height) => Task::done(Msg::MenuHeight(height)),
+                        None => Task::none(),
+                    }
+                })
             }
             None => Task::none(),
         }

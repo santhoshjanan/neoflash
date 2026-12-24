@@ -8,21 +8,38 @@ mod bar {
     use super::Model;
     use muda::{CheckMenuItem, IsMenuItem, Menu, MenuItem, MenuTheme, Submenu};
     use std::cell::RefCell;
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
 
     struct Bar {
         menu: Menu,
         parts: Vec<(&'static str, Submenu)>,
+        night: bool,
+        hidden: bool,
+    }
+    // How tall the window's own area is, as Windows measures it, and its scale.
+    fn room(window: isize) -> (i32, f32) {
+        let mut area = RECT::default();
+        // The window handle belongs to the window this thread is showing.
+        unsafe {
+            GetClientRect(window as _, &mut area);
+            (area.bottom, GetDpiForWindow(window as _) as f32 / 96.)
+        }
     }
     thread_local! {
         static BAR: RefCell<Option<Bar>> = const { RefCell::new(None) };
     }
 
-    pub fn show(window: isize, model: &Model) -> muda::Result<()> {
+    // Returns how tall the menu bar is when that has just been seen.
+    pub fn show(window: isize, model: &Model) -> muda::Result<Option<f32>> {
         BAR.with_borrow_mut(|held| {
             let new = held.is_none();
             let bar = held.get_or_insert_with(|| Bar {
                 menu: Menu::new(),
                 parts: Vec::new(),
+                night: model.night,
+                hidden: false,
             });
             // The titles stay in place while only their commands change.
             let same = bar.parts.iter().map(|(title, _)| title);
@@ -53,14 +70,26 @@ mod bar {
             } else {
                 MenuTheme::Light
             };
+            let (before, scale) = room(window);
             // The window handle belongs to the window this thread is showing.
             unsafe {
                 if new {
-                    bar.menu.init_for_hwnd_with_theme(window, theme)
-                } else {
-                    bar.menu.set_theme_for_hwnd(window, theme)
+                    bar.menu.init_for_hwnd_with_theme(window, theme)?;
+                } else if bar.night != model.night {
+                    bar.menu.set_theme_for_hwnd(window, theme)?;
+                }
+                bar.night = model.night;
+                if bar.hidden != model.hidden {
+                    if model.hidden {
+                        bar.menu.hide_for_hwnd(window)?;
+                    } else {
+                        bar.menu.show_for_hwnd(window)?;
+                    }
+                    bar.hidden = model.hidden;
                 }
             }
+            let change = (room(window).0 - before).unsigned_abs();
+            Ok((change > 0).then(|| change as f32 / scale))
         })
     }
 }
@@ -72,14 +101,15 @@ fn handle(window: &dyn Window) -> Option<isize> {
     }
 }
 
-pub fn show(window: &dyn Window, model: &Model) {
+pub fn show(window: &dyn Window, model: &Model) -> Option<f32> {
     #[cfg(windows)]
     if let Some(window) = handle(window) {
         // Without a menu, the keyboard shortcuts still work.
-        let _ = bar::show(window, model);
+        return bar::show(window, model).ok().flatten();
     }
     #[cfg(not(windows))]
     let _ = (handle(window), model);
+    None
 }
 
 // The commands chosen from the menu.

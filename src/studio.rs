@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 const ROW: f32 = 52.;
 const GAP: f32 = 16.;
+pub const LIST: f32 = 236.;
 
 pub struct OpenBook {
     pub owner: BookId,
@@ -445,7 +446,7 @@ impl App {
         };
         Some(
             container(list)
-                .width(236)
+                .width(LIST)
                 .height(Fill)
                 .style(move |_| container::background(colours.list))
                 .into(),
