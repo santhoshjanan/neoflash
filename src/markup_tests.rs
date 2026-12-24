@@ -432,7 +432,7 @@ fn any_edit_keeps_text_and_file_in_step() {
             (state >> 16) as usize % below
         };
         let mut chapter = read(if seed % 2 == 0 { &start } else { "" });
-        let (mut text, mut done) = (chapter.text(), 0);
+        let (mut text, mut done, mut splits) = (chapter.text(), 0, 0);
         for step in 0..100 {
             let spots: Vec<usize> = text
                 .char_indices()
@@ -475,6 +475,19 @@ fn any_edit_keeps_text_and_file_in_step() {
                     Err(Protected) => assert_eq!(chapter, before, "{what}"),
                 }
             }
+            // Splitting anywhere and joining again loses nothing but empty lines.
+            if let Some((upper, lower)) = chapter.split((from.0, 0))
+                && let Some((whole, _)) = upper.joined(&lower)
+            {
+                let words = |c: &Chapter| -> String {
+                    let text = c.text().replace("***", "");
+                    text.chars().filter(|c| !c.is_whitespace()).collect()
+                };
+                assert_eq!(words(&whole), words(&chapter), "{what}");
+                let notes = |c: &Chapter| c.html().matches(GHOST).count();
+                assert_eq!(notes(&whole), notes(&chapter), "{what}");
+                splits += 1;
+            }
             assert_eq!(chapter.text(), text, "{what}");
             let again = read(&chapter.html());
             assert_eq!(again.html(), chapter.html(), "{what}");
@@ -491,5 +504,194 @@ fn any_edit_keeps_text_and_file_in_step() {
             }
         }
         assert!(done > 30, "seed {seed} made only {done} changes");
+        assert!(splits > 30, "seed {seed} made only {splits} splits");
+    }
+}
+// Presses Enter as the page does, and gives the upper and, after a split, the lower text.
+fn press(html: &str, mut at: Place, times: usize) -> (String, Option<String>) {
+    let mut chapter = read(html);
+    for run in 1..=times {
+        match chapter.enter(at, run) {
+            Enter::Nothing => {}
+            Enter::Line => {
+                chapter.replace(at, at, "\n").unwrap();
+                at = (at.0 + 1, 0);
+            }
+            Enter::Plain => chapter = chapter.make_plain(at).unwrap(),
+            Enter::Break => (chapter, at) = chapter.make_break(at).unwrap(),
+            Enter::Split => {
+                let (upper, lower) = chapter.split(at).unwrap();
+                assert_eq!(run, times);
+                return (upper.html(), Some(lower.html()));
+            }
+        }
+        assert_eq!(read(&chapter.html()).text(), chapter.text());
+    }
+    (chapter.html(), None)
+}
+#[test]
+fn one_two_and_three_enters_match_neo() {
+    let justified = "<p style=\"text-align: justify;\">";
+    for (html, at, one, two, three) in [
+        (
+            "<p>One two</p>".to_owned(),
+            4,
+            "<p>One </p><p>two</p>".to_owned(),
+            format!("<p>One </p>{PAUSE}<p>two</p>"),
+            ("<p>One </p>".to_owned(), "<p>two</p>".to_owned()),
+        ),
+        (
+            "<p>One</p>".into(),
+            3,
+            "<p>One</p><p><br></p>".into(),
+            format!("<p>One</p>{PAUSE}<p><br></p>"),
+            ("<p>One</p>".into(), "<p><br></p>".into()),
+        ),
+        (
+            format!("{justified}One</p>"),
+            3,
+            format!("{justified}One</p>{justified}<br></p>"),
+            format!("{justified}One</p>{PAUSE}{justified}<br></p>"),
+            (
+                format!("{justified}One</p>"),
+                format!("{justified}<br></p>"),
+            ),
+        ),
+        (
+            "<p>a <i>b c</i></p>".into(),
+            4,
+            "<p>a <i>b </i></p><p><i>c</i></p>".into(),
+            format!("<p>a <i>b </i></p>{PAUSE}<p><i>c</i></p>"),
+            ("<p>a <i>b </i></p>".into(), "<p><i>c</i></p>".into()),
+        ),
+    ] {
+        assert_eq!(press(&html, (0, at), 1), (one, None));
+        assert_eq!(press(&html, (0, at), 2), (two, None));
+        assert_eq!(press(&html, (0, at), 3), (three.0, Some(three.1)));
+    }
+    // A single press never makes a break beside words, and a held key never does.
+    let two = read("<p>One</p><p>two</p>");
+    assert_eq!(two.enter((1, 0), 1), Enter::Line);
+    assert_eq!(two.enter((1, 1), 2), Enter::Line);
+    assert_eq!(two.enter((0, 0), 2), Enter::Line);
+    assert_eq!(two.enter((1, 0), 0), Enter::Line);
+    let empty = read("<p>One</p><p><br></p>");
+    assert_eq!(empty.enter((1, 0), 1), Enter::Break);
+    assert_eq!(empty.enter((1, 0), 0), Enter::Line);
+    assert_eq!(read("").enter((0, 0), 3), Enter::Line);
+}
+#[test]
+fn enter_on_a_break_or_in_poetry_follows_neo() {
+    let pause = read(&format!("<p>a</p>{PAUSE}<p>b</p>"));
+    for column in [0, 3] {
+        assert_eq!(pause.enter((1, column), 1), Enter::Nothing);
+    }
+    let poem = "<p>a</p><p class=\"poetry\">b</p><p class=\"poetry\"><br></p>";
+    let chapter = read(poem);
+    assert_eq!(chapter.enter((1, 0), 3), Enter::Line);
+    assert_eq!(chapter.enter((2, 0), 1), Enter::Plain);
+    assert!(
+        press(poem, (2, 0), 1)
+            .0
+            .ends_with("poetry\">b</p><p><br></p>")
+    );
+}
+#[test]
+fn a_split_keeps_untouched_paragraphs_exactly() {
+    let above = format!("{GHOST}<p >It&#39;s</p>");
+    let below = format!(
+        "{GHOST}<p>&quot;b&quot;</p><!-- c -->\r\n<p class=\"litrpg\">HP 9</p><p>d{FOOTNOTE}{FLAG}</p>{GHOST}"
+    );
+    let chapter = read(&format!("{above}{PAUSE}{below}"));
+    assert_eq!(chapter.enter((2, 0), 3), Enter::Split);
+    let (upper, lower) = chapter.split((2, 0)).unwrap();
+    assert_eq!((upper.html(), lower.html()), (above, below));
+}
+#[test]
+fn a_split_leaves_no_empty_lines_at_the_seam() {
+    let blank = "<p><br></p>";
+    let html = format!("<p>a</p>{blank}{blank}{PAUSE}{blank}{GHOST}{blank}<p>b</p>{blank}");
+    let (upper, lower) = read(&html).split((4, 0)).unwrap();
+    assert_eq!(upper.html(), "<p>a</p>");
+    assert_eq!(lower.html(), format!("{GHOST}<p>b</p>{blank}"));
+    let (upper, lower) = read("<p>b</p>").split((0, 0)).unwrap();
+    assert_eq!(
+        (upper.html(), lower.html()),
+        (blank.into(), "<p>b</p>".into())
+    );
+    let (upper, lower) = read(&format!("{blank}{PAUSE}{blank}"))
+        .split((2, 0))
+        .unwrap();
+    assert_eq!((upper.html(), lower.html()), (blank.into(), blank.into()));
+}
+#[test]
+fn joining_undoes_a_split() {
+    for (above, below) in [
+        ("<p>a</p>".to_owned(), "<p>b</p>".to_owned()),
+        (
+            format!("<p>a{FOOTNOTE}</p>{GHOST}"),
+            format!("{GHOST}<p>b</p>"),
+        ),
+        (
+            "<p class=\"poetry\">a<br>b</p>".into(),
+            "<p class=\"litrpg\">HP</p>\r\n".into(),
+        ),
+        ("<p>a</p>loose".into(), "<p>b</p>words".into()),
+    ] {
+        let whole = read(&format!("{above}{below}"));
+        let line = read(&above).text().split('\n').count();
+        let (joined, at) = read(&above).joined(&read(&below)).unwrap();
+        assert_eq!((joined.html(), at), (whole.html(), line));
+        let (upper, lower) = joined.split((line, 0)).unwrap();
+        assert_eq!(upper.joined(&lower).unwrap().0.html(), whole.html());
+    }
+    // These words would run together into one line.
+    assert!(read("<p>a</p>one").joined(&read("two<p>b</p>")).is_none());
+    assert_eq!(read("").joined(&read("<p>b</p>")).unwrap().1, 0);
+}
+#[test]
+fn a_new_chapter_is_aligned_like_the_story() {
+    let para = |align: &str, words: &str| format!("<p style=\"text-align: {align};\">{words}</p>");
+    for (html, expected) in [
+        (
+            para("justify", "a") + "<p>b</p>" + &para("justify", "c"),
+            Some("justify"),
+        ),
+        (para("right", "a") + "<p>b</p>", Some("")),
+        ("<p>b</p>".to_owned() + &para("center", "a"), Some("center")),
+        (para("start", "a"), Some("")),
+        ("<p class=\"poetry\">a</p>".into(), None),
+        (format!("{PAUSE}{}", para("right", "<br>")), None),
+    ] {
+        assert_eq!(read(&html).alignment(), expected, "{html}");
+    }
+    assert_eq!(Chapter::blank("").html(), "<p><br></p>");
+    let blank = Chapter::blank("justify").html();
+    assert_eq!(blank, "<p style=\"text-align: justify;\"><br></p>");
+}
+#[test]
+fn hidden_notes_and_marks_are_not_empty() {
+    for empty in ["", "<p><br></p>", "<p> &nbsp;</p><p></p>"] {
+        assert!(read(empty).is_empty(), "{empty}");
+    }
+    for full in [
+        GHOST.to_owned(),
+        format!("<p>{FOOTNOTE}</p>"),
+        format!("<p>{FLAG}</p>"),
+        PAUSE.into(),
+        "<p class=\"litrpg\"></p>".into(),
+        "<p>മ</p>".into(),
+    ] {
+        assert!(!read(&full).is_empty(), "{full}");
+    }
+}
+#[test]
+fn malayalam_splits_only_between_whole_letters() {
+    let line = "“നീ എവിടെയാണ്?” ശ്വാസോച്ഛ്വാസം ന്\u{200d} ൻ ക്\u{200c}ഷ";
+    let html = format!("<p>{line}</p>");
+    for (at, _) in line.grapheme_indices(true).skip(1) {
+        let (upper, lower) = press(&html, (0, at), 3);
+        let words = read(&upper).text() + &read(&lower.unwrap()).text();
+        assert_eq!(words, line);
     }
 }

@@ -18,6 +18,16 @@ pub struct Shown {
 // The edit would lose something that NeoFlash cannot write back.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Protected;
+// What Enter does at one place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Enter {
+    Nothing,
+    Line,
+    // An empty line of poetry becomes prose.
+    Plain,
+    Break,
+    Split,
+}
 // A line and a byte in it.
 pub type Place = (usize, usize);
 
@@ -60,6 +70,7 @@ const TAGS: [&str; 9] = ["b", "strong", "i", "em", "u", "s", "strike", "sub", "s
 const BOLD: [&str; 2] = ["b", "strong"];
 const ITALIC: [&str; 2] = ["i", "em"];
 const BREAK: usize = "***".len();
+const PAUSE: &str = "<p class=\"scene-break\">***</p>";
 
 // The tag that starts here or None for text, its source, and what follows.
 fn token(rest: &str) -> (Option<&str>, &str, &str) {
@@ -356,6 +367,12 @@ impl Para {
         }
         lines
     }
+    fn is_blank(&self) -> bool {
+        self.kind == Kind::Prose && self.text.trim().is_empty()
+    }
+    fn is_verse(&self) -> bool {
+        has_class(&self.open, "poetry") || has_class(&self.open, "flush")
+    }
     fn may_lose(&self, range: Range<usize>) -> bool {
         let mut start = 0;
         self.kind == Kind::Break
@@ -560,14 +577,7 @@ impl Chapter {
             Some(next) => next?,
             None => self.join(from, to, &text)?,
         };
-        // An empty file has a line but no paragraph, until there is something to write.
-        if next.paras.len() > 1 {
-            for para in &mut next.paras {
-                if para.source.as_deref() == Some("") {
-                    Rc::make_mut(para).source = None;
-                }
-            }
-        }
+        next.settle();
         let loose = |pair: &[Rc<Para>]| {
             pair[0].kind == Kind::Stray
                 && pair[1].kind == Kind::Stray
@@ -579,6 +589,16 @@ impl Chapter {
         let range = (self.whereis(from.0, from.1), self.whereis(to.0, to.1));
         *self = next;
         Ok(range)
+    }
+    // An empty file has a line but no paragraph, until there is something to write.
+    fn settle(&mut self) {
+        if self.paras.len() > 1 {
+            for para in &mut self.paras {
+                if para.source.as_deref() == Some("") {
+                    Rc::make_mut(para).source = None;
+                }
+            }
+        }
     }
     // Lines that come or go completely leave the line beside them as it is.
     fn whole_lines(
@@ -755,6 +775,156 @@ fn words(text: &str, tags: &[&'static str]) -> Piece {
         text: text.into(),
         mark: None,
         tags: tags.to_vec(),
+    }
+}
+// Section breaks, and what one chapter becomes when it is split or joined.
+impl Chapter {
+    // What Enter does here. The run counts separate presses in a row, and is 0 for a held key.
+    pub fn enter(&self, at: Place, run: usize) -> Enter {
+        let (i, byte) = self.locate(at);
+        let para = &self.paras[i];
+        let above = i.checked_sub(1).map(|i| &self.paras[i]);
+        let part = match above.map(|p| p.kind) {
+            Some(Kind::Break) => Enter::Split,
+            Some(_) => Enter::Break,
+            None => Enter::Line,
+        };
+        if para.kind == Kind::Break {
+            Enter::Nothing
+        } else if para.is_verse() {
+            if para.is_blank() {
+                Enter::Plain
+            } else {
+                Enter::Line
+            }
+        } else if run == 0 || !para.is_blank() && (byte > 0 || run < 2) {
+            Enter::Line
+        } else {
+            part
+        }
+    }
+    // The caret stays with the words after the break.
+    pub fn make_break(&self, at: Place) -> Option<(Self, Place)> {
+        let (mut i, _) = self.locate(at);
+        let mut next = self.clone();
+        let mut pause = Para::read("p class=\"scene-break\"", PAUSE);
+        if self.paras[i].is_blank() {
+            let line = Para::new(&self.paras[i].next_open(), Vec::new());
+            next.paras.insert(i + 1, Rc::new(line));
+        } else if i > 0 && self.paras[i - 1].is_blank() {
+            i -= 1;
+        } else {
+            // A new break goes under the notes that are hidden above the words.
+            let words = Rc::make_mut(&mut next.paras[i]);
+            pause.before = std::mem::take(&mut words.before);
+            next.paras.insert(i, Rc::new(pause));
+            let line = self.whereis(i, 0).0 + 1;
+            return Some((next.checked()?, (line, 0)));
+        }
+        pause.before.clone_from(&self.paras[i].before);
+        next.paras[i] = Rc::new(pause);
+        let place = next.whereis(i + 1, 0);
+        Some((next.checked()?, place))
+    }
+    pub fn make_plain(&self, at: Place) -> Option<Self> {
+        let (i, _) = self.locate(at);
+        let mut next = self.clone();
+        let mut line = Para::new("<p>", Vec::new());
+        line.before.clone_from(&self.paras[i].before);
+        next.paras[i] = Rc::new(line);
+        next.checked()
+    }
+    // Everything from this paragraph on becomes the lower chapter. A break above it goes,
+    // and so do empty lines on both sides.
+    pub fn split(&self, at: Place) -> Option<(Self, Self)> {
+        let (i, _) = self.locate(at);
+        let mut upper = Self {
+            paras: self.paras[..i].to_vec(),
+            tail: String::new(),
+        };
+        let mut lower = Self {
+            paras: self.paras[i..].to_vec(),
+            tail: self.tail.clone(),
+        };
+        if upper.paras.last().is_some_and(|p| p.kind == Kind::Break) {
+            upper.drop_last();
+        }
+        while upper.paras.len() > 1 && upper.paras.last().is_some_and(|p| p.is_blank()) {
+            upper.drop_last();
+        }
+        while lower.paras.len() > 1 && lower.paras[0].is_blank() {
+            lower = lower.splice(0..1, Vec::new());
+        }
+        if upper.paras.is_empty() {
+            upper.paras.push(Rc::new(Para::new("<p>", Vec::new())));
+        }
+        Some((upper.checked()?, lower.checked()?))
+    }
+    // Takes the last line away. Its hidden notes stay at the end.
+    fn drop_last(&mut self) {
+        if let Some(line) = self.paras.pop() {
+            self.tail.insert_str(0, &line.before);
+        }
+    }
+    // Both texts one after the other, and the line where the lower one starts.
+    pub fn joined(&self, below: &Self) -> Option<(Self, usize)> {
+        if self.html().is_empty() {
+            return Some((below.clone(), 0));
+        }
+        let mut next = self.clone();
+        let line = next.paras.iter().map(|p| p.lines()).sum();
+        let mut lower = below.clone();
+        let first = Rc::make_mut(&mut lower.paras[0]);
+        first.before.insert_str(0, &next.tail);
+        next.paras.append(&mut lower.paras);
+        next.tail = lower.tail;
+        Some((next.checked()?, line))
+    }
+    // None when the file would be read back as other lines.
+    fn checked(mut self) -> Option<Self> {
+        self.settle();
+        let again = Self::parse(&self.html())?;
+        (again.text() == self.text()).then_some(self)
+    }
+    // How most of the prose is set, and None when there is none.
+    pub fn alignment(&self) -> Option<&'static str> {
+        let mut counts = [("", 0), ("center", 0), ("right", 0), ("justify", 0)];
+        let mut best: Option<usize> = None;
+        for para in &self.paras {
+            let other = para.is_verse() || has_class(&para.open, "litrpg");
+            if matches!(para.kind, Kind::Break | Kind::Stray)
+                || other
+                || para.text.trim().is_empty()
+            {
+                continue;
+            }
+            let set = para.open.split_once("text-align:").map_or("", |(_, s)| s);
+            let set = set.trim_start();
+            let at = (1..4).find(|i| set.starts_with(counts[*i].0)).unwrap_or(0);
+            counts[at].1 += 1;
+            if best.is_none_or(|best| counts[at].1 >= counts[best].1) {
+                best = Some(at);
+            }
+        }
+        best.map(|i| counts[i].0)
+    }
+    // A new chapter's first line.
+    pub fn blank(alignment: &str) -> Self {
+        let open = if alignment.is_empty() {
+            "<p>".to_owned()
+        } else {
+            format!("<p style=\"text-align: {alignment};\">")
+        };
+        Self {
+            paras: vec![Rc::new(Para::new(&open, Vec::new()))],
+            tail: String::new(),
+        }
+    }
+    // Hidden notes, footnotes and flags count as content.
+    pub fn is_empty(&self) -> bool {
+        let hidden = |html: &str| ghosts(html) > 0;
+        let blank = |p: &Rc<Para>| p.is_blank() && !hidden(&p.before);
+        self.paras.iter().all(blank) && !hidden(&self.tail)
     }
 }
 #[cfg(test)]

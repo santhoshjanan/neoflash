@@ -350,7 +350,7 @@ impl Chapter {
 
 **Rules for the results:** An empty paragraph above the caret becomes the break and loses its `style` and class. Otherwise a new break goes in. At a split, empty lines on both sides of the seam go, but each chapter keeps at least one line. An upper chapter with nothing left is `<p><br></p>`. Hidden notes move with the line after them. Joining puts the two files' text one after the other without changing either. `alignment` follows `app/vim.js` 345: the most common of left, center, right and justify, a tie goes to the later paragraph, and breaks, hidden notes, poetry, flush, `litrpg` and empty lines do not count.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 | Test | Asserts |
 |---|---|
@@ -363,9 +363,9 @@ impl Chapter {
 | `hidden_notes_and_marks_are_not_empty` | `is_empty` for a ghost, †, ⚑, spaces, U+00A0 and `<p><br></p>`. |
 | `malayalam_splits_only_between_whole_letters` | A split at every caret stop of the review sheet. Both halves joined give the same code points. |
 
-- [ ] **Step 2: Run them.** `cargo test --release --locked markup::`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Extend `any_edit_keeps_text_and_file_in_step` with splits and joins. Expected: all pass.
-- [ ] **Step 4: Commit** "Split and join chapter text".
+- [x] **Step 2: Run them.** `cargo test --release --locked markup::`. Expected: the new tests fail.
+- [x] **Step 3: Implement.** Extend `any_edit_keeps_text_and_file_in_step` with splits and joins. Expected: all pass.
+- [x] **Step 4: Commit** "Split and join chapter text".
 
 ### Task 9: Change the chapter list safely
 
