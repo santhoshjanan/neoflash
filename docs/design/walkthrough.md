@@ -39,13 +39,13 @@ Evidence: [Night resting](t2-night.png), [Night hidden](t2-night-quiet.png), [ch
 
 ### Choices made while building T2
 
-These fill gaps in the approved description. The writer has not reviewed them separately.
+These fill gaps in the approved description. The writer approved them on 23 December 2026.
 
 - When a section becomes a chapter, the sections after it follow, even if they have writing. NEO leaves written ones behind.
 - Backspace also refuses to remove an entry that has a title but no writing.
 - Malayalam in the interface, such as the chapter list, uses Nirmala UI. Pages keep the chosen Indic font.
 
-Labels awaiting approval: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
+Labels approved on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
 ### Not covered by T2
 

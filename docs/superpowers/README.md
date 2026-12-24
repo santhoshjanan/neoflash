@@ -1,6 +1,6 @@
 # NeoFlash delivery process
 
-**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built. Next is the writer's look at it, then T3. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
+**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built and approved. T3, Notes, Darlings and Snapshots, has been reviewed and its design awaits approval. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
 
 ### Handoff for the next session
 
@@ -8,8 +8,8 @@
 - **Review first** The writer approved the visual direction and library decisions below. The writer approved the T1 and T2 screen behavior on 23 December 2026. The rest of the spec still needs review. The design and plan above include proposed Painted covers cases C1–C5. No API integration or paid requests have been approved.
 - **T1 progress** Built the approved states in `docs/design/launch.js`, `index.html`, `shelf.js` and `shelf.css`. Routes and expected results are in [the walkthrough](../design/walkthrough.md), and checks are in [the T1 results](../design/review.md#t1-walkthrough-results--23-december-2026). Rust code is unchanged.
 - **T2 progress** Built `docs/design/studio.html`, `studio.css` and `studio.js`. Checks are in [the T2 results](../design/review.md#t2-walkthrough-results--23-december-2026). Rust code is unchanged, so native checks were not rerun.
-- **Pending decisions** The three choices and labels listed under T2 in [the walkthrough](../design/walkthrough.md#choices-made-while-building-t2). Painted covers C1–C5, the last open T1 step, is held for a separate review. The rest of the spec is not approved.
-- **Next action** Collect the writer's notes on T2. Then review T3, Notes, Darlings and Snapshots, and get its design approved before building it. Keep N1 for after the visual walkthroughs.
+- **Pending decisions** The [T3 proposed design](../design/review.md#t3-proposed-design--awaiting-approval). Painted covers C1–C5, the last open T1 step, is held for a separate review. The rest of the spec is not approved.
+- **Next action** After the writer approves the T3 design, extend `docs/design/studio.html`, `studio.css` and `studio.js` with the routes in the plan. Only the first T3 step, the failing check, is done. Keep N1 for after the visual walkthroughs.
 - **Repository** The workspace root is now its own Git repository on `master`, with no remote. `target/` and `reference/` are ignored. Recreate the pinned NEO checkout from [discovery](../discovery.md). The nested reference keeps its own history.
 - **Environment** PowerShell 7 was not installed on this machine. `check.ps1` passed under Windows PowerShell 5.1 on a fresh clone of the baseline commit, with 38 tests and 88.21% line coverage.
 - **Instructions** [Shared agent instructions](../../AGENTS.md) and [Claude entry point](../../CLAUDE.md) point here. Check local edits before starting.
@@ -32,6 +32,7 @@
 | 2026-12-23 | T1: R1–R3, B1–B3 | Approve the launch and Bookshelf screen behavior for the walkthrough. | Settle recovery, missing files, text links and import before native work. |
 | 2026-12-23 | T1 labels and choices | Approve the eleven labels and three choices listed in the walkthrough. | Recovered work is saved before leaving, and same-titled files can be told apart. |
 | 2026-12-23 | T2: W1–W3 | Approve the studio, chapter list and Outline behavior for the walkthrough. | Keep writing quiet and protect text through structural edits. |
+| 2026-12-23 | T2 labels and choices | Approve the seven labels and three choices listed in the walkthrough. | Sections stay with their promoted chapter, titled entries are protected, and small Malayalam text stays readable. |
 
 ## Upstream review
 

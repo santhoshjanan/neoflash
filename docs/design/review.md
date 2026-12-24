@@ -108,3 +108,61 @@ Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at
 | Paste, then undo | Pass |
 
 Not tested: a real input method, a physical keyboard or mouse drag, 150% system scaling, a screen reader and native behavior. Actual Malayalam input testing remains outstanding for the Rust build.
+
+## T3 review evidence · 23 December 2026
+
+Mockup only, before any T3 edits. Built-in browser at 780 × 600. NEO behavior was read from the pinned source, not run.
+
+**Failing check (W5–W6)** Two restores must never lose text: a Darling whose original chapter is gone, and a snapshot restore whose safety snapshot fails. Neither can be tried. `#notes`, `#darlings`, `#snapshots`, `#origin-gone` and `#restore-error` all fall through to Manuscript.
+
+| Case | Result |
+|---|---|
+| Notes and Darlings tabs | Shown but unavailable |
+| Ctrl+Shift+D with a passage selected | Nothing happens |
+| A menu command for Darlings or Snapshots | Absent |
+| Ctrl+S | Saves. NEO uses it to take a snapshot. |
+
+**NEO findings that affect the design**
+
+- A cut passage is written to Darlings before the shorter chapter is saved. If Darlings cannot be saved, the cut is undone (`app/tabs.js` moveSelectionToDarlings).
+- Only the chapter where the selection starts is then saved. The touch route refuses a selection across chapters. The keyboard route does not check.
+- Restore looks for the 60 characters before and after the cut, then either half alone, and takes the first match. Repeated wording can put a passage in the wrong place (findDarlingPosition).
+- When the place is gone, the passage goes to the end of its chapter, or of the last chapter in the book, without asking (`app/cards.js` restoreDarling).
+- Delete forever has no confirmation. Undo brings the passage back.
+- Restoring a snapshot takes a safety snapshot first and stops if that fails. It does not ask first (`app/saving.js` restoreSnapshot).
+- Snapshots hold chapter text, order, titles and kinds. They leave out Notes, Outline summaries and Darlings (takeSnapshotNow).
+- Restoring one chapter that is still in the book brings back its text but keeps its current title.
+- NEO's automatic snapshots go after 30 days. Ones the writer takes stay until deleted.
+- Chapter notes are off by default. A page that already has notes stays reachable (`app/nav.js` notesPageOk).
+
+## T3 proposed design · awaiting approval
+
+**Notes (W4)**
+
+- Opens on the notes for the chapter being written, or the book's notes. A list on the left switches pages and marks the current chapter.
+- Each page keeps its own unsaved edits, caret and undo. Notes never count toward the story's words.
+- The chapter's Outline summary shows above its notes.
+- The walkthrough shows chapter notes switched on. The option itself belongs to T4.
+
+**Darlings (W5)**
+
+- Select a passage, then drag it to the Darlings tab, press Ctrl+Shift+D or choose Edit → Move to Darlings.
+- The passage is saved in Darlings before it leaves the page. If that fails, the page does not change.
+- A selection across two chapters is refused with a message.
+- Each Darling shows its text, the chapter it came from, the date and its word count.
+- Restore puts it back only when its place is certain. If the place is gone, or the wording there now appears more than once, NeoFlash asks for a chapter and shows where the passage will go. Cancel leaves it in Darlings.
+- Delete forever asks first. Undo still works.
+
+**Snapshots (W6)**
+
+- A panel on the right of the Darlings tab, titled Snapshots. View → Snapshots opens it directly.
+- Entries are grouped as Today, Yesterday and Earlier. Each says why it was taken, and whether it holds the first full copy or how many chapters changed.
+- Choosing one shows the book as it was, read-only, with wording that has since gone marked by more than color.
+- Restore This Chapter and Restore Whole Book ask first. The question names what will change, which newer chapters would leave the book, and that Notes, Outline summaries and Darlings stay as they are.
+- A safety snapshot is taken first. If it fails, nothing changes and the current text stays on screen with Retry.
+- Undo reverses a restore.
+- Ctrl+S saves, then takes a snapshot if anything changed.
+
+**Differences from NEO** Asking where a Darling should go, refusing selections across chapters, confirming Delete forever and both restores, and Ctrl+S saving as well as taking a snapshot.
+
+**Left for later** Deleting snapshots, the 30-day cleanup, daily ZIP backups, notes edited on two devices, the side panel of placeholders beside Notes, and where snapshots of linked text files are kept.

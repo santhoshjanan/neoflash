@@ -39,6 +39,8 @@ Use this register for interface copy, design reviews, help and tests. Hugh’s t
 
 Approved on 23 December 2026: Open…, Import…, Locate…, Remove from Bookshelf, Make a copy, Finish setup, Untitled, Recovered draft, File not found, Linked text file and Working copy. **Linked text file** identifies a Bookshelf entry that saves to the original text path. **Working copy** identifies an imported NEO library that saves separately. **Remove from Bookshelf** removes a link only. These labels have no upstream storage mapping.
 
+Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.
