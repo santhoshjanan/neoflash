@@ -10,6 +10,7 @@ mod markup;
 mod menu;
 mod native_menu;
 mod neo;
+mod own;
 mod recovery;
 mod session;
 mod shelf;

@@ -49,7 +49,7 @@ pub fn is_here(path: &Path) -> io::Result<()> {
     }
     Ok(())
 }
-fn mark(staging: &Path) -> io::Result<()> {
+pub fn mark(staging: &Path) -> io::Result<()> {
     if is_marked(staging) {
         return Ok(());
     }

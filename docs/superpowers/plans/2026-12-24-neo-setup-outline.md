@@ -60,8 +60,10 @@ Build 1 is detailed below. Build 2 has its cases and first failing tests. Its st
 
 **Produces** `pub fn ensure(home: &Path) -> Result<PathBuf, String>`: the library folder, made if absent, with `library.json` as NEO seeds it (`authorName`, `penNames`, `firstRunDone`, `pageTheme`, one shelf `shelf-1` "Works in Progress") and the `neoflash-copy.txt` mark.
 
-- [ ] Failing tests: `a_missing_library_is_made_in_neo_shape`, `an_existing_library_is_left_byte_for_byte`, `a_folder_that_is_not_a_library_is_refused`, `a_failed_start_leaves_nothing_listed`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `a_missing_library_is_made_in_neo_shape`, `an_existing_library_is_left_byte_for_byte`, `a_folder_that_is_not_a_library_is_refused`, `a_failed_start_leaves_nothing_listed`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Built on 24 December 2026 as `src/own.rs`. All five tests were seen failing, then 250 tests passed, and `own` is held to 95% of lines. `src/library.rs` needed no change, because `add_copy` already lists a marked folder. An existing `My Library` is used only if it has NeoFlash's mark and a readable `library.json`; anything else there, an empty folder included, is refused and left alone. Nothing calls it until Task 23, so there is nothing to try in the app. Two messages are new and await the writer: "… is not a NeoFlash library. Nothing was changed." and "NeoFlash could not make its library · …". The shelf would call this library "Working copy · My Library", which Task 23 has to settle. NEO's own code has not read a new library yet; Task 27 does that.
 
 ### Task 23: New book
 
