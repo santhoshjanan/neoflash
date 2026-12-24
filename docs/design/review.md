@@ -580,7 +580,7 @@ Not tested by hand: Enter while a real Malayalam keyboard is composing a word, w
 
 ## N3 Part 3 native results · 24 December 2026
 
-The real app, not yet approved by the writer. NeoFlash 0.9.0 release build on Windows 11, one monitor. Built with `cargo build --release --locked`: 5,040,640 bytes, SHA-256 `F14534D14C0B19A218E4170E1D102695C114F2F5595AD2A142EF23EB9269CDEC`. The library was a made-up one. No real NEO library was opened.
+The real app. Approved by the writer on 24 December 2026. NeoFlash 0.9.0 release build on Windows 11, one monitor. Built with `cargo build --release --locked`: 5,040,640 bytes, SHA-256 `F14534D14C0B19A218E4170E1D102695C114F2F5595AD2A142EF23EB9269CDEC`. The library was a made-up one. No real NEO library was opened.
 
 **Size and memory** The program is 212,992 bytes larger than 0.8.0 (4,827,648). 0.8.0 was rebuilt from its tag and both were started three times with an empty profile, read after 8 seconds. Working set: 0.8.0 21.9 to 24.5 MB, 0.9.0 23.9 to 24.4 MB. Private memory: 8.6 MB and 9.4 MB. With the made-up 96,000-word book 0.9.0 used 32 MB just after opening it, and 41 MB after the checks below.
 
