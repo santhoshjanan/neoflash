@@ -1,14 +1,14 @@
 # NeoFlash delivery process
 
-**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built. Next is the writer's look at it, then T2. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
+**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, has been reviewed and its design awaits approval. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
 
 ### Handoff for the next session
 
 - **State** The 0.4.0 Rust prototype remains unchanged. The last recorded Windows check passed 38 tests with 88.21% line coverage. This is historical evidence. Recheck after changes.
 - **Review first** The writer approved the visual direction and library decisions below. The writer approved the T1 screen behavior on 23 December 2026. The rest of the spec still needs review. The design and plan above include proposed Painted covers cases C1–C5. No API integration or paid requests have been approved.
 - **T1 progress** Built the approved states in `docs/design/launch.js`, `index.html`, `shelf.js` and `shelf.css`. Routes and expected results are in [the walkthrough](../design/walkthrough.md), and checks are in [the T1 results](../design/review.md#t1-walkthrough-results--23-december-2026). Rust code is unchanged.
-- **Pending decisions** The labels and three choices listed in the walkthrough. Painted covers C1–C5, the last open T1 step, is held for a separate review. The rest of the spec is not approved.
-- **Next action** Collect the writer's notes on the T1 walkthrough. Then review T2, the studio, chapters and Outline, before building it. Keep N1 for after the visual walkthroughs.
+- **Pending decisions** The [T2 proposed design](../design/review.md#t2-proposed-design--awaiting-approval). Painted covers C1–C5, the last open T1 step, is held for a separate review. The rest of the spec is not approved.
+- **Next action** After the writer approves the T2 design, build `docs/design/studio.html`, `studio.css` and `studio.js` with the routes in the plan. Only the first T2 step, the failing check, is done. Keep N1 for after the visual walkthroughs.
 - **Repository** The workspace root is now its own Git repository on `master`, with no remote. `target/` and `reference/` are ignored. Recreate the pinned NEO checkout from [discovery](../discovery.md). The nested reference keeps its own history.
 - **Environment** PowerShell 7 was not installed on this machine. `check.ps1` passed under Windows PowerShell 5.1 on a fresh clone of the baseline commit, with 38 tests and 88.21% line coverage.
 - **Instructions** [Shared agent instructions](../../AGENTS.md) and [Claude entry point](../../CLAUDE.md) point here. Check local edits before starting.

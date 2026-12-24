@@ -50,3 +50,41 @@ Mockup only, after the T1 edits. Same browser, 780 × 600, with cover layout als
 | Keyboard: Enter opens and returns, Shift+F10 menu, Escape, Tab | Pass with key presses sent by the browser tool. Focus returns to the same book. |
 
 Not tested: 150% system scaling, a screen reader, a physical keyboard, Malayalam input and native behavior.
+
+## T2 review evidence · 23 December 2026
+
+Mockup only, before any T2 edits. Built-in browser at 780 × 600. NEO behavior was read from the pinned source, not run.
+
+**Failing check (W1–W3)** A writer should be able to add a chapter from the keyboard. The studio has no chapter list, insertion menu or application menus, so there is no path by keyboard or mouse. `#manuscript`, `#chapters`, `#outline` and `#save-error` all fall through to the Bookshelf.
+
+Expected insertion order: Copyright, Dedication, Epigraph, Contents, Prologue, Part, Chapter, Unnumbered Chapter, Epilogue, Acknowledgments, About the Author.
+
+| Case | Result |
+|---|---|
+| Typing hides the header and tabs without moving the page | Pass |
+| Save state and word count stay visible while typing | Pass |
+| Keyboard focus reveals the controls | Partial. The header returns but the bottom tabs stay hidden. |
+| Outline can be edited | Fail. It is fixed text with no link to the chapters. |
+| Night page | Absent. The page is always Paper. |
+| Failed save | Absent |
+
+**NEO findings that affect the design**
+
+- The + buttons between chapters are skipped by the Tab key (`app/nav.js` renderNav). The chapter menu changes an existing entry but does not insert one.
+- Tab on a chapter in Outline moves its writing into the chapter above as a section, and drops its title (`app/cards.js` joinChapter). Undo restores both.
+- Backspace removes an empty Outline line only when its chapter has no words (`app/tabs.js` outlineLine).
+- Only Enter checks for active text composition in Outline. Tab and Backspace do not.
+- F6 moves between the page, chapters, notes and bottom bar (`app/startup.js`).
+
+## T2 proposed design · awaiting approval
+
+- **Page.** Paper stays the default. View → Page offers Night, a charcoal page with light text.
+- **Quiet writing.** Typing hides everything except save state and word count. Moving the pointer, F6 or Escape brings all controls back. The text never moves.
+- **Failed save.** "Not saved" with Retry and Save as… stays visible even when controls are hidden.
+- **Chapter list.** Opens from the left edge or by keyboard. Shows title, opening words and the current chapter. Keep open pins it.
+- **Adding.** A + between entries opens the eleven kinds in the order above. It is reachable by keyboard. A second Contents is unavailable.
+- **Reordering.** Drag, or Alt+Up and Alt+Down. Undo restores order, text and selection.
+- **Outline.** Shares its chapters and selection with the list. Enter adds a chapter, Tab makes or adds a section, Shift+Tab promotes it, Backspace removes an empty entry only.
+- **Protected writing.** Tab moves a chapter's text into the chapter above and keeps its title as the section name, unlike NEO. An entry whose chapter has text cannot be removed with Backspace.
+- **Malayalam input.** While composing, Enter, Tab, Shift+Tab and Backspace belong to the keyboard and never change the outline.
+- **Menus.** File, Edit, Format, View, Window and Help list only commands that work in the walkthrough.

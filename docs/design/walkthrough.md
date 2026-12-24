@@ -26,13 +26,13 @@ Evidence: [wide](t1-links.png), [compact](t1-links-compact.png), [recovery](t1-r
 
 ## Choices made while building T1
 
-These fill gaps in the approved description. The writer has not reviewed them separately.
+These fill gaps in the approved description. The writer approved them on 23 December 2026.
 
 - Leaving a recovered draft offers Save as… or Keep writing. There is no Discard on this screen.
 - When setup was postponed by a recovery, its last button reads Finish setup and leads to the Bookshelf instead of a new book.
 - Same-titled books show the nearest folder name, or a longer path when those match too.
 
-## Labels awaiting approval
+## Labels approved on 23 December 2026
 
 Open…, Import…, Locate…, Remove from Bookshelf, Make a copy, Finish setup, Untitled, Recovered draft, File not found, Linked text file and Working copy.
 

@@ -37,7 +37,7 @@ Use this register for interface copy, design reviews, help and tests. Hugh’s t
 
 ## NeoFlash additions
 
-Proposed **Linked text file** identifies a Bookshelf entry that saves to the original text path. **Working copy** identifies an imported NEO library that saves separately. **Remove from Bookshelf** removes a link only. These labels have no upstream storage mapping.
+Approved on 23 December 2026: Open a Bookshelf entry that saves to the original text path. **Working copy** identifies an imported NEO library that saves separately. **Remove from Bookshelf** removes a link only. These labels have no upstream storage mapping.
 
 ## Compatibility rule
 
