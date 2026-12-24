@@ -724,7 +724,7 @@ A menu bar that NeoFlash draws on Linux, as the writer asked. Built after 0.11.0
 
 ## N5 Build 1 native results · 24 December 2026
 
-Words written today, a daily goal, a book goal and the end of a day, built as 0.12.0 while the writer was away. Not released. The writer has not tried it.
+Words written today, a daily goal, a book goal and the end of a day, built as 0.12.0 while the writer was away, and approved by the writer on 24 December 2026. Not released.
 
 **Build** `neoflash.exe` is 5,302,784 bytes, 67,584 more than before N5. SHA-256 `66FC85D964BAAEE3E925E9C8F195AB7CE56314CFE2A9E088F209A385EE431AFD`. The Linux program is 10,735,936 bytes. With a small book open the Windows program uses 26 MB, as before. No dependency was added.
 

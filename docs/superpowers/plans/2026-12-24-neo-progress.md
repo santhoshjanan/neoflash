@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026. Approved by the writer on the same day, with its five recommended choices and the new labels.
+**Status** Written on 24 December 2026. Approved by the writer on the same day, with its five recommended choices and the new labels. Build 1 (Tasks 34–40) is built and approved. The steps of [Build 2](#build-2--sprints-and-history-0130) wait for approval.
 
 **Goal:** A writer sees how much they wrote today, sets a daily goal and a book goal, runs a sprint, and looks back over 30 days.
 
@@ -171,19 +171,190 @@ Built on 24 December 2026. Fifteen tests; ten of the first twelve failed first, 
 - [x] Time typing in a chapter of 20,000 words against the build before. Record size and memory.
 - [x] Record the results in [review](../../design/review.md), and update parity, README and the [handoff notes](../README.md). Commit. Ask the writer to try it.
 
-Built on 24 December 2026. 375 tests pass on Windows and 368 in Ubuntu, and Clippy reports nothing on either. Results are in [review](../../design/review.md#n5-build-1-native-results--24-december-2026). The writer has not tried it. Tasks 41–45 have cases but no steps yet; write the steps once the writer accepts this build.
+Built on 24 December 2026. 375 tests pass on Windows and 368 in Ubuntu, and Clippy reports nothing on either. Results are in [review](../../design/review.md#n5-build-1-native-results--24-december-2026). The writer approved it on the same day.
 
 ## Build 2 · Sprints and history (0.13.0)
 
-Steps are written when Build 1 is accepted. The cases and first failing tests are these.
+**Status** Written on 24 December 2026, after the writer approved 0.12.0. **Waiting for the writer to approve it. Do not build yet.**
 
-| Task | Cases | First failing tests |
-|---|---|---|
-| 41 · Charts and table | G2. Two charts over the same 30 writing days: Each day as bars, and the total as a line, each with its own scale, and dashed lines for goals. Arrow keys move by day, and a line of text says the date, words and total. Show as a table. Missing days are zero and carry the total. | `thirty_days_end_today`, `the_first_day_of_39_words`, `an_empty_history_stays_flat`, `arrows_move_by_day_and_say_it` |
-| 42 · Sprint | G7. Target 500, at least 50. "12 / 500 sprint" stays visible while typing. Ends by hand with amount and minutes, once at the target, or on leaving the book, and says so. Uses the same rules as today, with its own floor at zero. | `a_sprint_of_49_is_refused`, `a_large_paste_does_not_finish_a_sprint`, `a_sprint_finishes_once`, `leaving_the_book_ends_the_sprint_and_says_so` |
-| 43 · Words or characters | G8. Count in Options. Asks first when there is a goal, past days or a sprint. Recounts today. Days in the other unit show in the table, not in the chart. NEO does not store a day's unit, so decide where NeoFlash keeps it before building. | `changing_count_asks_first`, `cancel_keeps_words`, `today_is_recounted_without_credit` |
-| 44 · Goal bars | G3, L01. A thin bar on a cover with a goal, full at 100%. | `a_cover_shows_its_goal`, `a_book_without_a_goal_has_no_bar` |
-| 45 · Accept and record 0.13.0 | As Task 40 | |
+Behavior is approved already in [G2, G3, G7 and G8](../specs/2026-12-23-neoflash-design.md#goals--v06) and [T5](../../design/review.md#t5-approved-design--23-december-2026). The mockup is `docs/design/goals.js`, and `changeCount` in `docs/design/options.js`. NEO's rules are at d01b351: `app/spellcheck.js` lines 726–774 and 950–962, `app/saving.js` lines 138–266, `app/core.js` lines 602–655 and 749–765, `app/shelf.js` lines 1213–1221.
+
+### Choices for the writer
+
+1. **Goals opens on the chart. Recommended.** The arrow keys then move by day at once. Tab goes to the table button, then to Daily goal, so setting a goal takes two Tabs more than in 0.12.0. On the Bookshelf, with no book, it still opens on Daily goal. The alternative keeps the start on Daily goal, and in a small window the chart is then scrolled out of view.
+2. **The total is a line in steps, one step for each day. Recommended.** The chart is built from the plain boxes that Iced already draws. A sloping line, as in the mockup, needs a drawing library (`lyon_path`), which has to be downloaded and makes the program larger.
+3. **Changing Count turns today into the other unit in proportion. Recommended.** With 10 of 40 words written today, and 200 characters in the story, today becomes 50 characters. It is exact when the whole story was written today, and close otherwise. The alternative counts both units at every key and keeps both in the book.
+4. **A day's unit is noted on that day, in the book. Recommended.** NEO does not record it. NeoFlash adds `"unit": "chars"` or `"unit": "words"` to a day only where it differs from the library's own unit, so a writer who counts words sees no change in the file. NEO ignores the note and keeps it on past days. The alternative is a separate file, which is lost when the book is moved.
+5. **Count is one setting for everything, kept in NeoFlash's own library. Recommended.** It also applies to imported books and text files, as the daily goal does. The setting inside an imported library is left alone, and is used only to read that library's older days. The alternative gives each library its own.
+
+New labels: **Written over the last 30 days** (names the chart), **Hide the table**, "Sprint finished: 500 words in 22 min.", "Sprint ended: 12 words in 4 min.", "in less than a minute", and "Your sprint in {title} ended: 12 words in 4 min.". Already approved: Each day, Total, Show as a table, Written, "Choose a target of at least 50.", "Count characters instead?", "Count words instead?". The others below are the walkthrough's own words.
+
+### Constraints added for Build 2
+
+- No new crate. Compare size with 5,302,784 bytes, and memory with 26 MB.
+- Looking at the chart or the table writes nothing. Opening a book writes nothing, also when its days are in the other unit.
+- A sprint is never written to a file.
+- Every new control has a keyboard route, on Windows and on Linux. In a window of 780 × 480 the focused control scrolls into view.
+- Add `chart` and `sprint` to the 95% list in `check.ps1`.
+
+### Review focus for Build 2
+
+1. Undoing a step from before the sprint and doing it again must not earn sprint words.
+2. Midnight during a sprint: today starts again from none, and the sprint goes on.
+3. Undo after Count has changed must not add old-unit numbers to today.
+4. An imported book with no days, or with days only from months ago, must not show its whole length as written today.
+5. A goal smaller than the story, and a story of no words, must not break either scale.
+
+### Task 41: The charts and the table
+
+**Files** Create `src/chart.rs`, `src/chart_tests.rs`. Extend `src/goals.rs`, `src/shelf.rs` (`Ask::Goals`, `key`, the scroll area of a question, `Reveal`), `src/main.rs` (`Msg`).
+
+**Consumes** `progress::Day { start, end }` and `credit()`, `clock::date(day)`, `Tally.days`, `goals::figure`.
+
+**Produces**
+
+- `pub struct Row { pub day: i64, pub wrote: u64, pub total: u64 }`
+- `pub fn history(days: &BTreeMap<i64, Day>, today: i64, total: usize) -> Vec<Row>`: always 30, oldest first
+- `pub fn top(most: u64) -> u64` (the top of a scale) and `pub fn short(number: u64) -> String`
+- `pub fn name(day: i64, today: i64) -> String` and `pub fn sentence(row: &Row, today: i64) -> String`
+- `Ask::Goals` gains `day: usize` (0–29, starts at 29) and `table: bool`. New `Msg::ChartDay(usize)` and `Msg::GoalTable`.
+
+**Rules**
+
+- The last row is today, and its total is the story's count now. A day without an entry has 0 written and carries the total before it. Before the first entry inside the 30 days the total is that entry's `start`. With no entry inside them, every row has the story's count now.
+- `top` is the first of 1, 2, 2.5, 5 or 10 times a power of ten that is not below the number, and at least 10. The scale of Each day covers the daily goal, and that of Total covers the book goal.
+- `short`: 9999 is "9,999", 12500 is "12.5K", 1200000 is "1.2M".
+- Each chart has its title, 0 and its top value at the left, and a dashed line named "Goal 500" when there is a goal. A day with any words has a bar at least 2 high. Below both: the first day's name and Today. The chosen day is marked in both charts.
+- Below the charts one line: "39 words · 1,240 total · Thu, Dec 24, today".
+- The focus order is the chart, Show as a table, Daily goal, Book goal, Earlier, Later, Retry if shown, Done. On the chart, Left and Down go back a day, Right and Up go forward, Home and End go to either end, and Enter returns to today. They stop at the ends. Pointing at a day also chooses it, and leaving the chart returns to today.
+- Show as a table opens rows of Day, Written and Total below the chart, today first, with the goals above them. With the focus on its button, Up and Down choose a day and scroll its row into view.
+- With no book there is no chart and no table button.
+
+- [ ] Failing tests in `chart_tests.rs`:
+  - `thirty_days_end_today`: for day 20,000, 30 rows from 19,971 to 20,000. `name` gives "Sep 5" for the first and "Today" for the last.
+  - `the_first_day_of_39_words`: one entry `{start: 0, end: 39}` today gives 29 rows of (0, 0), then (39, 39). `top(39)` is 50.
+  - `an_empty_history_stays_flat`: no entries and a story of 95,383 words gives 30 rows of (0, 95,383). A story of 0 gives (0, 0), and `top(0)` is 10.
+  - `a_missing_day_carries_the_total`: 100–140 three days ago and 140–150 yesterday give (40, 140), (0, 140), (10, 150), and (0, 150) for today.
+  - `an_old_entry_outside_the_month_is_not_todays_writing`: an entry 90 days ago of 0–500, and a story of 500, gives 30 rows of (0, 500).
+  - `scales_and_short_numbers_are_round`: `top` of 330, 500, 5,001 and 80,000 is 500, 500, 10,000 and 100,000, and the `short` values above.
+  - `a_day_is_said_in_words`: `sentence` for 1 word, 39 words and today.
+- [ ] Failing tests in `goals_tests.rs`:
+  - `arrows_move_by_day_and_say_it`: Left from today shows yesterday's sentence, Home the first day's, and Left again stays there. Enter returns to today.
+  - `goals_opens_on_the_chart_and_tab_reaches_every_control`: the order above, and `goal-daily` has the keyboard after two Tabs.
+  - `the_table_has_thirty_rows_with_today_first`, then Hide the table.
+  - `the_focused_control_is_in_view_in_a_small_window`: at 780 × 480, for every control.
+  - `looking_at_the_chart_writes_nothing`: also with the table open.
+- [ ] Watch them fail. Build the figures first, then the view. Draw with `row`, `column`, `stack` and `container` only. Each day is one column wide, so a `mouse_area` on the column gives the pointer.
+- [ ] Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night. Bars, the total and the goal lines must be told apart without colour.
+- [ ] Run `./check.ps1` and the Ubuntu tests, tick, update the handoff notes, commit.
+
+### Task 42: Sprints
+
+**Files** Create `src/sprint.rs`, `src/sprint_tests.rs`. Extend `src/progress.rs`, `src/today.rs`, `src/history.rs`, `src/goals.rs`, `src/main.rs` and `src/shelf.rs`.
+
+**Produces**
+
+- `pub struct Sprint { pub id: u32, pub target: u64, pub written: i64, pub started: Instant }`, kept in `Tally.sprint: Option<Sprint>`
+- `pub fn earned(before: usize, after: usize, change: Change, unit: Unit) -> i64` in `progress.rs`, taken out of `turn`, which uses it
+- `Change::Returned { day: i64, sprint: i64 }` in place of `Returned(i64)`
+- `Step.sprint: Option<(u32, i64)>`: the sprint and what the step earned in it. `turned` negates it, and `merge` adds it up when the sprint is the same.
+- `App.instant: fn() -> Instant`, so that tests set the time, and `App.said: Option<String>` for the quiet messages
+- `Msg::SprintStart`, `Msg::SprintEnd` and `Msg::Unsaid`
+
+**Rules**
+
+- With a book, a row below Day ends at has a field with 500 in it and **Start sprint**. Both come after Later in the focus order. Enter in the field starts it. The target takes the same entries as `goals::target`, and below 50 it says "Choose a target of at least 50." and stays open. Starting closes the window.
+- While it runs, the row says "12 / 500 words · 4 min" with **End sprint**, which closes the window. The counter reads "12 / 500 sprint", and stays visible while typing.
+- The sprint counts as today does, with its own floor at none: 5 typed, 9 cut and 2 typed gives 2. A paste of 100 words or more earns nothing. Words cut and pasted back in the same sprint return what the cut took from it.
+- A step made outside this sprint neither gives nor takes sprint words when it is undone or done again.
+- It ends once at the target, by End sprint, or on leaving the book: to the Bookshelf, another book, a new book, a text file or the sample. Opening another chapter does not end it. Closing NeoFlash ends it silently.
+- Minutes are rounded, and "less than a minute" replaces 0 min. There is no time limit.
+- The message stands in place of the counter for 6 seconds, also while typing, and under the heading on the Bookshelf. Another edit does not remove it early.
+
+- [ ] Failing tests:
+  - `a_sprint_of_49_is_refused`: 49, 0, blank and "abc" are refused with the message, and 50 starts.
+  - `the_counter_shows_the_sprint_while_typing`: the text is there and not transparent while `quiet`, and `page_bounds` does not change.
+  - `a_sprint_counts_with_its_own_floor`: the 5, 9, 2 case.
+  - `a_large_paste_does_not_finish_a_sprint`: target 50, and pastes of 99 and 100 words. The first finishes it, the second does not.
+  - `a_sprint_finishes_once`: at 50, then more typing, then undo. One message, and no sprint comes back.
+  - `undo_and_redo_from_before_the_sprint_leave_it_alone`
+  - `a_moved_passage_leaves_the_sprint_alone`
+  - `midnight_does_not_end_a_sprint`: today starts at none and the sprint keeps its words.
+  - `leaving_the_book_ends_the_sprint_and_says_so`: for each way of leaving. Another chapter does not.
+  - `the_message_goes_after_six_seconds`
+- [ ] Watch them fail. Build `earned` and its use in `turn` first, with every test of Build 1 still passing.
+- [ ] Use a sleeping timer for the message, as autosave does, so that nothing wakes the program when no message shows.
+- [ ] By keys: start with Enter, type, see the counter, finish at 50, start again and go to the Bookshelf.
+- [ ] Run the checks on both systems, tick, update the handoff notes, commit.
+
+### Task 43: Words or characters
+
+**Files** Extend `src/progress.rs`, `src/editor.rs`, `src/markup.rs`, `src/chapters.rs`, `src/today.rs`, `src/history.rs`, `src/chart.rs`, `src/goals.rs`, `src/options.rs`, `src/main.rs` and `src/shelf.rs`, with their tests, and `tools/check-neo-copy.js`.
+
+**Produces**
+
+- `App.unit: Unit`, read with the goals at start from `countUnit` in NeoFlash's own library. Anything but `chars` is words.
+- `set_unit(unit)` on the editor and on `chapters::Book`, which count again. The places that say `Unit::Words` today use it.
+- `Day` gains `pub unit: Unit`. `Day::read(value: &Value, plain: Unit)` and `Day::write(self, plain: Unit) -> Value`, where `plain` is the unit that a day without a note has: that of an imported library's own `countUnit`, and words in NeoFlash's own.
+- `pub fn convert(credit: i64, from: usize, to: usize) -> i64`, rounded, and 0 when `from` is 0
+- `Row` and `Step` gain `pub unit: Unit`
+- `Ask::Count { to: Unit, back: Option<usize> }`, `Msg::Count(Unit)` and `Msg::CountSure`
+
+**Rules**
+
+- Options shows **Count** with Words and Characters, below New books open to. Nothing changes until the setting is saved. If that fails, "Options not saved" and Retry show, and the old unit stays.
+- With a goal, words today, past days or a sprint it asks first: "Count characters instead?" It lists only what applies:
+  - "Your story is recounted now. The writing does not change."
+  - "Today’s 39 words become 180 characters."
+  - "Your daily goal stays 500, now counted in characters." The same for the book goal.
+  - "Past days keep the numbers they have, counted in words."
+  - "Your running sprint ends."
+- Its buttons are **Cancel**, which has the focus, and **Count characters**. Both return to Options. Escape is Cancel.
+- After a change the last cut is forgotten, the sprint ends without a message, and today is converted. It is saved then, because the writer asked for the change. A book opened later with today in the other unit is converted in memory, and written with its next day.
+- A step made in the other unit that earned something counts by the length that it changes now, with today's floor at none. One that earned nothing still earns nothing.
+- A day in another unit never wins over ours in `keep_day`.
+- Every label follows the unit: "words" or "characters" in the footer, the figures, the chart's line, the table and the sprint. Hints are 500 and 80,000, or 2,000 and 100,000. Large pastes are 100 words or 400 characters.
+- The chart starts after the last day in the other unit, and says "Days up to Dec 20 were counted in words. The chart leaves them out. The table has them." The table names the unit of each day.
+
+- [ ] Failing tests:
+  - `changing_count_asks_first`: each line appears only when it applies. With nothing to lose it changes at once.
+  - `cancel_keeps_words`: Cancel and Escape write nothing.
+  - `today_is_recounted_without_credit`: `convert(39, 39, 180)` is 180, `convert(10, 40, 200)` is 50, back again is 10, and `convert(5, 0, 0)` is 0. In the app, today changes and typing goes on from there.
+  - `a_day_keeps_its_unit_in_the_book`: a day in characters has `"unit": "chars"`. A day in words is written exactly as in 0.12.0.
+  - `days_of_an_imported_library_in_characters_are_read_as_such`
+  - `undo_after_changing_count_adds_no_old_numbers`
+  - `the_chart_leaves_out_days_in_the_other_unit`
+  - `a_count_that_cannot_be_saved_keeps_words_and_offers_retry`
+  - `a_malayalam_line_counts_characters_without_vowel_signs`, as NEO does
+  - `every_label_follows_the_unit`
+- [ ] Watch them fail, then build. Remove the `expect(dead_code)` from `Unit::Characters`.
+- [ ] Extend `tools/check-neo-copy.js`: NEO's own code opens a book with noted days, writes today, and the notes on past days are still there. Run it on a made-up library.
+- [ ] Time typing in a chapter of 20,000 words in both units, against 1.4 ms a key now.
+- [ ] Run the checks on both systems, tick, update the handoff notes, commit.
+
+### Task 44: Goal bars on the Bookshelf
+
+**Files** Extend `src/neo.rs` (`Entry`), `src/shelf.rs` (`tile`, `location`) and their tests.
+
+**Produces** `Entry` gains `pub words: u64` and `pub goal: u64`, read from `wordCount` and `wordGoal`. Anything that is not a whole number is 0.
+
+**Rules**
+
+- A book with a goal has a thin bar at the foot of its cover, filled to the percent that Goals shows. Full is 100%. A book without a goal, a linked text file and New book have none.
+- The line under the shelf adds "· 50% of book goal" for the focused book, so that the bar is not the only sign of it.
+- The numbers are those stored in the book, as in NEO. They are read when the Bookshelf is, and no chapter is opened for them. After a change of Count, a book that has not been written in since keeps its old count and percent.
+
+- [ ] Failing tests: `a_cover_shows_its_goal` (0, 40,000 and 120,000 of 80,000 give 0, 50 and 100), `a_book_without_a_goal_has_no_bar` (also a damaged `wordGoal`, −5 and "abc"), `the_bar_is_new_after_writing` (write, go to the Bookshelf), and `covers_keep_their_size_with_a_bar`.
+- [ ] Watch them fail, build, and look at it with a long title, a Malayalam title and "File not found".
+- [ ] Run the checks on both systems, tick, update the handoff notes, commit.
+
+### Task 45: Accept and record 0.13.0
+
+- [ ] Set the version. Run `./check.ps1`, and the tests and Clippy in Ubuntu.
+- [ ] By keys, with a disposable home: write on a book with a made-up month of days, walk the chart, open the table, run a sprint to its end and end one by leaving, change Count and Cancel, change it and go on writing, restart, see the bar on the Bookshelf, and read the library with NEO's own code.
+- [ ] Repeat the chart and the sprint in a window of 780 × 480, and in Night.
+- [ ] Time typing in a chapter of 20,000 words against 0.12.0. Record size and memory.
+- [ ] Record the results in [review](../../design/review.md), and update parity, terminology, README and the [handoff notes](../README.md). Commit. Ask the writer to try it.
 
 ## Not in N5
 
