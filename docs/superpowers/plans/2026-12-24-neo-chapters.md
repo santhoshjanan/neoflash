@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and waits for the writer. Parts 2 and 3 start after the writer has tried the build before them.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. The detailed tasks for Part 2 wait for the writer's review. Part 3 starts after the writer has tried Part 2.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
@@ -22,7 +22,7 @@ N3 is too large for one safe step. Each part is a working build that the writer 
 | 2. Arrange chapters | 0.8.0 | Adding, moving, titles, section breaks, splitting and joining, all with undo |
 | 3. Quiet studio and resume | 0.9.0 | Menus, hidden controls while typing, Night, Typography…, reopening at the last place |
 
-Part 1 is detailed below. Parts 2 and 3 have agreed cases and first failing tests. Their steps are written when they start, because they depend on what Part 1 teaches. Anything that changes a case comes back to the writer.
+Parts 1 and 2 are detailed below. Part 3 has agreed cases and first failing tests. Its steps are written when it starts, because they depend on what the parts before it teach. Anything that changes a case comes back to the writer.
 
 **Outline is not in N3.** The question that led to this plan called it "chapters and Outline". The approved sequence puts Outline in N4, with setup and Options. This plan keeps that sequence.
 
@@ -271,19 +271,228 @@ impl Book {
 
 ## Part 2 · Arrange chapters (0.8.0)
 
-Files: extend `src/chapters.rs`, `src/markup.rs`, `src/main.rs`. Create `src/history.rs` for one undo history across the book.
+**Status** Waiting for the writer's review. Do not build before approval.
 
-| Case | First failing test | Accepted when |
-|---|---|---|
-| W2 Add | `a_new_entry_goes_exactly_where_it_was_asked` | + between entries, by mouse or keyboard, offers the eleven kinds in order. A second Contents is unavailable. Its file is written before `book.json` lists it. |
-| W2, E05 Move | `moving_a_chapter_renumbers_and_undoes` | Drag, Alt+Up, Alt+Down and the approved commands. Restarted numbering is respected. No chapter file is rewritten. |
-| Titles | `a_title_changes_only_its_own_field` | Titles can be typed above the page. Clearing one is allowed. |
-| E01 Enter | `one_two_and_three_enters_match_neo` | New paragraph, `***`, new chapter, in story chapters only. Enter that confirms a composition does none of these. |
-| Joining | `backspace_at_the_start_joins_without_losing_notes` | An empty entry is removed. Two story chapters join. If the lower one has notes, Darlings or flags in other files, joining is refused until N6 can move them. |
-| E06 Undo | `undo_all_then_redo_all_returns_both_states` | One history for typing and structure. Undo opens the chapter it changes. Checked against a simple model with seeded edits. |
-| Safety | `an_interrupted_split_or_join_loses_no_words` | Fail at every write. On reopening, every word is in a listed chapter or in recovery. |
+**Goal:** Add, move, name, split and join chapters in an imported book, and undo any of it.
 
-Removed entries are added to `removedChapters`, as NEO expects (`app/saving.js` 542), and their files are kept until undo can no longer need them.
+**Approach:** Every change to the book is one step: which chapters change, and how the list changes. The list is changed by small edits that name chapters by ID, made to a fresh copy of `book.json`, so changes from another program stay. Typing uses the same steps, so there is one undo history. The page still shows one chapter at a time, in the native text editor.
+
+### Choices for the writer
+
+1. **A chapter with a title is never removed or joined by Backspace. Recommended.** NeoFlash says "Clear the title first". NEO drops the title, and after a restart nothing can bring it back. The approved Outline already refuses such an entry.
+2. **An empty entry can be removed from the list. Recommended.** With the entry focused in the list, Backspace or Delete removes it if it has no words, title or notes. Contents counts as empty, because it is built from the other chapters. Without this, a Contents page added by mistake could not be taken out later. A chapter with writing cannot be deleted before N6, where Darlings can keep its words.
+3. **NeoFlash does not delete chapter files. Recommended.** A removed or joined chapter leaves the list, and its file stays in the copy's `chapters` folder. NEO does not show it. NEO deletes the file. Keeping it makes undo and a crash safer. The cost: if `book.json` and its spare are ever both lost, NEO rebuilds the list from the files, and removed chapters come back. Cleaning up is decided with N6.
+4. **Holding Enter down only makes new paragraphs. Recommended.** A section break needs a second separate press, and a new chapter a third. In NEO a held key can create chapters.
+5. **New labels.** "Add after 1 · The Ferry", "Add at the start", Title (the faint word where a title goes), "Clear the title first", "This chapter has notes and cannot be joined yet", "This entry is not empty" and "Not changed · " with the reason. The eleven kinds and their order are already approved.
+
+### What the writer will see in Part 2
+
+1. A faint + stands between entries in the chapter list. Choosing it shows the eleven kinds in place of the list, under "Add after …", with Cancel. The new entry opens, ready to write. A second Contents is unavailable.
+2. Drag an entry to move it, or focus it and press Alt+Up or Alt+Down. Numbers follow. Moving a part moves only the part's own page, as in NEO.
+3. The title above the page can be typed in for chapters, unnumbered chapters, prologues and epilogues, as in NEO. Enter goes to the page.
+4. In the story, Enter makes a paragraph, a second Enter turns it into `***`, and a third starts a new chapter with everything below. This also works in the middle of a sentence. On other pages Enter is only a new line.
+5. Backspace at the very start joins a chapter to the one above, or removes an empty one. Only story joins story.
+6. Ctrl+Z takes back typing, moves, titles, splits and joins in the order they were made, and opens the chapter it changes. The history lasts while the book is open.
+7. A new copyright page starts with "Copyright © 2026 Name" and "All rights reserved.", as in NEO.
+
+### Rules for every change
+
+- Order of writing: files that gain words, then `book.json`, then files that lose words. A crash can leave the same words in two chapters, but never in none.
+- If `book.json` cannot be written, nothing changes on the page or in the list, and the status says "Not changed · " with the reason. If only the last file fails, the page shows Not saved with Retry, and recovery holds the words.
+- Files changed by another program follow Part 1's rule: both versions are kept.
+- If another program changed a chapter in the history, or the order, the undo history is cleared, as NEO does (`app/saving.js` 1555).
+- A chapter that leaves the list is added to `removedChapters`, once, and at most the last 400 are kept. One that returns is taken out again (`app/saving.js` 542).
+- Before the first change of order or kind, NEO 1's `prologue` and `epilogue` fields become `chapterKinds`, as NEO does (`app/core.js` 167). Otherwise moving a chapter would change what they are.
+- A chapter "has notes" if its ID has anything in `chapterNotes`, `sectionNotes`, `stickies.json` or `darlings.json`, or a `notes-<id>.html` with words. If one of these files cannot be read, treat it as having notes.
+- When a chapter splits, its notes stay with the upper chapter, as in NEO.
+- A script, an unmarked copy or a damaged list allows none of this.
+
+### Review Focus for Part 2
+
+- **The writer presses Enter to confirm a Malayalam word:** it is never counted as an Enter. Task 11.
+- **NEO renames or adds a chapter in the same copy while the writer moves one:** both changes remain. Task 9.
+- **Undo after opening several chapters:** it opens the right chapter and never touches another. Task 10.
+- **The disk refuses `book.json` in the middle of a split:** the page still holds every word in one chapter. Tasks 9 and 11.
+- **A drag ends outside the list, or Escape is pressed:** nothing moves. Task 12.
+
+| File | Responsibility |
+|---|---|
+| Modify `src/markup.rs` and tests | Splitting, joining, section breaks, a new chapter's first line |
+| Modify `src/chapters.rs`, `src/neo.rs` and tests | Changing the list, order of writing, notes check |
+| Create `src/history.rs`, `src/history_tests.rs` | One undo history for a book |
+| Modify `src/editor.rs`, `src/studio.rs` and tests | Steps from typing, Enter, Backspace, titles |
+| Modify `src/main.rs`, `src/shelf.rs` and tests | +, the list of kinds, dragging, keys |
+| Modify `check.ps1`, `tools/check-neo-copy.js`, `Cargo.toml`, `Cargo.lock` | 95% for `history`, acceptance, version |
+
+### Task 8: Split and join text
+
+**Files:** Modify `src/markup.rs`, `src/markup_tests.rs`.
+
+**Interfaces:**
+- Consumes: `Chapter`, `Place`, `Protected`.
+- Produces:
+
+```rust
+pub enum Enter { Nothing, Line, Plain, Break, Split }
+impl Chapter {
+    pub fn enter(&self, at: Place, run: usize) -> Enter;             // run: separate presses in a row, this one included
+    pub fn make_break(&self, at: Place) -> Option<(Chapter, Place)>; // the caret stays with the words after the break
+    pub fn make_plain(&self, at: Place) -> Option<Chapter>;          // an empty line of poetry becomes prose
+    pub fn split(&self, at: Place) -> Option<(Chapter, Chapter)>;    // also takes away the break above the caret
+    pub fn joined(&self, below: &Chapter) -> Option<(Chapter, usize)>; // and the line where `below` now starts
+    pub fn alignment(&self) -> Option<&'static str>;                 // None without prose, "" for left
+    pub fn blank(alignment: &str) -> Chapter;
+    pub fn is_empty(&self) -> bool;                                  // hidden notes, † and ⚑ count as content
+}
+```
+
+**Rules for `enter`, from `app/typing.js` 1001:** On a `***` line, `Nothing`. In a poetry or flush paragraph, `Plain` if it is empty, else `Line`. In a paragraph with words, only when the caret is at its start and `run` is 2 or more: `Split` if the paragraph above is a break, else `Break`. In an empty paragraph with one above it, `Split` under a break, else `Break`. Otherwise `Line`.
+
+**Rules for the results:** An empty paragraph above the caret becomes the break and loses its `style` and class. Otherwise a new break goes in. At a split, empty lines on both sides of the seam go, but each chapter keeps at least one line. An upper chapter with nothing left is `<p><br></p>`. Hidden notes move with the line after them. Joining puts the two files' text one after the other without changing either. `alignment` follows `app/vim.js` 345: the most common of left, center, right and justify, a tie goes to the later paragraph, and breaks, hidden notes, poetry, flush, `litrpg` and empty lines do not count.
+
+- [ ] **Step 1: Write the failing tests.**
+
+| Test | Asserts |
+|---|---|
+| `one_two_and_three_enters_match_neo` | From `<p>One two</p>` with the caret after "One ": after three presses, `<p>One </p>` and `<p>two</p>`. The same at the end of a chapter, in a justified paragraph and inside `<i>`. |
+| `enter_on_a_break_or_in_poetry_follows_neo` | `Nothing` on `***`. An empty poetry line becomes `<p><br></p>`. Poetry never makes a break. |
+| `a_split_keeps_untouched_paragraphs_exactly` | Entities, `litrpg`, a comment, a footnote and a hidden note below the caret have the same bytes in the lower chapter. |
+| `a_split_leaves_no_empty_lines_at_the_seam` | Three empty lines around the caret. Splitting at the very start leaves `<p><br></p>` above. |
+| `joining_undoes_a_split` | For each fixture without empty lines at the seam, `joined` after `split` equals the text before the break was made. |
+| `a_new_chapter_is_aligned_like_the_story` | Justified, a tie, poetry only, and no prose. |
+| `hidden_notes_and_marks_are_not_empty` | `is_empty` for a ghost, †, ⚑, spaces, U+00A0 and `<p><br></p>`. |
+| `malayalam_splits_only_between_whole_letters` | A split at every caret stop of the review sheet. Both halves joined give the same code points. |
+
+- [ ] **Step 2: Run them.** `cargo test --release --locked markup::`. Expected: the new tests fail.
+- [ ] **Step 3: Implement.** Extend `any_edit_keeps_text_and_file_in_step` with splits and joins. Expected: all pass.
+- [ ] **Step 4: Commit** "Split and join chapter text".
+
+### Task 9: Change the chapter list safely
+
+**Files:** Modify `src/chapters.rs`, `src/chapters_tests.rs`, `src/neo.rs`, `src/neo_tests.rs`.
+
+**Interfaces:**
+- Consumes: `Book`, `Saved`, `write`, `list`, `new_id`.
+- Produces:
+
+```rust
+pub enum ListEdit {
+    Insert { id: String, after: Option<String>, kind: &'static str, title: String }, // kind as stored, "chapter" for none
+    Remove { id: String },
+    Move { id: String, after: Option<String> },
+    Title { id: String, title: String },
+}
+pub struct Change { pub files: Vec<(String, String)>, pub edits: Vec<ListEdit> } // files: ID and the whole new html
+pub enum Obstacle { Title, Notes, Words, Last }
+impl Book {
+    pub fn fresh_id(&self) -> String;
+    pub fn arrange(&mut self, change: &Change) -> io::Result<Saved>;
+    pub fn may_remove(&self, id: &str) -> Result<(), Obstacle>;
+    pub fn may_join(&self, id: &str) -> Result<(), Obstacle>;   // this one into the one above
+    pub fn changed_elsewhere(&self) -> bool;                    // chapterOrder differs from the last read
+    pub fn copyright(&self) -> String;                          // author of the book, else the library, else Anonymous
+}
+pub const KINDS: [(&str, &str); 11];                            // stored key and label, in NEO's order, in src/neo.rs
+```
+
+**Rules:** `arrange` checks the mark, the path and `is_here` once for every file it will touch, before writing anything. A file gains words if it is new to the list or if its new text holds every word of the old one. `book.json` is read again just before the edits are made, and its old bytes become `book.json.bak`. An `after` that no longer exists means the end of the story: after the last chapter, else before an epilogue and the pages at the back (`app/nav.js` 237). `Remove` also takes the ID out of `chapterKinds` and `chapterTitles`, and never removes the last entry. An empty title takes the ID out of `chapterTitles`. A chapter file that this call created is removed again if `book.json` then fails, but only while it holds exactly what was written.
+
+- [ ] **Step 1: Write the failing tests.**
+
+| Test | Asserts |
+|---|---|
+| `a_new_entry_goes_exactly_where_it_was_asked` | All eleven kinds, at the start, between two entries and at the end. The file exists before `book.json` lists it (seen through the watcher). |
+| `moving_a_chapter_rewrites_no_chapter` | Bytes and times of every chapter file. Numbers follow, also with `restartNumbering`. |
+| `a_title_changes_only_its_own_field` | All other bytes of the parsed list are equal, including `12345678901234567890` and field order. Clearing removes the key. |
+| `a_removed_chapter_is_named_and_its_file_stays` | `removedChapters` with an existing entry, 400 entries, and a chapter that returns. |
+| `changes_made_elsewhere_stay` | NEO adds, renames and moves chapters between the read and `arrange`. All of it remains. A missing `after`. |
+| `old_prologue_and_epilogue_fields_become_kinds` | Moving the first chapter of a NEO 1 book keeps every kind. |
+| `an_interrupted_split_or_join_loses_no_words` | Fail at every write of a split, a join, an addition and their undo. On reopening, every word is in a listed chapter. |
+| `a_refused_list_changes_nothing` | A read-only `book.json`: same names, bytes and times, and no extra file. |
+| `notes_of_every_kind_stop_a_join` | One case for each place where notes live, and an unreadable `stickies.json`. |
+
+- [ ] **Step 2: Run them.** `cargo test --release --locked chapters::`. Expected: the new tests fail.
+- [ ] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
+- [ ] **Step 4: Commit** "Change the chapter list safely".
+
+### Task 10: One undo history for a book
+
+**Files:** Create `src/history.rs`, `src/history_tests.rs`. Modify `src/editor.rs`, `src/studio.rs` and tests, `check.ps1`.
+
+**Interfaces:**
+- Consumes: `Chapter`, `ListEdit`, `Change`.
+- Produces:
+
+```rust
+pub struct Caret { pub id: String, pub line: usize, pub column: usize }
+pub struct Step {
+    pub chapters: Vec<(String, Option<Chapter>, Option<Chapter>)>, // before and after. None: not in the book
+    pub edits: Vec<ListEdit>, pub back: Vec<ListEdit>,
+    pub from: Caret, pub to: Caret,
+}
+pub struct History { /* done and undone */ }
+impl History {
+    pub fn add(&mut self, step: Step);           // clears what was undone
+    pub fn merge(&mut self, step: Step);         // into the step before: the two Enters of a section break
+    pub fn undo(&mut self) -> Option<Step>;      // turned round, ready to apply
+    pub fn redo(&mut self) -> Option<Step>;
+    pub fn put_back(&mut self, step: Step);      // when it could not be saved
+    pub fn clear(&mut self);
+}
+```
+
+`Editor::take_step(&mut self) -> Option<(Chapter, Cursor)>` hands over what was there before the last edit. Text files keep today's undo inside `Editor`, unchanged.
+
+**Rules:** Each edit that is one undo step today stays one. The history keeps up to 1,000 steps and 8 MB of text, counting only paragraphs that a step does not share with its neighbour. Undoing a step of typing only changes the page, and autosave follows. Undoing a step with list edits first saves the chapter on the page, then calls `arrange`. If that fails, nothing moves and the step stays where it was. Undo and Redo open the step's chapter and place the caret.
+
+- [ ] **Step 1: Write the failing tests.** `undo_all_then_redo_all_returns_both_states` (500 seeded edits, splits, joins, moves, additions and titles against a plain `Vec<(String, String)>`, with files, list and page compared at both ends, and the seed printed on failure), `undo_opens_the_chapter_it_changes`, `an_undo_that_cannot_be_saved_changes_nothing`, `a_new_edit_ends_redo`, `changes_elsewhere_clear_the_history`, `the_history_stays_within_its_limits`, `text_files_keep_their_own_undo`.
+- [ ] **Step 2: Run them.** `cargo test --release --locked history::`. Expected: FAIL.
+- [ ] **Step 3: Implement.** Add `history` to the 95% rule. Expected: all pass, then `./check.ps1` passes.
+- [ ] **Step 4: Commit** "Undo typing and structure together".
+
+### Task 11: Enter and Backspace on the page
+
+**Files:** Modify `src/studio.rs`, `src/studio_tests.rs`, `src/main.rs`.
+
+**Interfaces:**
+- Consumes: Tasks 8 to 10.
+- Produces: `Msg::{EnterReleased, Composing(bool)}`, `App::enter(&mut self)`, `App::backspace_at_start(&mut self) -> bool`.
+
+**Rules:** A press counts in the run only if Enter was released after the press before it. Any other key, click, paste, undo or chapter change ends the run. While the keyboard is composing, and for the Enter that ends a composition, no press counts and no structure changes. `Composing` comes from Iced's input method events: opened with text, changed, committed or closed. A split saves through `arrange` at once and opens the new chapter with the caret at its start. Backspace with nothing selected at the first place of the chapter: an empty chapter is removed and the caret goes to the end of the one above, or to the start of the next if it was first. If the one above is empty, that one goes. Two story chapters join. A page never joins, and nothing happens under Contents. Delete at the end of a chapter does nothing, as in NEO.
+
+- [ ] **Step 1: Write the failing tests.** `three_enters_make_a_chapter_and_undo_takes_them_back` (one undo for the split, one for the break with its two Enters), `a_held_enter_only_makes_paragraphs`, `enter_that_confirms_a_word_is_never_counted`, `pages_outside_the_story_only_get_new_lines`, `backspace_at_the_start_joins_without_losing_notes`, `a_titled_or_noted_chapter_is_not_joined_and_says_why`, `an_empty_chapter_goes_and_the_caret_finds_its_place`, `a_split_that_cannot_be_saved_leaves_the_page_as_it_was`.
+- [ ] **Step 2: Run them.** `cargo test --release --locked studio::`. Expected: the new tests fail.
+- [ ] **Step 3: Implement.** Expected: all pass.
+- [ ] **Step 4: Commit** "Start and join chapters while writing".
+
+### Task 12: Add, move and name chapters
+
+**Files:** Modify `src/studio.rs`, `src/shelf.rs`, `src/main.rs` and tests.
+
+**Interfaces:**
+- Produces: `Msg::{AddAt(Option<String>), Add(&'static str), AddCancel, Grab(String), Over(String, bool), Drop, DragCancel, MoveUp, MoveDown, RemoveEntry, Title(String), TitleDone}`. `Over` carries whether the pointer is in the lower half of the entry.
+
+**Rules:**
+
+- In the list, the arrow keys go from entry to entry. Tab and Shift+Tab also stop at each +. Enter on a + shows the kinds, the arrow keys choose, Enter adds and Escape cancels. The focus and scrolling follow the new or moved entry.
+- A drag starts after the pointer has moved 5 pixels, so a click still opens the chapter. A line shows where the entry will go. Near the top or bottom edge the list scrolls. Escape, or letting go outside the list, cancels.
+- The chapter on the page stays on the page when another one moves.
+- The title field uses the chosen Indic or English font. Its text is one undo step for each visit. It is saved on Enter, on leaving the field and after the usual pause. If it cannot be saved, the field keeps it with Not saved and Retry, and closing asks before discarding it, because recovery holds chapter text only.
+- Every control works by keyboard, and all of it fits at 780 × 480.
+
+- [ ] **Step 1: Write the failing tests.** `every_kind_can_be_added_from_the_keyboard`, `a_second_contents_is_unavailable`, `a_new_copyright_page_names_the_author`, `dragging_moves_only_where_the_line_shows`, `a_cancelled_drag_changes_nothing`, `alt_up_and_down_move_and_undo`, `a_title_is_typed_saved_cleared_and_undone`, `an_unsaved_title_is_not_lost_on_closing`, `only_an_empty_entry_can_be_removed_from_the_list`, `a_book_that_cannot_be_written_offers_none_of_this`. Extend `every_screen_draws`.
+- [ ] **Step 2: Run them.** Expected: the new tests fail.
+- [ ] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
+- [ ] **Step 4: Commit** "Add, move and name chapters".
+
+### Task 13: Accept Part 2
+
+- [ ] **Step 1: Check with NEO's own code.** Add `--arranged` to `tools/check-neo-copy.js`: files not named as changed are identical, NEO reads every listed chapter exactly as saved, and its names and numbers equal those in NeoFlash. Then let NEO's `book:writeMeta` rename and move chapters, and open the book in NeoFlash.
+- [ ] **Step 2: Build** 0.8.0 with `cargo build --release --locked`.
+- [ ] **Step 3: Try the real app** with disposable data: every kind, a real mouse drag, Alt+Up and Alt+Down, titles in both scripts, the three Enters at the end and in the middle of a sentence, joining, refusals, undo across several chapters and a restart, a read-only `book.json`, ending the process during a split, the smallest window, and the 40-chapter book. Record the time for a move and a split.
+- [ ] **Step 4: Compare hashes** of the synthetic original. Expected: identical.
+- [ ] **Step 5: Record** evidence, labels, parity rows E01, E05 and E06, and the checkpoint. Name every gap, including a real Malayalam keyboard, which matters most for Enter.
+- [ ] **Step 6: Commit**, then ask the writer to try it.
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 

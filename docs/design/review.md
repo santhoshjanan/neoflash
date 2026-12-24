@@ -475,7 +475,7 @@ Not tested: choosing the library, Change… and Locate… by hand in the Windows
 
 ## N3 Part 1 native results · 24 December 2026
 
-The real app. Waiting for the writer's review. NeoFlash 0.7.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,577,792 bytes, SHA-256 `9ED25FA178A38DCB2DB42B07DD8B3F3AC1FEA40AA153C74C3520F89CE78C924C`. The library was made up, with English and Malayalam text: a small book with footnotes, hidden text and a damaged chapter, and a book of 95,383 words with one chapter of about 20,000. No real NEO library was opened.
+The real app. Approved by the writer on 24 December 2026. NeoFlash 0.7.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,577,792 bytes, SHA-256 `9ED25FA178A38DCB2DB42B07DD8B3F3AC1FEA40AA153C74C3520F89CE78C924C`. The library was made up, with English and Malayalam text: a small book with footnotes, hidden text and a damaged chapter, and a book of 95,383 words with one chapter of about 20,000. No real NEO library was opened.
 
 **Automated** `./check.ps1` passed 167 tests. Lines: 92.36% overall, chapters 98.62%, document 100%, editor 97.26%, import 99.56%, library 99.10%, markup 99.35%, neo 98.28%, recovery 97.46%, typography 100%, studio 91.47%, shelf 83.39%, main 81.72%.
 
