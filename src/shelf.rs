@@ -139,6 +139,13 @@ impl App {
             .copies()
             .map(|(id, dir)| (id, neo::overview(dir).ok()))
             .collect();
+        if let Some(read) = self.reading.clone()
+            && self.focus_on(|msg| {
+                matches!(msg, Msg::OpenCopied(id, folder) if *id == read.0 && *folder == read.1)
+            })
+        {
+            return;
+        }
         let path = self.doc.path.as_deref();
         let current = self.library.books().find(|(_, known)| Some(*known) == path);
         let current = current.map(|(id, _)| id);
@@ -230,9 +237,33 @@ impl App {
             self.editor = Editor::new(&doc.text);
         }
         self.doc = doc;
+        self.reading = None;
         self.dirty = false;
         self.clear_checkpoint();
         self.enter_page();
+    }
+    pub fn open_copied(&mut self, id: BookId, folder: &str) {
+        if self.dirty {
+            return self.request_shelf();
+        }
+        let Some(dir) = self.library.path(id).map(Path::to_owned) else {
+            return;
+        };
+        match neo::read_book(&dir, folder) {
+            Ok(book) => {
+                let mut page = Document::default();
+                page.text = document::canonical(&book.text);
+                self.show(page);
+                self.title = book.title;
+                self.unreadable = book.unreadable;
+                self.reading = Some((id, folder.to_owned()));
+            }
+            Err(_) if neo::recognise(&dir).is_err() => self.ask_missing(id, None),
+            Err(error) => {
+                self.ask = Some(Ask::Problem(error.to_string()));
+                self.focus = Some(0);
+            }
+        }
     }
     fn ask_missing(&mut self, id: BookId, problem: Option<String>) {
         self.ask = Some(Ask::Missing(id, problem));
@@ -442,12 +473,15 @@ impl App {
         add("← Bookshelf", Msg::Shelf);
         add("New", Msg::New);
         add("Open", Msg::Open);
-        add("Save as", Msg::SaveAs);
-        add("Save", Msg::Save);
-        if self.editor.can_undo() {
+        let writing = self.reading.is_none();
+        if writing {
+            add("Save as", Msg::SaveAs);
+            add("Save", Msg::Save);
+        }
+        if writing && self.editor.can_undo() {
             add("Undo", Msg::Undo);
         }
-        if self.editor.can_redo() {
+        if writing && self.editor.can_redo() {
             add("Redo", Msg::Redo);
         }
         let fonts = if self.show_fonts {

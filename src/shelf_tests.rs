@@ -670,3 +670,132 @@ fn books_that_neo_does_not_show_are_mentioned() {
         "3 books were already missing from the original."
     );
 }
+// A copy on the shelf, with its folder.
+fn imported(desk: &Desk) -> (App, BookId, PathBuf) {
+    let source = neo_library(desk.root.path());
+    let parent = desk.root.path().join("copies");
+    let mut app = desk.launch();
+    import(&mut app, &source, &parent);
+    let id = app.library.copies().next().unwrap().0;
+    (app, id, parent.join("NEO Library"))
+}
+fn read(app: &mut App, id: BookId, folder: &str) {
+    let _ = app.update(Msg::OpenCopied(id, folder.into()));
+}
+#[test]
+fn an_imported_book_opens_for_reading_and_cannot_be_changed() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    let before = listing(&dir);
+    read(&mut app, id, "book-rain");
+    assert!(app.screen == Screen::Page && app.reading == Some((id, "book-rain".into())));
+    let shown = app.editor.text();
+    assert!(shown.contains("മഴ പെയ്തു."), "{shown}");
+    assert_eq!(app.page_status(), "Reading only");
+    assert_eq!(app.page_name(), "മഴ");
+    assert_eq!(labels(&app), ["← Bookshelf", "New", "Open", "Hide fonts"]);
+    // The window keeps its own recovery file locked, so only names and the list are read.
+    let settings = |desk: &Desk| {
+        let files = fs::read_dir(desk.settings()).unwrap();
+        let mut names: Vec<_> = files.map(|f| f.unwrap().file_name()).collect();
+        names.sort();
+        (names, fs::read(desk.settings().join("bookshelf")).unwrap())
+    };
+    let kept = settings(&desk);
+    type_in(&mut app, "words");
+    for edit in [
+        text_editor::Edit::Insert('x'),
+        text_editor::Edit::Enter,
+        text_editor::Edit::Backspace,
+        text_editor::Edit::Delete,
+    ] {
+        let _ = app.update(Msg::Edit(text_editor::Action::Edit(edit)));
+    }
+    for msg in [Msg::Undo, Msg::Redo, Msg::Save, Msg::SaveAs, Msg::Wake] {
+        let _ = app.update(msg);
+    }
+    app.file(Msg::Save, |_| panic!("asked")).unwrap();
+    let _ = app.view();
+    assert_eq!(app.editor.text(), shown);
+    assert!(!app.dirty && app.due.is_none());
+    assert!(listing(&dir) == before && settings(&desk) == kept);
+    assert!(!desk.settings().join("draft.nf").exists());
+    let close = app.update(Msg::Close);
+    assert!(run(&mut app, close));
+    let app = desk_relaunch(&desk, app);
+    assert!(app.screen == Screen::Shelf && listing(&dir) == before);
+}
+#[test]
+fn text_from_an_imported_book_can_be_selected() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-rain");
+    let _ = app.update(Msg::Edit(text_editor::Action::SelectAll));
+    let all = app.editor.content.selection().unwrap();
+    assert!(all.contains("മഴ പെയ്തു."));
+    let _ = app.update(Msg::Size(24));
+    assert_eq!(app.size, 24);
+}
+#[test]
+fn leaving_an_imported_book_returns_to_it_on_the_shelf() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-sea");
+    let _ = app.view();
+    let _ = app.update(Msg::Shelf);
+    assert!(app.screen == Screen::Shelf && app.ask.is_none());
+    assert_eq!(focused(&app), "The Sea");
+    press(&mut app, Named::Enter);
+    assert!(app.reading == Some((id, "book-sea".into())));
+}
+#[test]
+fn a_new_page_after_reading_can_be_edited_and_saved() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    let before = listing(&dir);
+    let file = desk.file("one.txt", "one");
+    read(&mut app, id, "book-salt");
+    let _ = app.update(Msg::New);
+    assert!(app.reading.is_none() && app.editor.text().is_empty());
+    type_in(&mut app, "mine");
+    let new = desk.root.path().join("new.txt");
+    app.file(Msg::Save, |_| Some(new.clone())).unwrap();
+    assert_eq!(fs::read_to_string(new).unwrap(), "mine");
+
+    let _ = app.update(Msg::Shelf);
+    read(&mut app, id, "book-salt");
+    assert!(app.doc.path.is_none());
+    open(&mut app, &file);
+    assert!(app.reading.is_none() && app.editor.text() == "one");
+    type_in(&mut app, "and ");
+    assert!(app.dirty && app.page_status() == "Unsaved changes");
+    app.file(Msg::Save, |_| None).unwrap();
+    assert_eq!(fs::read_to_string(file).unwrap(), "and one");
+    assert!(listing(&dir) == before);
+}
+#[test]
+fn unreadable_chapters_and_missing_books_are_named() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    fs::remove_file(dir.join("book-rain/chapters/c1.html")).unwrap();
+    read(&mut app, id, "book-rain");
+    assert!(
+        app.editor
+            .text()
+            .contains("This chapter could not be read.")
+    );
+    assert_eq!(app.page_status(), "Reading only · Could not read Chapter 1");
+    fs::remove_file(dir.join("book-salt/chapters/c1.html")).unwrap();
+    fs::remove_file(dir.join("book-salt/chapters/c3.html")).unwrap();
+    read(&mut app, id, "book-salt");
+    assert!(app.page_status().ends_with(" and 1 more"));
+
+    let _ = app.update(Msg::Shelf);
+    fs::remove_dir_all(dir.join("book-sea")).unwrap();
+    read(&mut app, id, "book-sea");
+    assert!(app.screen == Screen::Shelf && matches!(app.ask, Some(Ask::Problem(_))));
+    let _ = app.update(Msg::Stay);
+    fs::remove_dir_all(&dir).unwrap();
+    read(&mut app, id, "book-salt");
+    assert!(matches!(app.ask, Some(Ask::Missing(found, None)) if found == id));
+}

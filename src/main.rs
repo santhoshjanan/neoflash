@@ -3,7 +3,6 @@ mod document;
 mod editor;
 mod import;
 mod library;
-#[allow(dead_code)]
 mod neo;
 mod recovery;
 mod shelf;
@@ -108,6 +107,10 @@ struct App {
     // The switch that stops the copy being made now.
     copying: Option<Arc<AtomicBool>>,
     closing: bool,
+    // The copy and book folder on the page. Such a page is never changed or saved.
+    reading: Option<(BookId, String)>,
+    title: String,
+    unreadable: Vec<String>,
     shelf_problem: Option<String>,
     doc: Document,
     editor: Editor,
@@ -136,6 +139,9 @@ impl Default for App {
             copies: Vec::new(),
             copying: None,
             closing: false,
+            reading: None,
+            title: String::new(),
+            unreadable: Vec::new(),
             shelf_problem: None,
             doc: Document::default(),
             editor: Editor::default(),
@@ -228,6 +234,33 @@ impl App {
         } else {
             "New draft"
         }
+    }
+    fn page_status(&self) -> String {
+        if self.reading.is_none() {
+            return self.status().into();
+        }
+        match &self.unreadable[..] {
+            [] => "Reading only".into(),
+            [one] => format!("Reading only · Could not read {one}"),
+            [one, more @ ..] => {
+                format!(
+                    "Reading only · Could not read {one} and {} more",
+                    more.len()
+                )
+            }
+        }
+    }
+    fn page_name(&self) -> String {
+        if self.reading.is_some() {
+            return self.title.clone();
+        }
+        self.doc
+            .path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or("Untitled")
+            .into()
     }
     fn clear_checkpoint(&mut self) {
         self.limit = None;
@@ -336,7 +369,7 @@ impl App {
                 self.show(doc);
                 self.list(&path);
             }
-        } else {
+        } else if self.reading.is_none() {
             let path = if matches!(msg, Msg::Save) {
                 self.doc.path.clone()
             } else {
@@ -372,11 +405,16 @@ impl App {
         {
             return self.settle();
         }
+        if self.reading.is_some() && matches!(msg, Msg::Undo | Msg::Redo | Msg::Save | Msg::SaveAs)
+        {
+            return self.settle();
+        }
         match msg {
             Msg::Wake => return self.tick(Instant::now()),
             Msg::Close => return iced::exit(),
             Msg::New | Msg::Sample => {
                 self.clear_checkpoint();
+                self.reading = None;
                 self.doc = Document::default();
                 self.editor = Editor::new(if matches!(msg, Msg::Sample) {
                     SAMPLE
@@ -403,6 +441,9 @@ impl App {
                 if !matches!(a, text_editor::Action::Scroll { .. }) {
                     self.focus = None;
                     self.held = false;
+                }
+                if editing && self.reading.is_some() {
+                    return Task::none();
                 }
                 self.editor.apply(a);
                 if editing {
@@ -434,7 +475,7 @@ impl App {
                     return iced::exit();
                 }
             }
-            Msg::OpenCopied(..) => {}
+            Msg::OpenCopied(id, ref folder) => self.open_copied(id, folder),
             Msg::Retry => self.retry_list(),
             Msg::Stay => self.stay(),
             Msg::Released => self.held = false,
@@ -471,14 +512,9 @@ impl App {
         })
     }
     fn page_view(&self) -> Element<'_, Msg> {
-        let name = self
-            .doc
-            .path
-            .as_ref()
-            .and_then(|p| p.file_name())
-            .and_then(|n| n.to_str())
-            .unwrap_or("Untitled");
-        let status = self.status();
+        let name = self.page_name();
+        let status = self.page_status();
+        let writing = self.reading.is_none();
         let choices = self.controls();
         let focus = self.focus.filter(|_| self.ask.is_none());
         // A label without an available action is drawn disabled.
@@ -520,11 +556,11 @@ impl App {
             control("← Bookshelf"),
             control("New"),
             control("Open"),
-            control("Save as"),
-            control("Save"),
+            writing.then(|| control("Save as")),
+            writing.then(|| control("Save")),
             space().width(Fill),
-            control("Undo"),
-            control("Redo"),
+            writing.then(|| control("Undo")),
+            writing.then(|| control("Redo")),
             control(if self.show_fonts {
                 "Hide fonts"
             } else {
@@ -569,7 +605,7 @@ impl App {
             .size(f32::from(self.size))
             .line_height(typography::line_height(self.size, self.indic_size))
             .padding(0)
-            .placeholder("Begin writing…")
+            .placeholder(if writing { "Begin writing…" } else { "" })
             .style(draft_style)
             .highlight_with::<typography::Indic>((self.indic, self.indic_size), typography::format);
         let paper = container(draft)
