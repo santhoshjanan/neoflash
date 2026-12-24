@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Draft for the writer's approval, 24 December 2026. No code is written.
+**Status** Approved with its six recommended choices, 24 December 2026. No code is written yet.
 
 **Goal:** A writer can start a book in NeoFlash, the way NEO does it, and plan it in Outline before or while writing.
 
@@ -25,7 +25,7 @@ NeoFlash cannot yet make a book. **New** makes a plain text draft, and chapters 
 
 Build 1 is detailed below. Build 2 has its cases and first failing tests. Its steps are written when it starts.
 
-## Choices for the writer
+## Choices for the writer (all approved as recommended)
 
 1. **New books go into a library of NeoFlash's own. Recommended.** It is `NeoFlash\My Library` in your home folder, in NEO's format, so NEO can open it. The alternative is to add books to an imported copy, which mixes new writing with a copy you may want to import again.
 2. **New book makes a book, not a text draft. Recommended.** This covers New book on the Bookshelf, File → New and Ctrl+N. Text files still open with Open… and save as before. The alternative keeps New as a text draft and adds a second command, New book.
