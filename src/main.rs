@@ -8,6 +8,7 @@ mod import;
 mod library;
 mod markup;
 mod menu;
+mod menu_bar;
 mod native_menu;
 mod neo;
 mod options;
@@ -148,6 +149,8 @@ enum Msg {
     Opened(window::Id),
     // A command chosen from the menu bar.
     Chosen(String),
+    // Opens a menu that NeoFlash draws, or closes it.
+    Bar(Option<menu::Menu>),
     Cut,
     Copy,
     Paste,
@@ -245,6 +248,10 @@ struct App {
     // Frames still to draw before the page is scrolled to its caret.
     reveal: u8,
     window: Option<window::Id>,
+    // Whether NeoFlash draws the menu bar, where the system has none to give.
+    drawn: bool,
+    // The open menu of that bar, and its highlighted command.
+    bar: Option<(menu::Menu, usize)>,
     // The menu bar as Windows last had it.
     shown_menu: Option<menu::Model>,
     // The pointer holds the chapter list open.
@@ -304,6 +311,8 @@ impl Default for App {
             kept: None,
             reveal: 0,
             window: None,
+            drawn: false,
+            bar: None,
             shown_menu: None,
             peek: false,
             hushed: false,
@@ -346,7 +355,11 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
 impl App {
     // Whether the controls around the page are out of sight.
     pub fn quiet(&self) -> bool {
-        self.hushed && self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none()
+        self.hushed
+            && self.screen == Screen::Page
+            && self.ask.is_none()
+            && self.focus.is_none()
+            && self.bar.is_none()
     }
     fn hush(&mut self) {
         if !self.quiet() {
@@ -377,6 +390,7 @@ impl App {
         // Tests name their own folder, so that they never reach the writer's.
         if !cfg!(test) {
             app.own_home = import::home().ok();
+            app.drawn = menu_bar::NEEDED;
             app.welcome();
         }
         let ready = app.settle();
@@ -627,6 +641,7 @@ impl App {
                 | Msg::EnterReleased
                 | Msg::Stir(_)
                 | Msg::MenuHeight(_)
+                | Msg::Bar(_)
         );
         if keeps {
             self.remember();
@@ -654,6 +669,7 @@ impl App {
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
+            Msg::Bar(_) => false,
             _ => true,
         };
         if matches!(msg, Msg::Title(_)) {
@@ -810,6 +826,10 @@ impl App {
                 self.shown_menu = None;
             }
             Msg::Chosen(ref id) => return self.choose(id, confirm),
+            Msg::Bar(menu) => {
+                self.open_bar(menu);
+                return self.settle();
+            }
             Msg::Cut | Msg::Copy | Msg::Paste | Msg::Pasted(_) | Msg::SelectAll => {
                 return self.edit_command(msg);
             }
@@ -894,7 +914,11 @@ impl App {
             }
             Msg::Unfocused => {
                 self.stir();
-                return Task::none();
+                // The keyboard goes back to where it was before the menu.
+                return match self.bar.take() {
+                    Some(_) => self.settle(),
+                    None => Task::none(),
+                };
             }
             Msg::Reveal => {
                 self.reveal_caret();
@@ -984,10 +1008,10 @@ impl App {
         palette(self.prefs.night)
     }
     fn view(&self) -> Element<'_, Msg> {
-        self.ask_view(match self.screen {
+        self.with_bar(self.ask_view(match self.screen {
             Screen::Shelf => self.shelf_view(),
             Screen::Page => self.page_view(),
-        })
+        }))
     }
     fn page_view(&self) -> Element<'_, Msg> {
         let name = self.page_name();

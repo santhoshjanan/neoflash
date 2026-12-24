@@ -32,6 +32,7 @@ These follow NEO, and replace the matching lines of 0.10.0 below.
 - A new book opens on its title page, with the title, subtitle and author. Press Enter to start the story. An Architect’s book opens in Outline first.
 - View, then **Title page**, goes back to it. It is also the first line of the chapter list.
 - A book with a single chapter shows no chapter heading. "Chapter 1" appears when you add another.
+- On Linux, NeoFlash draws its own menu bar, because Linux has none that every window can use. It has the same commands and keys as on Windows: Alt and a letter or F10, the arrow keys, Enter and Escape. Windows keeps its native menu bar.
 
 ## Outline in 0.11.0
 
@@ -118,7 +119,7 @@ The prototype uses bounded whole-text undo snapshots and recounts words after ed
 
 ## Manual input checks
 
-The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot uses a preloaded sample. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. macOS and Linux have not been tested.
+The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot uses a preloaded sample. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. On Linux the program builds and its tests pass, but its window has not been tried by the developers. macOS has no menu bar yet and has not been tested.
 
 See [discovery](docs/discovery.md) and [upstream parity](docs/parity.md) for the longer-term scope.
 

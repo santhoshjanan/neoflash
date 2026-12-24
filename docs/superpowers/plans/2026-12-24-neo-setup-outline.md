@@ -216,6 +216,24 @@ Decided while building:
 
 [Results](../../design/review.md#n4-task-32-native-results--24-december-2026).
 
+### Task 33: A menu bar on Linux
+
+The writer built NeoFlash on Linux and found no menu. The native bar is made only on Windows. Linux has no menu bar that a window made by Iced can use: `muda` needs a GTK window there. Offered a drawn bar for Linux only, the writer answered on 24 December 2026: "Build it for Linux".
+
+**Files** `src/menu_bar.rs` and its tests. Changes in `src/main.rs`, `src/menu.rs`, `src/shelf.rs` and `src/front.rs`.
+
+- `src/menu.rs` still decides what each menu lists. `App::drawn` says whether NeoFlash draws the bar. It is set at the start from `menu_bar::NEEDED`, which is true on Linux and the BSDs only. Windows keeps its own bar, and tests turn either on.
+- Alt and a letter, or F10, opens a menu. The arrow keys, Tab, Home and End move. Enter, Space or the underlined letter chooses. Escape, F10 or a click beside it closes.
+- The letters go by the place of the key, so they work on a Malayalam layout. They are never typed on the page or in a field.
+- A key that chooses must be let go before it can press anything else, and a held key chooses nothing. The input method keeps its keys.
+- The bar hides while typing and leaves its room empty, so the text stays where it is.
+- No dependency was added.
+
+- [x] Failing tests in `src/menu_bar_tests.rs`, implement, run `./check.ps1`, run the tests and Clippy on Linux, look at drawn frames, commit.
+- [ ] Try it by keys in a real Linux window.
+
+[Results](../../design/review.md#n4-task-33-native-results--24-december-2026).
+
 ## Not in N4
 
 Outline cards, chapter notes pages, pen names on shelves, renaming shelves, covers, spellcheck, interface size and language, counting characters (N5), Markdown emphasis, non-breaking marks and drop caps. Making the twelve optional features.

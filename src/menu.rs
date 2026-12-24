@@ -214,7 +214,7 @@ impl App {
     }
     // Sends it, once there is a window to hold it.
     pub fn sync_menu(&mut self) -> Task<Msg> {
-        let Some(id) = self.window else {
+        let Some(id) = self.window.filter(|_| !self.drawn) else {
             return Task::none();
         };
         match self.menu_changed() {
@@ -232,6 +232,7 @@ impl App {
     pub fn choose(&mut self, id: &str, confirm: impl FnMut() -> bool) -> Task<Msg> {
         // Windows may have ticked what was clicked.
         self.shown_menu = None;
+        self.bar = None;
         let found = MENUS
             .iter()
             .flat_map(|(menu, ..)| self.items(*menu))

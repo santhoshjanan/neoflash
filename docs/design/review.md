@@ -692,3 +692,19 @@ Setup at first start, and a new book that opens on its title page, as the writer
 **Fixed on the way** Each letter typed in a setup field gave the field the keyboard again, which moves its caret to the end.
 
 **Not tried by hand** Skip and Escape in setup, an Architect's first book, a failed save on the title page, a Malayalam title, a real Malayalam keyboard, the mouse, Night, 150% scaling, a screen reader, opening the library in the NEO app itself, macOS and Linux.
+
+## N4 Task 33 native results · 24 December 2026
+
+A menu bar that NeoFlash draws on Linux, as the writer asked. Built after 0.11.0 and not released. The writer has not tried it.
+
+**Build** `neoflash.exe` is 5,235,200 bytes. The Linux program, built in Ubuntu 26.04, is 10,677,952 bytes. No dependency was added.
+
+**Automated** On Windows 324 tests pass, and one more runs only for acceptance. Lines: 92.03% overall and 88.58% in `menu_bar.rs`. On Ubuntu 317 tests pass; the others are for Windows only. Clippy reports nothing on either.
+
+**Looked at** Frames drawn in Ubuntu by the program's own renderer: File on the Bookshelf, View on the page, typing, Help in Night, and File over About. The bar hid while typing and the text stayed in place.
+
+**By keys on Windows** Help, then About, opened from the native menu bar of the built program. No second bar was drawn.
+
+**Fixed on the way** Every menu opened at the left edge instead of under its title. The frames showed it, and `each_menu_opens_under_its_title` now tests it.
+
+**Not tried by hand** The program in a real Linux window. The Ubuntu here has no display, so real key presses, X11, Wayland, a desktop that keeps F10 or Alt for itself, and the file windows are all untried. macOS has no menu bar yet.

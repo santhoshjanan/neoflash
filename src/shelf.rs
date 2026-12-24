@@ -655,6 +655,9 @@ impl App {
         ) {
             self.stir();
         }
+        if let Some(done) = self.bar_key(&key, modifiers, repeat) {
+            return done;
+        }
         // Windows opens the menu for Alt and its letter by itself.
         if menu::opened_by(&key, modifiers).is_some() {
             return Task::none();
@@ -844,7 +847,11 @@ impl App {
         })
     }
     pub fn typing(&self) -> bool {
-        self.screen == Screen::Page && self.focus.is_none() && self.ask.is_none() && !self.held
+        self.screen == Screen::Page
+            && self.focus.is_none()
+            && self.ask.is_none()
+            && self.opened().is_none()
+            && !self.held
     }
     pub fn keys(&self) -> iced::Subscription<Msg> {
         use iced::Event::{InputMethod, Keyboard, Mouse};
@@ -878,7 +885,15 @@ impl App {
         } else {
             iced::Subscription::none()
         };
-        let keys = if self.held {
+        let open = self.opened().is_some();
+        let letters = if self.drawn && !open {
+            event::listen_with(menu_bar::letters)
+        } else {
+            iced::Subscription::none()
+        };
+        let keys = if open {
+            event::listen_with(menu_bar::every)
+        } else if self.held {
             event::listen_with(|event, _, _| match event {
                 Keyboard(KeyReleased { .. }) => Some(Msg::Released),
                 Keyboard(KeyPressed {
@@ -945,7 +960,7 @@ impl App {
         } else {
             iced::Subscription::none()
         };
-        iced::Subscription::batch([pointer, stirs, frames, drawn, keys])
+        iced::Subscription::batch([pointer, stirs, frames, drawn, letters, keys])
     }
 
     pub fn shelf_view(&self) -> Element<'_, Msg> {

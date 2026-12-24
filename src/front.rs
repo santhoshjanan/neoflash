@@ -141,6 +141,10 @@ impl App {
 
     // The field that has the keyboard, by its widget ID.
     pub fn field(&self) -> Option<&'static str> {
+        // An open menu has it instead.
+        if self.opened().is_some() {
+            return None;
+        }
         if self.on_front() {
             return self.front.as_ref().map(|front| FIELDS[front.at].0);
         }
