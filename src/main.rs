@@ -12,6 +12,8 @@ mod recovery;
 mod session;
 mod shelf;
 mod studio;
+mod theme;
+use theme::palette;
 mod typography;
 use arrange::{Drag, Naming};
 use document::Document;
@@ -39,19 +41,14 @@ use typography::{ENGLISH, INDIC, SIZES};
 // Shown when an edit touches something that NeoFlash cannot write back.
 const FIXED: &str = "This part cannot be changed yet";
 const SAMPLE: &str = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.\nജനാലയ്ക്കപ്പുറം ഇരുട്ട് പരന്നുകിടന്നു.\n\nShe opened the letter and read, “പ്രിയപ്പെട്ട മേരി,”\n\n“നീ എന്നെ ഓർക്കുന്നുണ്ടോ?”\n\nകേരളം   സ്വാതന്ത്ര്യം   ക്ഷ   ജ്ഞ   ൺ ൻ ർ ൽ ൾ ൿ";
-const INK: Color = color!(0x292a28);
-const WINE: Color = color!(0x863f44);
-const PAPER: Color = color!(0xfffdf7);
-const MUTED: Color = color!(0x696860);
-const DESK: Color = color!(0xefede6);
-
-fn draft_style(_: &Theme, _: text_editor::Status) -> text_editor::Style {
+fn draft_style(theme: &Theme, _: text_editor::Status) -> text_editor::Style {
+    let colours = palette(*theme != Theme::Light);
     text_editor::Style {
-        background: PAPER.into(),
+        background: colours.page.into(),
         border: Default::default(),
-        placeholder: color!(0x97958e),
-        value: INK,
-        selection: color!(0xead0c9),
+        placeholder: colours.faint,
+        value: colours.ink,
+        selection: colours.selection,
     }
 }
 fn main() -> iced::Result {
@@ -63,7 +60,7 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
     iced::application(App::boot, App::update, App::view)
         .title("NeoFlash  /  Writing studio")
         .font(include_bytes!("../assets/Rachana-Regular.ttf").as_slice())
-        .theme(|_: &App| Theme::Light)
+        .theme(App::theme)
         .window(window::Settings {
             size: iced::Size::new(1050., 780.),
             min_size: Some(iced::Size::new(780., 480.)),
@@ -133,6 +130,9 @@ enum Msg {
     TitleDone,
     // The keyboard is still putting a word together.
     Composing(bool),
+    // Paper or Night. Task 17's View menu sends it; until then only tests do.
+    #[cfg_attr(not(test), allow(dead_code))]
+    Night(bool),
     // A page is being drawn that has not yet been scrolled to its caret.
     Reveal,
     // Another window has the keyboard now.
@@ -186,6 +186,7 @@ struct App {
     kept: Option<Spot>,
     // Frames still to draw before the page is scrolled to its caret.
     reveal: u8,
+    prefs: theme::Prefs,
     font: &'static str,
     size: u16,
     indic_size: u16,
@@ -230,6 +231,7 @@ impl Default for App {
             settings_dir: None,
             kept: None,
             reveal: 0,
+            prefs: Default::default(),
             size: 22,
             indic_size: 28,
         }
@@ -286,6 +288,7 @@ impl App {
             (app.font, app.indic, app.size, app.indic_size) = typography::decode(&data);
         }
         app.load_list(dir);
+        app.prefs = theme::read(dir);
         if let Some(draft) = store.read()? {
             app.dirty = app.recover(draft);
             if app.dirty {
@@ -638,6 +641,7 @@ impl App {
                 let armed = if !done { Task::none() } else { self.changed() };
                 return Task::batch([armed, self.settle()]);
             }
+            Msg::Night(night) => self.set_night(night),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::ToggleFonts => self.show_fonts = !self.show_fonts,
@@ -732,6 +736,21 @@ impl App {
     fn pick_folder() -> Option<PathBuf> {
         FileDialog::new().pick_folder()
     }
+    // The Bookshelf is dark already and keeps its own colours.
+    fn theme(&self) -> Theme {
+        theme::theme(self.prefs.night && self.screen == Screen::Page)
+    }
+    fn set_night(&mut self, night: bool) {
+        self.prefs.night = night;
+        if let Some(dir) = &self.settings_dir
+            && theme::save(dir, self.prefs).is_err()
+        {
+            self.notice = Some("Page colour not saved");
+        }
+    }
+    fn paint(&self) -> theme::Palette {
+        palette(self.prefs.night)
+    }
     fn view(&self) -> Element<'_, Msg> {
         self.ask_view(match self.screen {
             Screen::Shelf => self.shelf_view(),
@@ -745,6 +764,7 @@ impl App {
         let in_book = self.book.is_some();
         let choices = self.controls();
         let focus = self.focus.filter(|_| self.ask.is_none());
+        let colours = self.paint();
         // A label without an available action is drawn disabled.
         let control = |label: &'static str| {
             // A chapter may have the same name as a control.
@@ -761,19 +781,19 @@ impl App {
                         button::Style {
                             background: Some(Background::Color(
                                 if status == button::Status::Hovered {
-                                    color!(0x693036)
+                                    iced::theme::palette::mix(colours.accent, colours.ink, 0.25)
                                 } else {
-                                    WINE
+                                    colours.accent
                                 },
                             )),
-                            text_color: Color::WHITE,
+                            text_color: colours.page,
                             ..button::primary(theme, status)
                         }
                     } else {
                         button::text(theme, status)
                     };
                     if focused {
-                        style.border = iced::border::color(INK).width(2).rounded(4);
+                        style.border = iced::border::color(colours.ink).width(2).rounded(4);
                     }
                     style
                 })
@@ -782,7 +802,7 @@ impl App {
             text("NeoFlash")
                 .font(Font::with_name("Georgia"))
                 .size(24)
-                .color(WINE),
+                .color(colours.accent),
             space().width(12),
             control("← Bookshelf"),
             control("New"),
@@ -804,7 +824,7 @@ impl App {
         .spacing(4)
         .padding([14, 22]);
         let fonts = self.show_fonts.then(|| {
-            let label = |name: &'static str| text(name).color(MUTED).size(13);
+            let label = |name: &'static str| text(name).color(colours.soft).size(13);
             let controls = row![
                 label("English"),
                 pick_list(ENGLISH, Some(self.font), Msg::Font)
@@ -827,7 +847,7 @@ impl App {
             container(controls)
                 .center_x(Fill)
                 .padding([7, 10])
-                .style(|_| container::background(DESK))
+                .style(move |_| container::background(colours.desk))
         });
         let draft = text_editor(&self.editor.content)
             .id("draft")
@@ -856,52 +876,54 @@ impl App {
             .width(Fill)
             .max_width(810)
             .padding(if in_book { [36, 40] } else { [54, 64] })
-            .style(|_| container::Style {
-                background: Some(PAPER.into()),
-                border: iced::border::color(color!(0xdedbd2)).width(1).rounded(4),
+            .style(move |_| container::Style {
+                background: Some(colours.page.into()),
+                border: iced::border::color(colours.rule).width(1).rounded(4),
                 ..Default::default()
             });
         let words = self.words();
-        let bottom = row![
-            text(name).size(14).color(INK),
-            text("·").color(MUTED),
-            // A long reason is cut before it pushes the controls away.
-            container(
-                text(status)
-                    .size(13)
-                    .wrapping(text::Wrapping::None)
-                    .color(if self.dirty { WINE } else { MUTED })
-            )
-            .width(Fill)
-            .clip(true),
-            self.shelf_problem
-                .as_ref()
-                .map(|_| text("Bookshelf not saved").size(13).color(WINE)),
-            choices
-                .iter()
-                .any(|(_, msg)| matches!(msg, Msg::Retry))
-                .then(|| control("Retry")),
-            (in_book && self.failed.is_some()).then(|| control("Save as…")),
-            (!in_book).then(|| {
-                button(text("Try bilingual sample").size(14))
-                    .padding([7, 9])
-                    .style(button::text)
-                    .on_press(Msg::Sample)
-            }),
-            text("·").color(MUTED),
-            text(format!(
-                "{words} {}",
-                if words == 1 { "word" } else { "words" }
-            ))
-            .size(14)
-            .color(INK),
-            (!in_book).then(|| text("UTF-8").size(12).color(MUTED))
-        ]
-        .spacing(12)
-        .align_y(iced::Center)
-        .padding([6, 24]);
+        let bottom =
+            row![
+                text(name).size(14).color(colours.ink),
+                text("·").color(colours.soft),
+                // A long reason is cut before it pushes the controls away.
+                container(text(status).size(13).wrapping(text::Wrapping::None).color(
+                    if self.dirty {
+                        colours.accent
+                    } else {
+                        colours.soft
+                    }
+                ))
+                .width(Fill)
+                .clip(true),
+                self.shelf_problem
+                    .as_ref()
+                    .map(|_| text("Bookshelf not saved").size(13).color(colours.accent)),
+                choices
+                    .iter()
+                    .any(|(_, msg)| matches!(msg, Msg::Retry))
+                    .then(|| control("Retry")),
+                (in_book && self.failed.is_some()).then(|| control("Save as…")),
+                (!in_book).then(|| {
+                    button(text("Try bilingual sample").size(14))
+                        .padding([7, 9])
+                        .style(button::text)
+                        .on_press(Msg::Sample)
+                }),
+                text("·").color(colours.soft),
+                text(format!(
+                    "{words} {}",
+                    if words == 1 { "word" } else { "words" }
+                ))
+                .size(14)
+                .color(colours.ink),
+                (!in_book).then(|| text("UTF-8").size(12).color(colours.soft))
+            ]
+            .spacing(12)
+            .align_y(iced::Center)
+            .padding([6, 24]);
         column![
-            container(top).style(|_| container::background(PAPER)),
+            container(top).style(move |_| container::background(colours.bar)),
             fonts,
             row![
                 self.chapter_list(),
@@ -909,9 +931,9 @@ impl App {
                     .padding(if in_book { [12, 14] } else { [12, 30] })
                     .center_x(Fill)
                     .height(Fill)
-                    .style(|_| container::background(DESK))
+                    .style(move |_| container::background(colours.desk))
             ],
-            container(bottom).style(|_| container::background(PAPER))
+            container(bottom).style(move |_| container::background(colours.bar))
         ]
         .into()
     }

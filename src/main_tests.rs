@@ -167,8 +167,8 @@ fn manuscript_is_readable_on_paper_and_selection() {
         let [r, g, b, _] = color.into_linear();
         r * 0.2126 + g * 0.7152 + b * 0.0722
     };
-    assert_eq!(style.background, Background::Color(PAPER));
-    for bg in [PAPER, style.selection] {
+    assert_eq!(style.background, Background::Color(palette(false).page));
+    for bg in [palette(false).page, style.selection] {
         assert!((luminance(bg) + 0.05) / (luminance(style.value) + 0.05) > 7.0);
     }
 }

@@ -498,7 +498,7 @@ impl History {
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 
-**Status** Approved with its six recommended choices on 24 December 2026. Tasks 14 and 15 are built. Tasks 16 to 21 are not.
+**Status** Approved with its six recommended choices on 24 December 2026. Tasks 14 to 16 are built. Tasks 17 to 21 are not.
 
 **Goal:** Reopen where the writer stopped, and keep the controls out of the way while they write, without moving the text.
 
@@ -592,9 +592,13 @@ The file is `places.nf`, written with `recovery::replace`, with paths escaped by
 
 **Produces:** `pub struct Palette { page, desk, bar, list, now, ink, soft, faint, accent, rule, selection: Color }`, `pub fn palette(night: bool) -> Palette`, `pub fn contrast(a: Color, b: Color) -> f32`, `pub struct Prefs { pub night: bool, pub pinned: bool }` with `read(dir)` and `save(dir, prefs)` in `view.cfg`. Night colours come from the walkthrough: page `#262725`, ink `#ece6d9`, soft `#b0aa9c`, accent `#d3ae73`, rule `#4a4a45`, desk `#1b1c1b`. The Bookshelf, already dark, does not change.
 
-- [ ] `night_keeps_text_readable_and_still`: in both palettes, ink on page, ink on selection, soft on bar and list, and accent on page are at least 4.5 to 1. The page's bounds are equal in both.
-- [ ] `the_page_colour_is_remembered`: set Night, restart. A damaged `view.cfg` gives Paper.
-- [ ] Replace the colour constants in the page, list, title field and question dialogs.
+- [x] `night_keeps_text_readable_and_still`: in both palettes, ink on page, ink on selection, soft on bar and list, and accent on page are at least 4.5 to 1. The page's bounds are equal in both.
+- [x] `the_page_colour_is_remembered`: set Night, restart. A damaged `view.cfg` gives Paper.
+- [x] Replace the colour constants in the page, list, title field and question dialogs.
+
+**Built** 24 December 2026. 227 tests pass, with all lines of `theme.rs` covered. Also added `night_colours_the_page_and_leaves_the_bookshelf`. A question over the page takes the page colours, and one over the Bookshelf stays dark. **Nothing on screen switches to Night yet.** Task 17 adds it to the View menu and removes the `allow(dead_code)` on `Msg::Night`.
+
+**Real app** Release build with `view.cfg` set to Night and a made-up chapter: page, chapter list, font controls and status bar were dark and readable. Question dialogs, the title field with focus and the adding list were not looked at.
 
 ### Task 17: Menus
 

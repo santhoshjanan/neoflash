@@ -1,5 +1,6 @@
 use super::*;
 use crate::neo::Overview;
+use crate::theme::Palette;
 use iced::advanced::input_method;
 use iced::advanced::widget::operation::{
     Operation, Outcome,
@@ -785,12 +786,12 @@ impl App {
         let count = self.library.books().count();
         let import = self.settings_dir.is_some().then(|| {
             let (i, (label, msg)) = choices.next().expect("Import follows Open");
-            plain(label, msg, focus == Some(i))
+            plain(label, msg, focus == Some(i), Look::SHELF)
         });
         let header = row![
             text("Bookshelf").font(Font::with_name("Georgia")).size(36),
             space().width(Fill),
-            plain(open, msg, focus == Some(0)),
+            plain(open, msg, focus == Some(0), Look::SHELF),
             import,
         ]
         .spacing(10)
@@ -798,7 +799,7 @@ impl App {
         let problem = self.shelf_problem.as_ref().map(|problem| {
             let retry = self.can_retry().then(|| {
                 let (i, (label, msg)) = choices.next().expect("Retry comes next");
-                plain(label, msg, focus == Some(i))
+                plain(label, msg, focus == Some(i), Look::SHELF)
             });
             row![text(problem).size(14).color(ALERT).width(Fill), retry]
                 .spacing(16)
@@ -1025,11 +1026,16 @@ impl App {
                 ("File not found", lines)
             }
         };
+        // A question over the page takes the page's colours.
+        let look = match self.screen {
+            Screen::Page => Look::of(self.paint()),
+            Screen::Shelf => Look::SHELF,
+        };
         let actions = self
             .choices()
             .into_iter()
             .enumerate()
-            .map(|(i, (label, msg))| plain(label, msg, self.focus == Some(i)));
+            .map(|(i, (label, msg))| plain(label, msg, self.focus == Some(i), look));
         let card = container(
             column![
                 text(title).font(Font::with_name("Georgia")).size(26),
@@ -1041,10 +1047,10 @@ impl App {
         )
         .width(560)
         .padding(28)
-        .style(|_| container::Style {
-            text_color: Some(CREAM),
-            background: Some(CARD.into()),
-            border: iced::border::color(color!(0x54544b)).width(1).rounded(8),
+        .style(move |_| container::Style {
+            text_color: Some(look.text),
+            background: Some(look.card.into()),
+            border: iced::border::color(look.rule).width(1).rounded(8),
             ..Default::default()
         });
         stack![
@@ -1199,16 +1205,43 @@ fn break_words(line: &str, size: f32) -> String {
     }
     out
 }
-fn plain<'a>(label: String, msg: Msg, focused: bool) -> Element<'a, Msg> {
+// The colours of a question and its buttons.
+#[derive(Clone, Copy)]
+struct Look {
+    card: Color,
+    text: Color,
+    hover: Color,
+    rule: Color,
+    ring: Color,
+}
+impl Look {
+    const SHELF: Self = Self {
+        card: CARD,
+        text: CREAM,
+        hover: color!(0x3a3b37),
+        rule: color!(0x54544b),
+        ring: GOLD,
+    };
+    fn of(colours: Palette) -> Self {
+        Self {
+            card: colours.page,
+            text: colours.ink,
+            hover: colours.now,
+            rule: colours.rule,
+            ring: colours.accent,
+        }
+    }
+}
+fn plain<'a>(label: String, msg: Msg, focused: bool, look: Look) -> Element<'a, Msg> {
     marked(
         button(text(label).size(15))
             .padding([8, 14])
             .on_press(msg)
             .style(move |_, status| button::Style {
-                background: (status == button::Status::Hovered).then(|| color!(0x3a3b37).into()),
-                text_color: CREAM,
+                background: (status == button::Status::Hovered).then(|| look.hover.into()),
+                text_color: look.text,
                 border: Border {
-                    color: if focused { GOLD } else { color!(0x54544b) },
+                    color: if focused { look.ring } else { look.rule },
                     width: if focused { 2. } else { 1. },
                     radius: 5.into(),
                 },

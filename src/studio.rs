@@ -5,9 +5,6 @@ use iced::widget::{column, mouse_area, scrollable, text::Wrapping, text_input};
 use markup::Chapter;
 use std::collections::BTreeMap;
 
-const LIST: Color = color!(0xf5f2e9);
-const NOW: Color = color!(0xe6e0d1);
-const FAINT: Color = color!(0x8d8a80);
 const ROW: f32 = 52.;
 const GAP: f32 = 16.;
 
@@ -328,6 +325,7 @@ impl App {
 
     // The heading of the chapter on the page: its name, then its title.
     pub fn heading(&self) -> Option<Element<'_, Msg>> {
+        let colours = self.paint();
         let open = self.book.as_ref()?;
         let entry = open.book.entries.iter().find(|e| e.id == open.current)?;
         let font = |title: &str| {
@@ -352,21 +350,27 @@ impl App {
                 .style(move |_, status| text_input::Style {
                     background: Color::TRANSPARENT.into(),
                     border: iced::border::color(match status {
-                        _ if focused => INK,
-                        text_input::Status::Focused { .. } => FAINT,
+                        _ if focused => colours.ink,
+                        text_input::Status::Focused { .. } => colours.faint,
                         _ => Color::TRANSPARENT,
                     })
                     .width(if focused { 2 } else { 1 })
                     .rounded(4),
-                    icon: MUTED,
-                    placeholder: color!(0x97958e),
-                    value: INK,
-                    selection: color!(0xead0c9),
+                    icon: colours.soft,
+                    placeholder: colours.faint,
+                    value: colours.ink,
+                    selection: colours.selection,
                 });
             Some(field.into())
         } else {
             let title = (!entry.title.is_empty()).then_some(&entry.title);
-            title.map(|title| text(title).font(font(title)).size(27).color(INK).into())
+            title.map(|title| {
+                text(title)
+                    .font(font(title))
+                    .size(27)
+                    .color(colours.ink)
+                    .into()
+            })
         };
         // An unnumbered chapter goes by its title, which is in the field.
         let name = if may_title && entry.kind.is_empty() {
@@ -374,7 +378,10 @@ impl App {
         } else {
             &entry.name
         };
-        let name = text(name).font(label_font(name)).size(14).color(WINE);
+        let name = text(name)
+            .font(label_font(name))
+            .size(14)
+            .color(colours.accent);
         let name = container(name).padding([0, if may_title { 4 } else { 0 }]);
         let heading = column![name, title].spacing(6);
         let heading = container(heading).padding(iced::padding::bottom(22));
@@ -386,6 +393,7 @@ impl App {
         self.controls().into_iter().nth(focus).map(|(_, msg)| msg)
     }
     pub fn chapter_list(&self) -> Option<Element<'_, Msg>> {
+        let colours = self.paint();
         let open = self.book.as_ref()?;
         let list = if self.adding.is_some() {
             self.kind_list()
@@ -397,7 +405,7 @@ impl App {
                         .on_exit(Msg::Edge(0))
                 }
             };
-            let head = container(text("Chapters").size(13).color(MUTED)).padding([12, 22]);
+            let head = container(text("Chapters").size(13).color(colours.soft)).padding([12, 22]);
             column![
                 edge(-1)(head.width(Fill).into()),
                 scrollable(self.rows(open)).id("chapters").height(Fill),
@@ -408,11 +416,12 @@ impl App {
             container(list)
                 .width(236)
                 .height(Fill)
-                .style(|_| container::background(LIST))
+                .style(move |_| container::background(colours.list))
                 .into(),
         )
     }
     fn rows<'a>(&'a self, open: &'a OpenBook) -> Element<'a, Msg> {
+        let colours = self.paint();
         let focus = self.focused_control();
         let in_list = focus.as_ref().is_some_and(shelf::in_list);
         let may_change = self.may_arrange();
@@ -438,16 +447,16 @@ impl App {
                     .clip(true)
             };
             let strong = match () {
-                () if held => FAINT,
-                () if now => WINE,
-                () => INK,
+                () if held => colours.faint,
+                () if now => colours.accent,
+                () => colours.ink,
             };
             let label = column![
                 line(entry.label(), 15., strong),
                 line(
                     entry.preview().into(),
                     13.,
-                    if held { FAINT } else { MUTED }
+                    if held { colours.faint } else { colours.soft }
                 )
             ]
             .spacing(2);
@@ -457,10 +466,15 @@ impl App {
                 .padding([7, 10])
                 .on_press(Msg::OpenChapter(entry.id.clone()))
                 .style(move |_, status| button::Style {
-                    background: (now || status == button::Status::Hovered).then(|| NOW.into()),
-                    border: iced::border::color(if focused { INK } else { Color::TRANSPARENT })
-                        .width(2)
-                        .rounded(4),
+                    background: (now || status == button::Status::Hovered)
+                        .then(|| colours.now.into()),
+                    border: iced::border::color(if focused {
+                        colours.ink
+                    } else {
+                        Color::TRANSPARENT
+                    })
+                    .width(2)
+                    .rounded(4),
                     ..Default::default()
                 });
             let indent = if in_part && !part { 14. } else { 0. };
@@ -497,6 +511,7 @@ impl App {
     // The space after an entry, or before the first: a faint +, or the line that
     // shows where a dragged entry goes.
     fn gap(&self, entry: Option<&Entry>, focus: Option<&Msg>) -> Element<'_, Msg> {
+        let colours = self.paint();
         let after = entry.map(|entry| entry.id.clone());
         let focused = matches!(focus, Some(Msg::AddAt(known)) if *known == after);
         let drag = self.drag.as_ref().filter(|drag| drag.moving);
@@ -504,7 +519,7 @@ impl App {
         let row = format!("+{}", after.as_deref().unwrap_or_default());
         let inside: Element<'_, Msg> = if spot.is_some_and(|(_, known)| *known == after) {
             let line = space().width(Fill).height(3);
-            let line = container(line).style(|_| container::background(WINE));
+            let line = container(line).style(move |_| container::background(colours.accent));
             container(line).center_y(GAP).into()
         } else if drag.is_some() {
             space().width(Fill).height(GAP).into()
@@ -518,11 +533,19 @@ impl App {
                 .style(move |_, status| {
                     let hovered = status == button::Status::Hovered;
                     button::Style {
-                        background: hovered.then(|| NOW.into()),
-                        text_color: if hovered || focused { INK } else { FAINT },
-                        border: iced::border::color(if focused { INK } else { Color::TRANSPARENT })
-                            .width(2)
-                            .rounded(4),
+                        background: hovered.then(|| colours.now.into()),
+                        text_color: if hovered || focused {
+                            colours.ink
+                        } else {
+                            colours.faint
+                        },
+                        border: iced::border::color(if focused {
+                            colours.ink
+                        } else {
+                            Color::TRANSPARENT
+                        })
+                        .width(2)
+                        .rounded(4),
                         ..Default::default()
                     }
                 })
@@ -539,21 +562,30 @@ impl App {
     }
     // The eleven kinds, in place of the chapters while one is being added.
     fn kind_list(&self) -> iced::widget::Column<'_, Msg> {
+        let colours = self.paint();
         let focus = self.focused_control();
         let choices = self.controls();
         let place = self.adding.as_ref().and_then(Option::as_ref);
         let place = self.place_name(place.map(|id| &id[..]));
         let row = |label: &'static str, msg: Option<Msg>, focused: bool| {
-            let color = if msg.is_some() { INK } else { FAINT };
+            let color = if msg.is_some() {
+                colours.ink
+            } else {
+                colours.faint
+            };
             let row = button(text(label).size(15).color(color))
                 .width(Fill)
                 .padding([5, 10])
                 .on_press_maybe(msg)
                 .style(move |_, status| button::Style {
-                    background: (status == button::Status::Hovered).then(|| NOW.into()),
-                    border: iced::border::color(if focused { INK } else { Color::TRANSPARENT })
-                        .width(2)
-                        .rounded(4),
+                    background: (status == button::Status::Hovered).then(|| colours.now.into()),
+                    border: iced::border::color(if focused {
+                        colours.ink
+                    } else {
+                        Color::TRANSPARENT
+                    })
+                    .width(2)
+                    .rounded(4),
                     ..Default::default()
                 });
             let row = container(row);
@@ -569,7 +601,7 @@ impl App {
             .push(row("Cancel", Some(Msg::AddCancel), cancel))
             .padding([0, 12]);
         let font = label_font(&place);
-        let head = text(place).font(font).size(13).color(MUTED);
+        let head = text(place).font(font).size(13).color(colours.soft);
         column![
             container(head).padding([12, 22]),
             scrollable(rows).id("chapters").height(Fill)
