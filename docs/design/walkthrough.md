@@ -50,8 +50,40 @@ Labels approved on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Ni
 ### Not covered by T2
 
 - Changing the kind of an existing chapter, deleting a chapter, and restarting numbers at each part. NEO supports all three.
-- Notes and Darlings are shown but unavailable until T3.
+- Notes and Darlings, added in T3.
 - The menus are drawn in the page. The Rust app will use its own native controls.
+
+## T3 · Notes, Darlings and Snapshots
+
+| Route | Case | Try this | Expected |
+|---|---|---|---|
+| [`#notes`](studio.html#notes) | W4. Chapter and book notes | Type, switch pages, come back, press Ctrl+Z | Text and caret are kept. Undo affects this page only. |
+| [`#manuscript`](studio.html#manuscript) | W5. Set a passage aside | Select a paragraph and press Ctrl+Shift+D, or drag it to Darlings. Then Restore. | It leaves the page and returns to the same place. |
+| [`#darlings`](studio.html#darlings), [`#darlings-empty`](studio.html#darlings-empty) | W5. Darlings, with and without passages | Delete forever | It asks first. Ctrl+Z brings the passage back. |
+| [`#darling-error`](studio.html#darling-error) | W5. Darlings cannot be saved | Ctrl+Shift+D twice | The first try leaves the page unchanged. The second works. |
+| [`#origin-gone`](studio.html#origin-gone) | W5. Original place gone, or its wording repeated | Restore the second and third Darlings | It asks where, and shows the place first. |
+| [`#snapshots`](studio.html#snapshots) | W6. Snapshot list | Choose one, then Restore This Chapter. Press Ctrl+S after a change. | The question names what will change. Ctrl+S adds a snapshot. |
+| [`#restore-error`](studio.html#restore-error) | W6. Safety snapshot fails | Restore Whole Book, Restore, then Retry | The failure changes nothing. Retry restores. Ctrl+Z reverses it. |
+
+[`#origin-gone-ask`](studio.html#origin-gone-ask) and [`#restore-error-ask`](studio.html#restore-error-ask) open directly on the questions.
+
+Evidence: [notes](t3-notes.png), [Darlings](t3-darlings.png), [empty Darlings](t3-darlings-empty.png), [choosing a place](t3-origin-gone.png), [snapshot, compact](t3-snapshot.png), [snapshot, wide](t3-snapshots-wide.png), [failed safety snapshot](t3-restore-failed.png) and the [results](review.md#t3-walkthrough-results--23-december-2026).
+
+### Choices made while building T3
+
+These fill gaps in the approved description. The writer has not reviewed them separately.
+
+- Restoring one chapter also brings back its old title. NEO keeps the current title.
+- Restoring one chapter keeps sections added to it later. Restoring the whole book removes their writing and keeps only their titles and summaries. The safety snapshot holds the writing.
+- Notes stay reachable when their chapter becomes a section or leaves the book.
+- Snapshots also store Outline summaries. They are used only when a chapter returns to the book, so its summary returns too.
+
+Labels awaiting approval: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.
+
+### Not covered by T3
+
+- Deleting snapshots, the 30-day cleanup, daily ZIP backups, notes edited on two devices, placeholders beside Notes, and where snapshots of linked text files are kept.
+- Turning chapter notes on or off belongs to T4.
 
 ## Choices made while building T1
 

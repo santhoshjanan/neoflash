@@ -13,13 +13,19 @@
 </div>
 <div id="edge" aria-hidden="true"></div>
 <aside id="chapters" class="chrome" aria-label="Chapters">
- <div class="paneHead"><h2>Chapters</h2><button id="pin" aria-pressed="false">Keep open</button></div>
+ <div class="paneHead"><h2 id="listTitle">Chapters</h2><button id="pin" aria-pressed="false">Keep open</button></div>
  <div id="list"></div>
 </aside>
 <main id="desk">
  <article id="manuscript" class="page" aria-label="Manuscript"></article>
+ <article id="notes" class="page" aria-label="Notes" hidden></article>
  <article id="outline" class="page" aria-label="Outline" hidden></article>
+ <article id="darlings" class="page" aria-label="Darlings" tabindex="-1" hidden></article>
 </main>
+<aside id="snaps" class="chrome" aria-label="Snapshots" tabindex="-1">
+ <div class="paneHead"><h2>Snapshots</h2></div>
+ <div id="snapList"></div>
+</aside>
 <div id="toast" role="status"></div>
 <footer>
  <nav id="tabs" class="chrome" aria-label="Book views"></nav>

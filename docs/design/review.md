@@ -135,7 +135,7 @@ Mockup only, before any T3 edits. Built-in browser at 780 × 600. NEO behavior w
 - NEO's automatic snapshots go after 30 days. Ones the writer takes stay until deleted.
 - Chapter notes are off by default. A page that already has notes stays reachable (`app/nav.js` notesPageOk).
 
-## T3 proposed design · awaiting approval
+## T3 approved design · 23 December 2026
 
 **Notes (W4)**
 
@@ -166,3 +166,28 @@ Mockup only, before any T3 edits. Built-in browser at 780 × 600. NEO behavior w
 **Differences from NEO** Asking where a Darling should go, refusing selections across chapters, confirming Delete forever and both restores, and Ctrl+S saving as well as taking a snapshot.
 
 **Left for later** Deleting snapshots, the 30-day cleanup, daily ZIP backups, notes edited on two devices, the side panel of placeholders beside Notes, and where snapshots of linked text files are kept.
+
+## T3 walkthrough results · 23 December 2026
+
+Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at 780 × 600 and 1120 × 800. Routes are listed in [the walkthrough](walkthrough.md#t3--notes-darlings-and-snapshots).
+
+| Case | Result |
+|---|---|
+| Switch notes pages with unsaved typing, then undo | Pass. Each page keeps its text, caret and undo. Story undo leaves notes alone. |
+| Notes and the word count | Pass. The count does not change. |
+| Move two paragraphs, one in Malayalam, to Darlings and back | Pass. The chapter returns character for character. |
+| Move part of a sentence, and a whole chapter's text | Pass, same check |
+| Darlings cannot be saved | Pass. The page does not change. |
+| Selection across chapters, in a title, or empty | Pass. Refused with a message. |
+| Original chapter gone, or wording repeated | Pass. Asks for a place and previews it. Cancel keeps the Darling. The passage lands once. |
+| Chapter cannot be saved during a restore | Pass. The passage stays in Darlings only. |
+| Delete forever, then undo | Pass. Asks first. |
+| Safety snapshot fails, then Retry | Pass. Nothing changes on failure and the current wording stays visible. |
+| Restore the whole book, undo, then restore from the safety snapshot | Pass. Both return the exact book. Notes, summaries and Darlings are kept. |
+| Restore one chapter after sections were moved or joined | Pass after a fix. No writing or entry is lost or duplicated. |
+| Ctrl+S with a failed save, a change, and no change | Pass. No snapshot, one snapshot, no snapshot. |
+| T2 checks: insert, reorder, Outline keys, undo, failed save, 0 px movement | Pass |
+
+Found and fixed while rehearsing: restoring one chapter emptied a chapter that had since been joined into it, and the question did not mention sections that would move.
+
+Not tested: dragging with a real mouse (the drop was simulated), a real input method, 150% system scaling, a screen reader and native behavior. Snapshots and saving are simulated in the page.
