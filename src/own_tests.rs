@@ -108,3 +108,129 @@ fn a_failed_start_leaves_nothing_listed() {
         "{reason}"
     );
 }
+#[test]
+fn a_new_book_reads_as_a_neo_book_with_one_empty_chapter() {
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(desk.path()).unwrap();
+    let mut seed = crate::neo::json(&dir, "library.json").unwrap();
+    seed["authorName"] = "അനു".into();
+    seed["mine"] = 7.into();
+    fs::write(dir.join("library.json"), seed.to_string()).unwrap();
+    let id = new_book(&dir).unwrap();
+    let parts: Vec<_> = id.split('-').collect();
+    assert!(
+        parts.len() == 3 && parts[0] == "book" && parts[2].len() == 5,
+        "{id}"
+    );
+    assert_eq!(
+        names(&dir.join(&id)),
+        [
+            "book.json",
+            "chapters",
+            "darlings.json",
+            "notes.html",
+            "outline.html",
+            "stickies.json"
+        ]
+    );
+    let meta = crate::neo::json(&dir.join(&id), "book.json").unwrap();
+    assert_eq!(meta["id"], id.as_str());
+    assert_eq!(meta["title"], "Untitled");
+    assert_eq!(meta["author"], "അനു");
+    let created = meta["created"].as_str().unwrap();
+    assert!(created.len() == 24 && created.ends_with('Z'), "{created}");
+    let mut book = crate::chapters::Book::open(&dir, &id).unwrap();
+    assert_eq!(book.entries.len(), 1);
+    assert_eq!(
+        (book.entries[0].name.as_str(), book.words()),
+        ("Chapter 1", 0)
+    );
+    assert!(book.may_change());
+    let first = book.entries[0].id.clone();
+    assert_eq!(book.chapter(&first).unwrap().text(), "");
+    let after = crate::neo::json(&dir, "library.json").unwrap();
+    assert_eq!(after["shelves"][0]["bookIds"], serde_json::json!([id]));
+    assert_eq!(after["mine"], 7);
+}
+#[test]
+fn two_new_books_never_share_a_folder() {
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(desk.path()).unwrap();
+    let (one, two) = (new_book(&dir).unwrap(), new_book(&dir).unwrap());
+    assert_ne!(one, two);
+    let listed = crate::neo::json(&dir, "library.json").unwrap();
+    assert_eq!(
+        listed["shelves"][0]["bookIds"],
+        serde_json::json!([one, two])
+    );
+}
+#[test]
+fn a_library_without_a_shelf_is_given_one() {
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(desk.path()).unwrap();
+    fs::write(dir.join("library.json"), "{}").unwrap();
+    let id = new_book(&dir).unwrap();
+    let listed = crate::neo::json(&dir, "library.json").unwrap();
+    assert_eq!(listed["shelves"][0]["bookIds"], serde_json::json!([id]));
+    assert_eq!(listed["shelves"][0]["name"], "Works in Progress");
+}
+#[test]
+fn a_failed_write_leaves_no_book() {
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(desk.path()).unwrap();
+    let list = dir.join("library.json");
+    let mut rights = fs::metadata(&list).unwrap().permissions();
+    rights.set_readonly(true);
+    fs::set_permissions(&list, rights.clone()).unwrap();
+    let before = files(&dir);
+    let reason = new_book(&dir).unwrap_err();
+    #[allow(clippy::permissions_set_readonly_false)]
+    rights.set_readonly(false);
+    fs::set_permissions(&list, rights).unwrap();
+    assert!(
+        reason.starts_with("NeoFlash could not make the book · "),
+        "{reason}"
+    );
+    assert_eq!(files(&dir), before);
+}
+#[test]
+fn the_date_is_written_as_neo_writes_it() {
+    assert_eq!(super::moment(0), "1970-01-01T00:00:00.000Z");
+    assert_eq!(super::moment(951_827_696_007), "2000-02-29T12:34:56.007Z");
+    assert_eq!(super::moment(1_798_761_599_999), "2026-12-31T23:59:59.999Z");
+}
+#[test]
+fn a_damaged_list_makes_no_book() {
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(desk.path()).unwrap();
+    fs::write(dir.join("library.json"), "not a list").unwrap();
+    let before = files(&dir);
+    assert!(new_book(&dir).unwrap_err().contains("could not be read"));
+    assert_eq!(files(&dir), before);
+}
+#[test]
+fn a_shelf_without_a_book_list_is_given_one() {
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(desk.path()).unwrap();
+    fs::write(dir.join("library.json"), r#"{"shelves":[{"name":"Mine"}]}"#).unwrap();
+    let id = new_book(&dir).unwrap();
+    let listed = crate::neo::json(&dir, "library.json").unwrap();
+    assert_eq!(listed["shelves"][0]["bookIds"], serde_json::json!([id]));
+}
+// Another program holds the list, so it cannot be replaced.
+#[cfg(windows)]
+#[test]
+fn a_book_that_cannot_be_listed_is_taken_away_again() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(desk.path()).unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(dir.join("library.json"))
+        .unwrap();
+    let before = names(&dir);
+    assert!(new_book(&dir).is_err());
+    assert_eq!(names(&dir), before);
+    drop(held);
+}

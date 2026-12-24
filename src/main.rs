@@ -210,6 +210,8 @@ struct App {
     notice: Option<&'static str>,
     indic: &'static str,
     settings_dir: Option<std::path::PathBuf>,
+    // NeoFlash's folder, where its own library is. Without one, New makes a draft.
+    own_home: Option<PathBuf>,
     // The place last written down, so that it is written only when it changes.
     kept: Option<Spot>,
     // Frames still to draw before the page is scrolled to its caret.
@@ -267,6 +269,7 @@ impl Default for App {
             font: ENGLISH[0],
             indic: INDIC[0],
             settings_dir: None,
+            own_home: None,
             kept: None,
             reveal: 0,
             window: None,
@@ -339,6 +342,11 @@ impl App {
                     Self::detached(dir.as_deref().ok())
                 })
         };
+        let mut app = app;
+        // Tests name their own folder, so that they never reach the writer's.
+        if !cfg!(test) {
+            app.own_home = import::home().ok();
+        }
         let ready = app.settle();
         (app, ready)
     }
@@ -652,6 +660,7 @@ impl App {
         match msg {
             Msg::Wake => return self.tick(Instant::now()),
             Msg::Close => return iced::exit(),
+            Msg::New if self.own_home.is_some() => self.new_book(),
             Msg::New | Msg::Sample => {
                 self.clear_checkpoint();
                 self.history.clear();

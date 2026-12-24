@@ -154,15 +154,16 @@ fn base36(mut n: u128) -> String {
     }
     out.iter().rev().map(|c| char::from(*c)).collect()
 }
-// The time and four more letters, as NEO names a new chapter.
+// The kind, the time and a few more letters, as NEO names its chapters and books.
+pub fn id(kind: &str, millis: u128, letters: u32) -> String {
+    let random = std::hash::RandomState::new().build_hasher().finish();
+    let tail = base36(u128::from(random % 36_u64.pow(letters)));
+    let width = letters as usize;
+    format!("{kind}-{}-{tail:0>width$}", base36(millis))
+}
 fn new_id() -> String {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    let random = std::hash::RandomState::new().build_hasher().finish();
-    let time = base36(now.unwrap_or_default().as_millis());
-    format!(
-        "ch-{time}-{:0>4}",
-        base36(u128::from(random % 36_u64.pow(4)))
-    )
+    id("ch", now.unwrap_or_default().as_millis(), 4)
 }
 
 impl Book {

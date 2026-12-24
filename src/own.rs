@@ -1,15 +1,12 @@
 // NeoFlash's own library, in NEO's format, where new books go.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "New book calls this in Task 23")
-)]
+use crate::{chapters, import, markup::Chapter, neo, recovery};
+use serde_json::{Value, json};
 use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
-
-use crate::{import, neo, recovery};
 
 pub const FOLDER: &str = "My Library";
 
@@ -52,6 +49,112 @@ fn make(home: &Path, last: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<(
     import::mark(staging.path())?;
     last(staging.path())?;
     fs::rename(staging.path(), home.join(FOLDER))
+}
+// A new book with one empty chapter, listed on the first shelf. Returns its ID.
+pub fn new_book(library: &Path) -> Result<String, String> {
+    add(library).map_err(|error| format!("NeoFlash could not make the book · {error}"))
+}
+// The book is built aside, renamed into place, and only then listed.
+fn add(library: &Path) -> io::Result<String> {
+    let list = library.join("library.json");
+    let mut seed = neo::json(library, "library.json")
+        .filter(Value::is_object)
+        .ok_or_else(|| io::Error::other("The library’s list could not be read."))?;
+    if fs::metadata(&list)?.permissions().readonly() {
+        return Err(io::Error::other("The library’s list is read-only."));
+    }
+    let author = neo::trimmed(&seed["authorName"]).unwrap_or_else(|| "Anonymous".into());
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    let id = chapters::id("book", now.as_millis(), 5);
+    let chapter = chapters::id("ch", now.as_millis(), 4);
+    let when = moment(now.as_millis());
+    let meta = json!({
+        "id": id,
+        "title": "Untitled",
+        "subtitle": "",
+        "series": "",
+        "author": author,
+        "wordGoal": 0,
+        "created": when,
+        "modified": when,
+        "chapterOrder": [chapter],
+        "tabNames": { "notes": "Notes", "outline": "Outline" }
+    });
+    let staging = tempfile::Builder::new()
+        .prefix(".neoflash-book-")
+        .tempdir_in(library)?;
+    let chapters = staging.path().join("chapters");
+    fs::create_dir(&chapters)?;
+    let page = Chapter::blank("").html();
+    put(&chapters.join(format!("{chapter}.html")), page.as_bytes())?;
+    for (name, data) in [
+        ("notes.html", ""),
+        ("outline.html", ""),
+        ("darlings.json", "[]"),
+        ("stickies.json", "[]"),
+    ] {
+        put(&staging.path().join(name), data.as_bytes())?;
+    }
+    put(
+        &staging.path().join("book.json"),
+        &serde_json::to_vec_pretty(&meta)?,
+    )?;
+    let dir = library.join(&id);
+    fs::rename(staging.path(), &dir)?;
+    shelve(&mut seed, &id);
+    let listed = serde_json::to_vec_pretty(&seed)
+        .map_err(io::Error::from)
+        .and_then(|data| put(&list, &data));
+    if let Err(error) = listed {
+        // Nothing lists it, and nobody has written in it.
+        let _ = fs::remove_dir_all(&dir);
+        return Err(error);
+    }
+    Ok(id)
+}
+// On the first shelf, as NEO places a new book.
+fn shelve(seed: &mut Value, id: &str) {
+    if !seed["shelves"]
+        .as_array()
+        .is_some_and(|all| !all.is_empty())
+    {
+        seed["shelves"] = json!([{ "id": "shelf-1", "name": "Works in Progress", "bookIds": [] }]);
+    }
+    let books = &mut seed["shelves"][0]["bookIds"];
+    if !books.is_array() {
+        *books = json!([]);
+    }
+    if let Some(books) = books.as_array_mut() {
+        books.push(id.into());
+    }
+}
+fn put(path: &Path, data: &[u8]) -> io::Result<()> {
+    import::held(|| recovery::replace(path, |file| file.write_all(data)))
+}
+// The time as NEO writes it: 2026-07-12T14:03:05.123Z.
+fn moment(millis: u128) -> String {
+    let seconds = (millis / 1000) as u64;
+    let (year, month, day) = date(seconds / 86_400);
+    let (hour, minute, second) = (seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
+    let millis = millis % 1000;
+    format!("{year}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
+}
+// Days since 1970 as a calendar date.
+fn date(days: u64) -> (u64, u64, u64) {
+    let days = days + 719_468;
+    let (era, of_era) = (days / 146_097, days % 146_097);
+    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let shifted = (5 * of_year + 2) / 153;
+    let day = of_year - (153 * shifted + 2) / 5 + 1;
+    let month = if shifted < 10 {
+        shifted + 3
+    } else {
+        shifted - 9
+    };
+    (year + era * 400 + u64::from(month <= 2), month, day)
 }
 #[cfg(test)]
 #[path = "own_tests.rs"]

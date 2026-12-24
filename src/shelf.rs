@@ -275,6 +275,42 @@ impl App {
         self.clear_checkpoint();
         self.enter_page();
     }
+    // Makes a book in NeoFlash's own library and opens it. A draft that was
+    // given up is only cleared once the book is there.
+    pub fn new_book(&mut self) {
+        let Some(home) = &self.own_home else {
+            return;
+        };
+        let made = own::ensure(home).and_then(|dir| {
+            let folder = own::new_book(&dir)?;
+            Ok((dir, folder))
+        });
+        let (dir, folder) = match made {
+            Ok(made) => made,
+            Err(why) => {
+                self.ask = Some(Ask::Problem(why));
+                self.focus = Some(0);
+                return;
+            }
+        };
+        match self.library.add_copy(&dir) {
+            Ok(id) => {
+                self.save_list();
+                self.clear_checkpoint();
+                self.dirty = false;
+                self.open_copied(id, &folder);
+            }
+            Err(error) => {
+                self.ask = Some(Ask::Problem(error.to_string()));
+                self.focus = Some(0);
+            }
+        }
+    }
+    // Whether this shelf is NeoFlash's own library.
+    fn is_own(&self, id: BookId) -> bool {
+        let own = self.own_home.as_ref().map(|home| home.join(own::FOLDER));
+        own.is_some_and(|own| self.library.path(id) == Some(own.as_path()))
+    }
     pub fn open_copied(&mut self, id: BookId, folder: &str) {
         if self.dirty {
             return self.request_shelf();
@@ -857,7 +893,12 @@ impl App {
         .spacing(24)
         .max_width(1010);
         for (id, found) in &self.copies {
-            let origin = Some(self.library.title(*id));
+            let title = self.library.title(*id);
+            let origin = Some(if self.is_own(*id) {
+                title
+            } else {
+                format!("Working copy · {title}")
+            });
             let Some(found) = found else {
                 let gone = self.rack(choices.by_ref().take(1), focus);
                 body = body.push(gone);
@@ -1165,7 +1206,7 @@ fn shelf_label<'a>(name: &str, books: usize, origin: Option<String>) -> Element<
     let name = text(name.to_owned())
         .font(Font::with_name(if indic { "Rachana" } else { "Georgia" }))
         .size(23);
-    let origin = origin.map(|from| quiet(format!("Working copy · {from}")));
+    let origin = origin.map(quiet);
     row![name, quiet(count), origin]
         .spacing(13)
         .align_y(iced::Center)

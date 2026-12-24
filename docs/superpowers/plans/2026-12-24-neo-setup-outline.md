@@ -73,8 +73,15 @@ Built on 24 December 2026 as `src/own.rs`. All five tests were seen failing, the
 
 **Rules** The folder gets what NEO's `book:create` writes (`book.json`, `notes.html`, `outline.html`, `darlings.json`, `stickies.json`, `chapters/`) and one empty chapter. It is built under a temporary name, renamed, and only then listed in `library.json`.
 
-- [ ] Failing tests: `a_new_book_reads_as_a_neo_book_with_one_empty_chapter`, `new_book_opens_on_its_first_chapter`, `a_failed_write_lists_no_book`, `two_new_books_never_share_a_folder`, `ctrl_n_asks_about_unsaved_work_first`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `a_new_book_reads_as_a_neo_book_with_one_empty_chapter`, `new_book_opens_on_its_first_chapter`, `a_failed_write_lists_no_book`, `two_new_books_never_share_a_folder`, `ctrl_n_asks_about_unsaved_work_first`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Decided while building, as the writer asked on 2026-12-24 to continue without approvals:
+
+- The Bookshelf calls NeoFlash’s own library "My Library".
+- A new book is named "Untitled".
+- New makes a text draft only when NeoFlash cannot find the home folder.
+- New messages: "… is not a NeoFlash library. Nothing was changed.", "NeoFlash could not make its library · …" and "NeoFlash could not make the book · …".
 
 ### Task 24: The book's title and author
 

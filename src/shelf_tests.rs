@@ -768,3 +768,53 @@ fn the_shelf_scrolls_only_as_far_as_the_focus_needs() {
         Some(600. - ABOVE)
     );
 }
+
+fn with_home(desk: &Desk) -> App {
+    let mut app = desk.launch();
+    app.own_home = Some(desk.root.path().join("NeoFlash"));
+    app
+}
+#[test]
+fn new_book_opens_on_its_first_chapter() {
+    let desk = Desk::new();
+    let mut app = with_home(&desk);
+    let _ = app.update(Msg::New);
+    assert!(app.screen == Screen::Page && app.ask.is_none());
+    assert_eq!(app.book.as_ref().unwrap().book.entries.len(), 1);
+    assert!(app.writing());
+    type_in(&mut app, "First words");
+    let _ = app.update(Msg::Save);
+    let _ = app.update(Msg::Shelf);
+    let books = labels(&app);
+    assert!(books.contains(&"Untitled".to_owned()), "{books:?}");
+    // It is still there, and open, after a restart.
+    let app = desk_relaunch(&desk, app);
+    assert_eq!(app.editor.text(), "First words");
+}
+#[test]
+fn a_book_that_cannot_be_made_says_why_and_lists_nothing() {
+    let desk = Desk::new();
+    let mut app = with_home(&desk);
+    desk.file("NeoFlash/My Library", "in the way");
+    type_in(&mut app, "kept");
+    let _ = app.update_with_confirmation(Msg::New, || true);
+    assert!(matches!(&app.ask, Some(Ask::Problem(why)) if why.contains("not a NeoFlash library")));
+    assert_eq!(app.library.copies().count(), 0);
+    assert_eq!(app.editor.text(), "kept");
+}
+#[test]
+fn ctrl_n_asks_about_unsaved_work_first() {
+    let desk = Desk::new();
+    let mut app = with_home(&desk);
+    type_in(&mut app, "unsaved");
+    app.dirty = true;
+    app.store = None;
+    let mut asked = false;
+    let _ = app.update_with_confirmation(Msg::New, || {
+        asked = true;
+        false
+    });
+    assert!(asked && app.book.is_none());
+    assert_eq!(app.editor.text(), "unsaved");
+    assert!(!desk.root.path().join("NeoFlash").exists());
+}
