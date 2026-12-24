@@ -790,7 +790,12 @@ impl Chapter {
             None => Enter::Line,
         };
         if para.kind == Kind::Break {
-            Enter::Nothing
+            // Under a last break there would be no line to write in.
+            if i + 1 == self.paras.len() && byte == BREAK {
+                Enter::Line
+            } else {
+                Enter::Nothing
+            }
         } else if para.is_verse() {
             if para.is_blank() {
                 Enter::Plain
@@ -885,6 +890,17 @@ impl Chapter {
         self.settle();
         let again = Self::parse(&self.html())?;
         (again.text() == self.text()).then_some(self)
+    }
+    // The memory this needs beside another version of the same chapter.
+    pub fn weight(&self, beside: Option<&Self>) -> usize {
+        let beside = beside.map_or(&[][..], |other| &other.paras);
+        let shared: std::collections::HashSet<_> = beside.iter().map(Rc::as_ptr).collect();
+        let own = self
+            .paras
+            .iter()
+            .filter(|p| !shared.contains(&Rc::as_ptr(p)));
+        let size = |p: &Rc<Para>| 2 * p.text.len() + p.source.as_ref().map_or(0, String::len);
+        self.paras.len() * size_of::<Rc<Para>>() + own.map(size).sum::<usize>()
     }
     // How most of the prose is set, and None when there is none.
     pub fn alignment(&self) -> Option<&'static str> {

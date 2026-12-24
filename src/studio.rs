@@ -18,11 +18,17 @@ pub struct OpenBook {
     // What the chapter's file holds, as far as this window knows.
     saved: String,
     // Why the page cannot be written, as the status shows it.
-    why: Option<String>,
+    pub why: Option<String>,
     // Other chapters opened since the book was, with their undo history.
-    visited: BTreeMap<String, Editor>,
+    pub visited: BTreeMap<String, Editor>,
 }
 impl OpenBook {
+    // A chapter whose last change is not in its file yet.
+    pub fn show_unsaved(&mut self, id: &str, saved: String) {
+        self.current = id.into();
+        self.saved = saved;
+        self.why = None;
+    }
     pub fn why(&self) -> Option<&str> {
         self.why.as_deref()
     }
@@ -33,6 +39,11 @@ pub struct Lost {
     folder: String,
     id: String,
     before: String,
+}
+impl Lost {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
 }
 
 impl App {
@@ -89,7 +100,8 @@ impl App {
     // Puts other text on the page, drawn from its first line.
     pub fn turn(&mut self, editor: Editor) -> Editor {
         self.pages += 1;
-        self.refused = false;
+        self.refused = None;
+        self.run = 0;
         self.failed = None;
         std::mem::replace(&mut self.editor, editor)
     }
@@ -128,6 +140,9 @@ impl App {
         // Coming back to the same book keeps its place and its undo history.
         let same = |open: &OpenBook| open.owner == owner && open.folder == folder;
         let before = self.book.take().filter(same);
+        let history = std::mem::take(&mut self.history);
+        let fits = |o: &OpenBook| book.is_still(&o.book, history.chapters());
+        let history = before.as_ref().is_some_and(fits).then_some(history);
         let (mut visited, mut place) = (BTreeMap::new(), None);
         if let Some(mut open) = before {
             visited = std::mem::take(&mut open.visited);
@@ -139,6 +154,7 @@ impl App {
         }
         let place = place.or_else(|| book.start());
         self.show(Document::default());
+        self.history = history.unwrap_or_default();
         self.book = Some(OpenBook {
             owner,
             dir: dir.to_owned(),
@@ -169,13 +185,26 @@ impl App {
             self.load(id, (0, 0));
         }
     }
-    fn load(&mut self, id: &str, place: (usize, usize)) {
+    // Reads a chapter. Undo ends when another program changed it.
+    pub fn fetch(&mut self, id: &str) -> Result<Chapter, (Reason, String)> {
+        let Some(open) = &mut self.book else {
+            return Err((Reason::Unreadable, String::new()));
+        };
+        let known = open.book.file_of(id).map(str::to_owned);
+        let chapter = open.book.chapter(id);
+        if known.is_some_and(|known| !open.book.holds(id, &known)) {
+            self.history.clear();
+        }
+        chapter
+    }
+    pub fn load(&mut self, id: &str, place: (usize, usize)) {
+        let chapter = self.fetch(id);
         let Some(open) = &mut self.book else {
             return;
         };
         open.current = id.into();
         let known = open.visited.remove(id);
-        let editor = match open.book.chapter(id) {
+        let editor = match chapter {
             Ok(chapter) => {
                 open.why = None;
                 open.saved = chapter.html();

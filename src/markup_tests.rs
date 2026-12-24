@@ -586,6 +586,11 @@ fn enter_on_a_break_or_in_poetry_follows_neo() {
     for column in [0, 3] {
         assert_eq!(pause.enter((1, column), 1), Enter::Nothing);
     }
+    let last = read(PAUSE);
+    assert_eq!(
+        (last.enter((0, 3), 1), last.enter((0, 0), 1)),
+        (Enter::Line, Enter::Nothing)
+    );
     let poem = "<p>a</p><p class=\"poetry\">b</p><p class=\"poetry\"><br></p>";
     let chapter = read(poem);
     assert_eq!(chapter.enter((1, 0), 3), Enter::Line);

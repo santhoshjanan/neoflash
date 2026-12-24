@@ -445,10 +445,10 @@ impl History {
 
 **Rules:** Each edit that is one undo step today stays one. The history keeps up to 1,000 steps and 8 MB of text, counting only paragraphs that a step does not share with its neighbour. Undoing a step of typing only changes the page, and autosave follows. Undoing a step with list edits first saves the chapter on the page, then calls `arrange`. If that fails, nothing moves and the step stays where it was. Undo and Redo open the step's chapter and place the caret.
 
-- [ ] **Step 1: Write the failing tests.** `undo_all_then_redo_all_returns_both_states` (500 seeded edits, splits, joins, moves, additions and titles against a plain `Vec<(String, String)>`, with files, list and page compared at both ends, and the seed printed on failure), `undo_opens_the_chapter_it_changes`, `an_undo_that_cannot_be_saved_changes_nothing`, `a_new_edit_ends_redo`, `changes_elsewhere_clear_the_history`, `the_history_stays_within_its_limits`, `text_files_keep_their_own_undo`.
-- [ ] **Step 2: Run them.** `cargo test --release --locked history::`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Add `history` to the 95% rule. Expected: all pass, then `./check.ps1` passes.
-- [ ] **Step 4: Commit** "Undo typing and structure together".
+- [x] **Step 1: Write the failing tests.** `undo_all_then_redo_all_returns_both_states` (500 seeded edits, splits, joins, moves, additions and titles against a plain `Vec<(String, String)>`, with files, list and page compared at both ends, and the seed printed on failure), `undo_opens_the_chapter_it_changes`, `an_undo_that_cannot_be_saved_changes_nothing`, `a_new_edit_ends_redo`, `changes_elsewhere_clear_the_history`, `the_history_stays_within_its_limits`, `text_files_keep_their_own_undo`.
+- [x] **Step 2: Run them.** `cargo test --release --locked history::`. Expected: FAIL.
+- [x] **Step 3: Implement.** Add `history` to the 95% rule. Expected: all pass, then `./check.ps1` passes.
+- [x] **Step 4: Commit** "Undo typing and structure together".
 
 ### Task 11: Enter and Backspace on the page
 
@@ -460,10 +460,10 @@ impl History {
 
 **Rules:** A press counts in the run only if Enter was released after the press before it. Any other key, click, paste, undo or chapter change ends the run. While the keyboard is composing, and for the Enter that ends a composition, no press counts and no structure changes. `Composing` comes from Iced's input method events: opened with text, changed, committed or closed. A split saves through `arrange` at once and opens the new chapter with the caret at its start. Backspace with nothing selected at the first place of the chapter: an empty chapter is removed and the caret goes to the end of the one above, or to the start of the next if it was first. If the one above is empty, that one goes. Two story chapters join. A page never joins, and nothing happens under Contents. Delete at the end of a chapter does nothing, as in NEO.
 
-- [ ] **Step 1: Write the failing tests.** `three_enters_make_a_chapter_and_undo_takes_them_back` (one undo for the split, one for the break with its two Enters), `a_held_enter_only_makes_paragraphs`, `enter_that_confirms_a_word_is_never_counted`, `pages_outside_the_story_only_get_new_lines`, `backspace_at_the_start_joins_without_losing_notes`, `a_titled_or_noted_chapter_is_not_joined_and_says_why`, `an_empty_chapter_goes_and_the_caret_finds_its_place`, `a_split_that_cannot_be_saved_leaves_the_page_as_it_was`.
-- [ ] **Step 2: Run them.** `cargo test --release --locked studio::`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass.
-- [ ] **Step 4: Commit** "Start and join chapters while writing".
+- [x] **Step 1: Write the failing tests.** `three_enters_make_a_chapter_and_undo_takes_them_back` (one undo for the split, one for the break with its two Enters), `a_held_enter_only_makes_paragraphs`, `enter_that_confirms_a_word_is_never_counted`, `pages_outside_the_story_only_get_new_lines`, `backspace_at_the_start_joins_without_losing_notes`, `a_titled_or_noted_chapter_is_not_joined_and_says_why`, `an_empty_chapter_goes_and_the_caret_finds_its_place`, `a_split_that_cannot_be_saved_leaves_the_page_as_it_was`.
+- [x] **Step 2: Run them.** `cargo test --release --locked studio::`. Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass.
+- [x] **Step 4: Commit** "Start and join chapters while writing".
 
 ### Task 12: Add, move and name chapters
 

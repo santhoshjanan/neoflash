@@ -1,0 +1,110 @@
+// One undo history for a book: typing, and changes to its chapters.
+use crate::{chapters::ListEdit, markup::Chapter};
+use iced::widget::text_editor::Cursor;
+
+const STEPS: usize = 1_000;
+const BYTES: usize = 8_000_000;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Caret {
+    pub id: String,
+    // None leaves the caret where it was in that chapter.
+    pub cursor: Option<Cursor>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step {
+    // Each chapter before and after. None means that it was not in the book.
+    pub chapters: Vec<(String, Option<Chapter>, Option<Chapter>)>,
+    pub edits: Vec<ListEdit>,
+    pub back: Vec<ListEdit>,
+    pub from: Caret,
+    pub to: Caret,
+}
+impl Step {
+    pub fn turned(self) -> Self {
+        let chapters = self.chapters.into_iter();
+        Self {
+            chapters: chapters.map(|(id, a, b)| (id, b, a)).collect(),
+            edits: self.back,
+            back: self.edits,
+            from: self.to,
+            to: self.from,
+        }
+    }
+    // The memory that this step needs and its neighbours do not share.
+    fn weight(&self) -> usize {
+        let sides = |(_, a, b): &(String, Option<Chapter>, Option<Chapter>)| {
+            let one = |c: &Option<Chapter>, beside: &Option<Chapter>| {
+                c.as_ref().map_or(0, |c| c.weight(beside.as_ref()))
+            };
+            one(a, b) + one(b, a)
+        };
+        self.chapters.iter().map(sides).sum()
+    }
+}
+#[derive(Default)]
+pub struct History {
+    done: Vec<(Step, usize)>,
+    undone: Vec<(Step, usize)>,
+}
+impl History {
+    pub fn add(&mut self, step: Step) {
+        self.undone.clear();
+        let weight = step.weight();
+        self.done.push((step, weight));
+        let mut total: usize = self.done.iter().map(|(_, weight)| weight).sum();
+        let mut old = 0;
+        while self.done.len() - old > 1 && (self.done.len() - old > STEPS || total > BYTES) {
+            total -= self.done[old].1;
+            old += 1;
+        }
+        self.done.drain(..old);
+    }
+    // Makes the last step end where this one ends, so that both are undone together.
+    pub fn merge(&mut self, step: Step) {
+        let same = |last: &Step| {
+            let ids = |s: &Step| s.chapters.iter().map(|c| c.0.clone()).collect::<Vec<_>>();
+            ids(last) == ids(&step) && last.edits.len() == step.edits.len()
+        };
+        let last = self.done.pop_if(|(last, _)| same(last));
+        let Some((mut last, _)) = last else {
+            return self.add(step);
+        };
+        for (last, new) in last.chapters.iter_mut().zip(step.chapters) {
+            last.2 = new.2;
+        }
+        last.edits = step.edits;
+        last.to = step.to;
+        self.add(last);
+    }
+    pub fn can(&self, back: bool) -> bool {
+        !if back { &self.done } else { &self.undone }.is_empty()
+    }
+    // The next step to undo or redo, turned so that it can be applied.
+    pub fn next(&self, back: bool) -> Option<Step> {
+        if back {
+            self.done.last().map(|(step, _)| step.clone().turned())
+        } else {
+            self.undone.last().map(|(step, _)| step.clone())
+        }
+    }
+    // The step that next gave was applied.
+    pub fn moved(&mut self, back: bool) {
+        if back {
+            self.undone.extend(self.done.pop());
+        } else {
+            self.done.extend(self.undone.pop());
+        }
+    }
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+    // The chapters that undo or redo could change.
+    pub fn chapters(&self) -> impl Iterator<Item = &str> {
+        let steps = self.done.iter().chain(&self.undone);
+        steps.flat_map(|(step, _)| step.chapters.iter().map(|c| &c.0[..]))
+    }
+}
+#[cfg(test)]
+#[path = "history_tests.rs"]
+mod tests;

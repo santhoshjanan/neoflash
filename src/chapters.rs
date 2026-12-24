@@ -257,11 +257,9 @@ impl Book {
         Some((first.id.clone(), 0, 0))
     }
     fn refused(&self, id: &str) -> Option<Reason> {
-        let all = neo::chapters(&self.meta);
-        let contents = all.iter().any(|h| h.id == id && h.kind == "Contents");
         match self.files.get(id) {
             _ if self.closed.is_some() => self.closed,
-            _ if contents => Some(Reason::Contents),
+            _ if self.is_contents(id) => Some(Reason::Contents),
             None => Some(Reason::Unreadable),
             Some(html) if Chapter::parse(html).is_none() => Some(Reason::Unsupported),
             Some(_) => None,
@@ -405,13 +403,37 @@ impl Book {
     pub fn fresh_id(&self) -> String {
         new_id()
     }
-    fn listed(&self, id: &str) -> bool {
+    pub fn lists(&self, id: &str) -> bool {
         self.entries.iter().any(|e| e.id == id)
     }
-    // Whether another program changed which chapters there are, or their order.
-    pub fn changed_elsewhere(&self) -> bool {
-        let now = list(&self.dir).map(|(_, list)| list);
-        now.map_or(true, |now| now["chapterOrder"] != self.meta["chapterOrder"])
+    // Reads the list again. True when another program changed which chapters there
+    // are, or their order.
+    pub fn catch_up(&mut self) -> bool {
+        let Ok((_, now)) = list(&self.dir) else {
+            return false;
+        };
+        let changed = now["chapterOrder"] != self.meta["chapterOrder"];
+        if now != self.meta {
+            self.meta = now;
+            self.refresh();
+        }
+        changed
+    }
+    // Whether the book is as this older reading of it, for these chapters.
+    pub fn is_still<'a>(&self, old: &Self, mut ids: impl Iterator<Item = &'a str>) -> bool {
+        let same = |id: &str| !self.lists(id) || self.files.get(id) == old.files.get(id);
+        self.meta["chapterOrder"] == old.meta["chapterOrder"] && ids.all(same)
+    }
+    // The chapter's file as last read or written here.
+    pub fn file_of(&self, id: &str) -> Option<&str> {
+        self.files.get(id).map(|html| &html[..])
+    }
+    pub fn text(&self, id: &str) -> String {
+        self.file_of(id).map(shown).unwrap_or_default()
+    }
+    pub fn is_contents(&self, id: &str) -> bool {
+        let all = neo::chapters(&self.meta);
+        all.iter().any(|h| h.id == id && h.kind == "Contents")
     }
     // Changes chapters and the list as one step. An error means that nothing changed.
     // Files that gain words come first and files that lose words last, so a crash
@@ -427,7 +449,7 @@ impl Book {
         list(&self.dir)?;
         writable(&self.dir.join("book.json"))?;
         for (id, _) in &change.files {
-            if let Some(reason) = self.refused(id).filter(|_| self.listed(id)) {
+            if let Some(reason) = self.refused(id).filter(|_| self.lists(id)) {
                 return Err(io::Error::other(reason.to_string()));
             }
             writable(&self.file(id))?;
@@ -445,12 +467,12 @@ impl Book {
             text.chars().filter(|c| !c.is_whitespace()).collect()
         };
         let gains = |(id, html): &&(String, String)| {
-            let known = self.files.get(id).filter(|_| self.listed(id));
+            let known = self.files.get(id).filter(|_| self.lists(id));
             known.is_none_or(|known| letters(html).contains(&letters(known)))
         };
         let (first, last): (Vec<_>, Vec<_>) = change.files.iter().partition(gains);
         let (mut done, mut written) = (Arranged::default(), Vec::new());
-        let mut step = || -> io::Result<()> {
+        let step = || -> io::Result<()> {
             for (id, html) in first {
                 let before = match self.read(id) {
                     Ok(before) => Some(before),
@@ -515,8 +537,22 @@ impl Book {
         let at = self.entries.iter().position(|e| e.id == id)?;
         Some(self.entries[at.checked_sub(1)?].id.clone())
     }
-    // What brings an entry back after it is removed.
-    pub fn putting_back(&self, id: &str) -> Option<ListEdit> {
+    // The edit that takes this one back.
+    pub fn inverse(&self, edit: &ListEdit) -> Option<ListEdit> {
+        Some(match edit {
+            ListEdit::Insert { id, .. } => ListEdit::Remove { id: id.clone() },
+            ListEdit::Remove { id } => self.putting_back(id)?,
+            ListEdit::Move { id, .. } => ListEdit::Move {
+                id: id.clone(),
+                after: self.above(id),
+            },
+            ListEdit::Title { id, .. } => ListEdit::Title {
+                id: id.clone(),
+                title: self.title_of(id).into(),
+            },
+        })
+    }
+    fn putting_back(&self, id: &str) -> Option<ListEdit> {
         let all = neo::chapters(&self.meta);
         let kind = all.iter().find(|h| h.id == id)?.kind;
         let shown = |(_, name): &&(&str, &str)| *name == kind;
@@ -536,14 +572,10 @@ impl Book {
     }
     // Only an entry without words, title or notes may go.
     pub fn may_remove(&self, id: &str) -> Result<(), Obstacle> {
-        let contents = self.refused(id) == Some(Reason::Contents);
-        let html = self.files.get(id).map_or("", |html| html);
+        let empty = |html| Chapter::parse(html).is_some_and(|chapter| chapter.is_empty());
         if self.entries.len() < 2 {
             Err(Obstacle::Last)
-        } else if !contents
-            && !(self.files.contains_key(id)
-                && Chapter::parse(html).is_some_and(|chapter| chapter.is_empty()))
-        {
+        } else if !self.is_contents(id) && !self.file_of(id).is_some_and(empty) {
             let title = self.may_join(id).err().filter(|o| *o == Obstacle::Title);
             Err(title.unwrap_or(Obstacle::Words))
         } else {

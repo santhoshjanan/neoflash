@@ -1,0 +1,88 @@
+use super::*;
+
+fn page(text: &str) -> Chapter {
+    Chapter::parse(&format!("<p>{text}</p>")).unwrap()
+}
+fn typed(id: &str, before: &str, after: &str) -> Step {
+    let at = |id: &str| Caret {
+        id: id.into(),
+        cursor: None,
+    };
+    Step {
+        chapters: vec![(id.into(), Some(page(before)), Some(page(after)))],
+        edits: Vec::new(),
+        back: Vec::new(),
+        from: at(id),
+        to: at(id),
+    }
+}
+fn title(old: &str, new: &str) -> Step {
+    let edit = |title: &str| ListEdit::Title {
+        id: "a".into(),
+        title: title.into(),
+    };
+    Step {
+        chapters: Vec::new(),
+        edits: vec![edit(new)],
+        back: vec![edit(old)],
+        ..typed("a", "", "")
+    }
+}
+#[test]
+fn a_step_is_undone_and_redone_in_order() {
+    let mut all = History::default();
+    assert!(!all.can(true) && !all.can(false) && all.next(true).is_none());
+    all.add(typed("a", "", "one"));
+    all.add(title("", "One"));
+    let back = all.next(true).unwrap();
+    assert_eq!(
+        (&back.edits, &back.back),
+        (&title("", "One").back, &title("", "One").edits)
+    );
+    // Asking changes nothing until the step was really applied.
+    assert_eq!(all.next(true).unwrap(), back);
+    all.moved(true);
+    assert_eq!(all.next(true).unwrap(), typed("a", "one", ""));
+    all.moved(true);
+    assert!(!all.can(true) && all.can(false));
+    assert_eq!(all.next(false).unwrap(), typed("a", "", "one"));
+    all.moved(false);
+    assert_eq!(all.next(false).unwrap(), title("", "One"));
+    assert_eq!(all.chapters().collect::<Vec<_>>(), ["a"]);
+    all.add(typed("b", "", "x"));
+    assert!(!all.can(false), "a new edit ends redo");
+    all.clear();
+    assert!(!all.can(true));
+}
+#[test]
+fn merged_steps_are_undone_together() {
+    let mut all = History::default();
+    all.add(typed("a", "", "one"));
+    all.merge(typed("a", "one", "two"));
+    assert_eq!(all.next(true).unwrap(), typed("a", "two", ""));
+    all.merge(title("", "O"));
+    all.merge(title("O", "One"));
+    assert_eq!(all.next(true).unwrap(), title("One", ""));
+    all.merge(typed("b", "", "x"));
+    assert_eq!(all.next(true).unwrap(), typed("b", "x", ""));
+}
+#[test]
+fn the_history_stays_within_its_limits() {
+    let mut all = History::default();
+    for i in 0..1_200 {
+        all.add(typed("a", &i.to_string(), &(i + 1).to_string()));
+    }
+    assert_eq!(all.done.len(), 1_000);
+    assert_eq!(all.next(true).unwrap(), typed("a", "1200", "1199"));
+    let long = "മഴ ".repeat(300_000);
+    for _ in 0..5 {
+        all.add(typed("a", &long, ""));
+    }
+    let total: usize = all.done.iter().map(|(_, weight)| weight).sum();
+    assert!(total <= 8_000_000 && all.done.len() < 5, "{total}");
+    // What both sides share is counted once for each step, not as text.
+    let mut chapter = Chapter::parse(&format!("<p>{long}</p><p>x</p>")).unwrap();
+    let before = chapter.clone();
+    chapter.replace((1, 0), (1, 0), "y").unwrap();
+    assert!(chapter.weight(Some(&before)) < 200);
+}

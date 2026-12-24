@@ -562,13 +562,12 @@ fn a_removed_chapter_is_named_and_its_file_stays() {
 fn changes_made_elsewhere_stay() {
     let (_root, copy) = working_copy();
     let mut book = salt(&copy);
-    assert!(!book.changed_elsewhere());
+    assert!(!book.catch_up());
     let list = r#"{"title":"New","chapterOrder":["new","c2","c1","p2"],"chapterTitles":{"c1":"Theirs"},"chapterKinds":{"p2":"part"}}"#;
     put(&copy, "book-salt/book.json", list);
     put(&copy, "book-salt/chapters/new.html", "<p>New.</p>");
-    assert!(book.changed_elsewhere());
     arrange(&mut book, vec![shift("c2", Some("p2"))]);
-    assert!(!book.changed_elsewhere());
+    assert!(!book.catch_up());
     let listed = ["Chapter 1|", "Chapter 2|Theirs", "Part I|", "Chapter 3|"];
     assert!(names(&book) == listed && names(&salt(&copy)) == listed);
     assert_eq!(
@@ -581,6 +580,12 @@ fn changes_made_elsewhere_stay() {
     let error = book.arrange(&change(&[], vec![remove("new")])).unwrap_err();
     assert_eq!(error.to_string(), "Another program changed this chapter.");
     assert!(listing(&copy) == before);
+    // Another order is noticed once.
+    let list = fs::read_to_string(copy.join("book-salt/book.json")).unwrap();
+    put(&copy, "book-salt/book.json", r#"{"chapterOrder":["c1"]}"#);
+    assert!(book.catch_up() && !book.catch_up() && book.entries.len() == 1);
+    put(&copy, "book-salt/book.json", list);
+    assert!(book.catch_up());
     // Both versions of one that gains words are kept.
     let joined = change(&[("c1", "<p>One two. More.</p>")], vec![remove("c2")]);
     put(&copy, "book-salt/chapters/c1.html", "<p>Theirs.</p>");

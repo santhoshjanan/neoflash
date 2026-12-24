@@ -1,5 +1,6 @@
 use super::*;
 use crate::{
+    chapters::Arranged,
     import,
     neo::tests::{listing, put},
     shelf::tests::{
@@ -115,7 +116,6 @@ fn changing_chapter_saves_first_and_keeps_undo() {
     go(&mut app, "c3");
     assert!(on_disk(&dir, "c9") == "<p>Long Before.</p>" && !app.dirty && !drafted(&app));
     assert_eq!(app.editor.text(), "Last.");
-    assert!(!app.editor.can_undo());
     go(&mut app, "c9");
     let _ = app.update(Msg::Undo);
     assert!(app.editor.text() == "Before." && app.dirty);
@@ -125,12 +125,12 @@ fn changing_chapter_saves_first_and_keeps_undo() {
     assert_eq!(on_disk(&dir, "c9"), "<p>Before.</p>");
     assert_eq!(focused(&app), "Salt and Cedar");
     read(&mut app, id, "book-salt");
-    assert!(current(&app) == "c9" && app.editor.can_redo());
+    assert!(current(&app) == "c9" && app.can_redo());
     // A chapter changed by another program is read again.
     go(&mut app, "c3");
     put(&dir, "book-salt/chapters/c9.html", "<p>Elsewhere.</p>");
     go(&mut app, "c9");
-    assert!(app.editor.text() == "Elsewhere." && !app.editor.can_redo());
+    assert!(app.editor.text() == "Elsewhere." && !app.can_redo());
     // New and Open save instead of asking to discard.
     type_in(&mut app, "And ");
     let _ = app.update_with_confirmation(Msg::New, || panic!("asked"));
@@ -473,7 +473,7 @@ fn text_files_still_behave_as_before() {
     assert!(app.book.is_none() && app.editor.text() == "<b>one</b>");
     act(&mut app, Action::SelectAll);
     let _ = app.update(Msg::Style(Style::Bold));
-    assert!(!app.dirty && !app.editor.can_undo());
+    assert!(!app.dirty && !app.can_undo());
     let own = labels(&app);
     assert_eq!(
         own,
@@ -494,4 +494,398 @@ fn text_files_still_behave_as_before() {
     autosave(&mut app);
     assert_eq!(fs::read_to_string(path).unwrap(), "two");
     assert!(listing(&dir) == before);
+}
+// Enter pressed and released, as often as asked.
+fn enter(app: &mut App, times: usize) {
+    for _ in 0..times {
+        act(app, Action::Edit(Edit::Enter));
+        let _ = app.update(Msg::EnterReleased);
+    }
+}
+fn backspace(app: &mut App) {
+    act(app, Action::Move(Motion::DocumentStart));
+    act(app, Action::Edit(Edit::Backspace));
+}
+fn caret_at(app: &mut App, line: usize, column: usize) {
+    act(app, Action::Move(Motion::DocumentStart));
+    app.editor.content.move_to(text_editor::Cursor {
+        position: text_editor::Position { line, column },
+        selection: None,
+    });
+}
+fn caret(app: &App) -> (usize, usize) {
+    let at = app.editor.content.cursor().position;
+    (at.line, at.column)
+}
+fn undo(app: &mut App) {
+    let _ = app.update(Msg::Undo);
+}
+fn redo(app: &mut App) {
+    let _ = app.update(Msg::Redo);
+}
+fn ids(app: &App) -> Vec<String> {
+    let entries = app.book.as_ref().unwrap().book.entries.iter();
+    entries.map(|e| e.id.clone()).collect()
+}
+fn list_file(dir: &Path) -> PathBuf {
+    dir.join("book-salt/book.json")
+}
+
+#[test]
+fn undo_opens_the_chapter_it_changes() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    type_in(&mut app, "Long ");
+    go(&mut app, "c3");
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    type_in(&mut app, " word");
+    act(&mut app, Action::SelectAll);
+    let _ = app.update(Msg::Style(Style::Bold));
+    undo(&mut app);
+    // The selection comes back with the words.
+    assert_eq!(app.editor.content.selection().unwrap(), "Last. word");
+    undo(&mut app);
+    assert!(current(&app) == "c3" && app.editor.text() == "Last." && app.can_undo());
+    undo(&mut app);
+    assert!(current(&app) == "c9" && app.editor.text() == "Before.");
+    assert!(on_disk(&dir, "c3") == "<p>Last.</p>" && app.dirty && !app.can_undo());
+    redo(&mut app);
+    assert_eq!(
+        (app.editor.text(), caret(&app)),
+        ("Long Before.".into(), (0, 5))
+    );
+    redo(&mut app);
+    assert!(current(&app) == "c3" && caret(&app) == (0, 10));
+    // A new edit ends redo.
+    type_in(&mut app, "!");
+    assert!(!app.can_redo());
+    // A page that cannot be saved is not left.
+    let _ = app.update(Msg::Save);
+    lock(&chapter(&dir, "c3"), true);
+    undo(&mut app);
+    undo(&mut app);
+    undo(&mut app);
+    assert!(current(&app) == "c3" && app.dirty && app.can_undo());
+    assert!(app.page_status().starts_with("Not saved"));
+    lock(&chapter(&dir, "c3"), false);
+    undo(&mut app);
+    assert!(current(&app) == "c9" && !app.can_undo());
+}
+#[test]
+fn changes_elsewhere_clear_the_history() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    type_in(&mut app, "Long ");
+    go(&mut app, "c3");
+    put(&dir, "book-salt/chapters/c9.html", "<p>Elsewhere.</p>");
+    undo(&mut app);
+    assert!(current(&app) == "c9" && app.editor.text() == "Elsewhere.");
+    assert!(!app.can_undo() && !app.can_redo() && !app.dirty);
+    // The order of the chapters.
+    go(&mut app, "c3");
+    caret_at(&mut app, 0, 2);
+    enter(&mut app, 3);
+    let new = current(&app).to_owned();
+    assert!(app.can_undo());
+    put(
+        &dir,
+        "book-salt/book.json",
+        format!(r#"{{"chapterOrder":["{new}","c3","c1"]}}"#),
+    );
+    undo(&mut app);
+    assert!(!app.can_undo() && ids(&app) == [&new, "c3", "c1"]);
+    assert_eq!(app.editor.text(), "st.");
+    // The same while the Bookshelf was open.
+    type_in(&mut app, "x");
+    let _ = app.update(Msg::Shelf);
+    read(&mut app, id, "book-salt");
+    assert!(app.can_undo());
+    let _ = app.update(Msg::Shelf);
+    put(
+        &dir,
+        &format!("book-salt/chapters/{new}.html"),
+        "<p>No.</p>",
+    );
+    read(&mut app, id, "book-salt");
+    assert!(!app.can_undo() && app.editor.text() == "No.");
+}
+#[test]
+fn an_undo_that_cannot_be_saved_changes_nothing() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    caret_at(&mut app, 0, 2);
+    enter(&mut app, 3);
+    let new = current(&app).to_owned();
+    lock(&list_file(&dir), true);
+    let before = listing(&dir);
+    undo(&mut app);
+    assert!(current(&app) == new && app.editor.text() == "st." && ids(&app).len() == 7);
+    assert_eq!(
+        app.page_status(),
+        "Not changed · The book’s chapter list is read-only."
+    );
+    assert!(listing(&dir) == before && app.can_undo() && !app.can_redo());
+    lock(&list_file(&dir), false);
+    undo(&mut app);
+    assert!(current(&app) == "c3" && ids(&app).len() == 6 && app.can_redo());
+    assert_eq!(app.page_status(), "Saved");
+}
+#[test]
+fn three_enters_make_a_chapter_and_undo_takes_them_back() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    caret_at(&mut app, 0, 2);
+    enter(&mut app, 1);
+    assert_eq!((app.editor.text(), caret(&app)), ("La\nst.".into(), (1, 0)));
+    enter(&mut app, 1);
+    assert_eq!(
+        (app.editor.text(), caret(&app)),
+        ("La\n***\nst.".into(), (2, 0))
+    );
+    enter(&mut app, 1);
+    let new = current(&app).to_owned();
+    assert_eq!(ids(&app)[5..], ["c3", &new]);
+    assert_eq!((app.editor.text(), caret(&app)), ("st.".into(), (0, 0)));
+    assert_eq!(
+        (on_disk(&dir, "c3"), on_disk(&dir, &new)),
+        ("<p>La</p>".into(), "<p>st.</p>".into())
+    );
+    assert!(!app.dirty && listed(&app)[6] == "Chapter 2" && app.words() == 5);
+    let _ = app.view();
+    undo(&mut app);
+    assert!(current(&app) == "c3" && ids(&app).len() == 6);
+    assert_eq!(
+        (app.editor.text(), caret(&app)),
+        ("La\n***\nst.".into(), (2, 0))
+    );
+    // The break goes with both of its Enters.
+    undo(&mut app);
+    assert_eq!((app.editor.text(), caret(&app)), ("Last.".into(), (0, 2)));
+    assert!(!app.can_undo());
+    redo(&mut app);
+    redo(&mut app);
+    assert!(ids(&app)[6] == new && current(&app) == new && app.editor.text() == "st.");
+    // Undo starts the count again.
+    undo(&mut app);
+    enter(&mut app, 1);
+    assert_eq!(app.editor.text(), "La\n***\n\nst.");
+    // At the end of a chapter, and after another key.
+    go(&mut app, "c9");
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    enter(&mut app, 1);
+    act(&mut app, Action::Move(Motion::Left));
+    enter(&mut app, 1);
+    assert_eq!(app.editor.text(), "Before.\n\n");
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    enter(&mut app, 2);
+    assert!(app.editor.text().is_empty() && ids(&app)[0] == "c9");
+    assert_eq!(on_disk(&dir, "c9"), "<p>Before.</p>");
+}
+#[test]
+fn a_held_enter_only_makes_paragraphs() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    for _ in 0..5 {
+        act(&mut app, Action::Edit(Edit::Enter));
+    }
+    assert_eq!(app.editor.text(), format!("Before.{}", "\n".repeat(5)));
+    let _ = app.update(Msg::EnterReleased);
+    enter(&mut app, 1);
+    assert!(app.editor.text().ends_with("\n***\n"));
+    // A release that was never seen does not matter after another key.
+    act(&mut app, Action::Edit(Edit::Enter));
+    let count = ids(&app).len();
+    assert_eq!(count, 7);
+    type_in(&mut app, "x");
+    enter(&mut app, 2);
+    assert_eq!(app.editor.text(), "x\n***\n");
+}
+#[test]
+fn enter_that_confirms_a_word_is_never_counted() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    let _ = app.update(Msg::Composing(true));
+    enter(&mut app, 4);
+    assert_eq!(app.editor.text(), format!("Before.{}", "\n".repeat(4)));
+    backspace(&mut app);
+    let _ = app.update(Msg::Composing(false));
+    type_in(&mut app, "മഴ");
+    enter(&mut app, 1);
+    assert!(!app.editor.text().contains("***") && ids(&app).len() == 6);
+    enter(&mut app, 1);
+    assert!(app.editor.text().contains("മഴ\n***\n"));
+    // Backspace belongs to the keyboard too.
+    go(&mut app, "c3");
+    let _ = app.update(Msg::Composing(true));
+    let before = listing(&dir);
+    backspace(&mut app);
+    assert!(ids(&app).len() == 6 && listing(&dir) == before);
+}
+#[test]
+fn pages_outside_the_story_only_get_new_lines() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "p1");
+    enter(&mut app, 4);
+    assert_eq!((app.editor.text(), ids(&app).len()), ("\n".repeat(4), 6));
+    // A page never joins the story, and neither does the story join a page.
+    type_in(&mut app, "Words");
+    backspace(&mut app);
+    go(&mut app, "c1");
+    backspace(&mut app);
+    assert!(ids(&app).len() == 6 && app.page_status() == "Saved");
+    let _ = app.update(Msg::New);
+    enter(&mut app, 3);
+    assert_eq!(app.editor.text(), "\n".repeat(3));
+}
+#[test]
+fn backspace_at_the_start_joins_without_losing_notes() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    // The empty part above goes first, then the chapters join.
+    backspace(&mut app);
+    assert!(ids(&app) == ["c9", "p1", "c1", "c2", "c3"] && current(&app) == "c3");
+    put(&dir, "book-salt/stickies.json", r#"[{"chapterId":"c3"}]"#);
+    let before = listing(&dir);
+    backspace(&mut app);
+    assert_eq!(
+        app.page_status(),
+        "This chapter has notes and cannot be joined yet"
+    );
+    assert!(listing(&dir) == before && ids(&app).len() == 5);
+    fs::remove_file(dir.join("book-salt/stickies.json")).unwrap();
+    type_in(&mut app, "The ");
+    backspace(&mut app);
+    assert_eq!(ids(&app), ["c9", "p1", "c1", "c2"]);
+    assert!(current(&app) == "c2" && !app.dirty);
+    assert_eq!(
+        (app.editor.text(), caret(&app)),
+        ("***\nThe Last.".into(), (1, 0))
+    );
+    assert!(on_disk(&dir, "c2").ends_with("<p>The Last.</p>"));
+    // The joined chapter's file stays, although the list no longer names it.
+    assert_eq!(on_disk(&dir, "c3"), "<p>The Last.</p>");
+    undo(&mut app);
+    assert!(current(&app) == "c3" && caret(&app) == (0, 0) && ids(&app).len() == 5);
+    assert_eq!(on_disk(&dir, "c2"), "<p class=\"scene-break\">***</p>");
+    undo(&mut app);
+    assert_eq!(app.editor.text(), "Last.");
+    undo(&mut app);
+    assert_eq!(ids(&app)[4], "p2");
+    assert!(!app.can_undo());
+}
+#[test]
+fn a_titled_or_noted_chapter_is_not_joined_and_says_why() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    let before = listing(&dir);
+    go(&mut app, "c2");
+    backspace(&mut app);
+    assert_eq!(app.page_status(), "Clear the title first");
+    assert!(listing(&dir) == before);
+    // Selected words are only deleted.
+    go(&mut app, "c3");
+    act(&mut app, Action::SelectAll);
+    act(&mut app, Action::Edit(Edit::Backspace));
+    assert!(ids(&app).len() == 6 && app.editor.text().is_empty());
+    // Nothing joins Contents, and the first chapter has nothing above it.
+    put(
+        &dir,
+        "book-salt/book.json",
+        r#"{"chapterOrder":["c1","p1","c9"],"chapterKinds":{"p1":"contents"}}"#,
+    );
+    let _ = app.update(Msg::Shelf);
+    read(&mut app, id, "book-salt");
+    for id in ["c9", "c1"] {
+        go(&mut app, id);
+        backspace(&mut app);
+        assert!(ids(&app).len() == 3 && app.page_status() == "Saved");
+    }
+}
+#[test]
+fn an_empty_chapter_goes_and_the_caret_finds_its_place() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    let empty = |app: &mut App| {
+        act(app, Action::SelectAll);
+        act(app, Action::Edit(Edit::Delete));
+    };
+    empty(&mut app);
+    backspace(&mut app);
+    assert!(ids(&app)[0] == "p1" && current(&app) == "p1" && caret(&app) == (0, 0));
+    undo(&mut app);
+    assert!(current(&app) == "c9" && app.editor.text().is_empty() && !app.dirty);
+    go(&mut app, "c1");
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    empty(&mut app);
+    // The hidden note below still belongs to this chapter.
+    backspace(&mut app);
+    assert!(current(&app) == "c1" && ids(&app).contains(&"c1".into()));
+    go(&mut app, "c3");
+    empty(&mut app);
+    go(&mut app, "p2");
+    go(&mut app, "c3");
+    backspace(&mut app);
+    assert!(current(&app) == "p2" && !ids(&app).contains(&"c3".into()));
+    // The last entry stays.
+    put(&dir, "book-salt/book.json", r#"{"chapterOrder":["p2"]}"#);
+    let _ = app.update(Msg::Shelf);
+    read(&mut app, id, "book-salt");
+    backspace(&mut app);
+    assert_eq!(ids(&app), ["p2"]);
+}
+#[test]
+fn a_split_that_cannot_be_saved_leaves_the_page_as_it_was() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    caret_at(&mut app, 0, 2);
+    lock(&list_file(&dir), true);
+    enter(&mut app, 3);
+    assert!(current(&app) == "c3" && ids(&app).len() == 6);
+    assert_eq!(
+        (app.editor.text(), caret(&app)),
+        ("La\n***\nst.".into(), (2, 0))
+    );
+    assert!(app.page_status().starts_with("Not changed · The book’s"));
+    let kept = fs::read_dir(dir.join("book-salt/chapters")).unwrap();
+    assert_eq!(kept.count(), 6);
+    lock(&list_file(&dir), false);
+    enter(&mut app, 1);
+    assert!(app.editor.text() == "st." && ids(&app).len() == 7);
+}
+#[test]
+fn a_chapter_still_holding_moved_words_stays_on_the_page() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    caret_at(&mut app, 0, 2);
+    enter(&mut app, 3);
+    let step = app.history.next(true).unwrap();
+    undo(&mut app);
+    // As if the last file of the split had failed.
+    let step = step.turned();
+    let left = Some(("c3".to_owned(), "The disk is full.".to_owned()));
+    app.arranged(&step, Arranged { both: false, left });
+    assert_eq!(app.page_status(), "Not saved · The disk is full.");
+    assert!(app.dirty && current(&app) == "c3" && app.editor.text() == "La");
+    let _ = app.update(Msg::Retry);
+    assert!(!app.dirty && on_disk(&dir, "c3") == "<p>La</p>");
 }

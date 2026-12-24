@@ -1,5 +1,6 @@
 use super::*;
 use crate::neo::Overview;
+use iced::advanced::input_method;
 use iced::advanced::widget::operation::{
     Operation, Outcome,
     scrollable::{Scrollable, scroll_to},
@@ -245,6 +246,7 @@ impl App {
             self.turn(Editor::new(&doc.text));
         }
         self.doc = doc;
+        self.history.clear();
         self.book = None;
         self.lost = None;
         self.dirty = false;
@@ -482,10 +484,10 @@ impl App {
         if writing {
             add("Save", Msg::Save);
         }
-        if writing && self.editor.can_undo() {
+        if self.can_undo() {
             add("Undo", Msg::Undo);
         }
-        if writing && self.editor.can_redo() {
+        if self.can_redo() {
             add("Redo", Msg::Redo);
         }
         if writing && self.book.is_some() {
@@ -646,6 +648,15 @@ impl App {
                     repeat: false,
                     ..
                 }) => Some(Msg::Key(key, modifiers, false)),
+                Keyboard(KeyReleased {
+                    key: Key::Named(Named::Enter),
+                    ..
+                }) => Some(Msg::EnterReleased),
+                iced::Event::InputMethod(event) => match event {
+                    input_method::Event::Opened => None,
+                    input_method::Event::Preedit(text, _) => Some(Msg::Composing(!text.is_empty())),
+                    _ => Some(Msg::Composing(false)),
+                },
                 _ => None,
             });
         }

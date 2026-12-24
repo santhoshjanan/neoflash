@@ -120,9 +120,46 @@ impl Editor {
             selection: Some(position(to)),
         });
     }
+    // What an edit of a chapter changed, for the history of its book.
+    pub fn take_step(&mut self) -> Option<(Chapter, Cursor)> {
+        self.chapter.as_ref()?;
+        self.future.clear();
+        let last = self.past.pop()?;
+        self.past.clear();
+        Some((last.chapter?, last.cursor))
+    }
+    // Shows another version of the chapter. Lines that stay are not touched,
+    // so the page does not jump.
+    pub fn become_chapter(&mut self, chapter: Chapter, cursor: Cursor) {
+        let (old, new) = (self.text(), chapter.text());
+        if old != new {
+            let (was, now): (Vec<_>, Vec<_>) =
+                (old.split('\n').collect(), new.split('\n').collect());
+            let most = was.len().min(now.len()) - 1;
+            let same = |(a, b): &(&&str, &&str)| a == b;
+            let top = was.iter().zip(&now).take_while(same).count().min(most);
+            let ends = was.iter().rev().zip(now.iter().rev());
+            let bottom = ends.take_while(same).count().min(most - top);
+            let last = was.len() - bottom - 1;
+            self.select((top, 0), (last, was[last].len()));
+            let lines = now[top..now.len() - bottom].join("\n");
+            self.content.perform(Action::Edit(if lines.is_empty() {
+                Edit::Backspace
+            } else {
+                Edit::Paste(lines.into())
+            }));
+            if self.text() != new {
+                self.content = Content::with_text(&new);
+            }
+            self.words = new.unicode_words().count();
+        }
+        self.content.move_to(cursor);
+        self.next = None;
+        self.show(Some(chapter));
+    }
     // The selected range, or the caret twice. For a word or line selected with
     // the mouse, Iced only tells the place of the click.
-    fn selected(&self) -> (Place, Place) {
+    pub fn selected(&self) -> (Place, Place) {
         let cursor = self.content.cursor();
         let place = |p: text_editor::Position| (p.line, p.column);
         let caret = place(cursor.position);

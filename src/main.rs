@@ -1,7 +1,9 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod arrange;
 mod chapters;
 mod document;
 mod editor;
+mod history;
 mod import;
 mod library;
 mod markup;
@@ -12,6 +14,7 @@ mod studio;
 mod typography;
 use document::Document;
 use editor::Editor;
+use history::History;
 use iced::widget::{
     button, column, container, operation, pick_list, row, space, text, text_editor,
 };
@@ -30,6 +33,8 @@ use std::{
 use studio::{Lost, OpenBook};
 use typography::{ENGLISH, INDIC, SIZES};
 
+// Shown when an edit touches something that NeoFlash cannot write back.
+const FIXED: &str = "This part cannot be changed yet";
 const SAMPLE: &str = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.\nജനാലയ്ക്കപ്പുറം ഇരുട്ട് പരന്നുകിടന്നു.\n\nShe opened the letter and read, “പ്രിയപ്പെട്ട മേരി,”\n\n“നീ എന്നെ ഓർക്കുന്നുണ്ടോ?”\n\nകേരളം   സ്വാതന്ത്ര്യം   ക്ഷ   ജ്ഞ   ൺ ൻ ർ ൽ ൾ ൿ";
 const INK: Color = color!(0x292a28);
 const WINE: Color = color!(0x863f44);
@@ -101,6 +106,9 @@ enum Msg {
     Retry,
     Stay,
     Released,
+    EnterReleased,
+    // The keyboard is still putting a word together.
+    Composing(bool),
     Key(keyboard::Key, keyboard::Modifiers, bool),
 }
 struct App {
@@ -119,13 +127,19 @@ struct App {
     lost: Option<Lost>,
     // Why the chapter on the page could not be saved.
     failed: Option<String>,
-    // The last edit touched something that cannot be changed.
-    refused: bool,
+    // Why the last change was not made.
+    refused: Option<String>,
     // Counts the texts shown on the page.
     pages: usize,
     shelf_problem: Option<String>,
     doc: Document,
     editor: Editor,
+    // Undo for the book on the page. Text files keep theirs in the editor.
+    history: History,
+    // How often Enter was pressed in a row, and whether it is still down.
+    run: usize,
+    enter_down: bool,
+    composing: bool,
     dirty: bool,
     store: Option<Recovery>,
     due: Option<Instant>,
@@ -154,11 +168,15 @@ impl Default for App {
             book: None,
             lost: None,
             failed: None,
-            refused: false,
+            refused: None,
             pages: 0,
             shelf_problem: None,
             doc: Document::default(),
             editor: Editor::default(),
+            history: History::default(),
+            run: 0,
+            enter_down: false,
+            composing: false,
             dirty: false,
             store: None,
             due: None,
@@ -255,8 +273,8 @@ impl App {
         }
     }
     fn page_status(&self) -> String {
-        if self.refused {
-            return "This part cannot be changed yet".into();
+        if let Some(why) = &self.refused {
+            return why.clone();
         }
         if let Some(why) = self.book.as_ref().and_then(OpenBook::why) {
             return why.into();
@@ -448,7 +466,9 @@ impl App {
             msg,
             Msg::Undo | Msg::Redo | Msg::Style(_) | Msg::Save | Msg::SaveAs
         );
-        if changes && !self.writing() {
+        let travels = matches!(msg, Msg::Undo) && self.can_undo()
+            || matches!(msg, Msg::Redo) && self.can_redo();
+        if changes && !travels && !self.writing() {
             return self.settle();
         }
         match msg {
@@ -456,6 +476,7 @@ impl App {
             Msg::Close => return iced::exit(),
             Msg::New | Msg::Sample => {
                 self.clear_checkpoint();
+                self.history.clear();
                 self.book = None;
                 self.lost = None;
                 self.doc = Document::default();
@@ -488,24 +509,29 @@ impl App {
                 if editing && !self.writing() {
                     return Task::none();
                 }
+                if self.book.is_some()
+                    && let Some(task) = self.key_in_book(&a)
+                {
+                    return task;
+                }
                 let done = self.editor.apply(a);
                 if editing {
-                    self.refused = !done;
+                    self.refused = (!done).then(|| FIXED.into());
                 }
                 if editing && done {
+                    self.note_step();
                     return self.changed();
                 }
                 return Task::none();
             }
-            Msg::Undo => self.editor.undo(),
-            Msg::Redo => self.editor.redo(),
+            Msg::Undo => self.travel(true),
+            Msg::Redo => self.travel(false),
             Msg::Style(style) => {
-                self.refused = !self.editor.toggle(style);
-                let armed = if self.refused {
-                    Task::none()
-                } else {
-                    self.changed()
-                };
+                let done = self.editor.toggle(style);
+                self.refused = (!done).then(|| FIXED.into());
+                self.run = 0;
+                self.note_step();
+                let armed = if !done { Task::none() } else { self.changed() };
                 return Task::batch([armed, self.settle()]);
             }
             Msg::Font(f) => self.font = f,
@@ -541,7 +567,18 @@ impl App {
                 }
             }
             Msg::Stay => self.stay(),
-            Msg::Released => self.held = false,
+            Msg::Released => {
+                self.held = false;
+                self.enter_down = false;
+            }
+            Msg::EnterReleased => {
+                self.enter_down = false;
+                return Task::none();
+            }
+            Msg::Composing(on) => {
+                self.composing = on;
+                return Task::none();
+            }
             Msg::Key(key, modifiers, repeat) => return self.key(key, modifiers, repeat),
         }
         if matches!(
@@ -553,7 +590,6 @@ impl App {
             self.notice = Some("Font settings not saved");
         }
         if matches!(msg, Msg::Undo | Msg::Redo | Msg::Sample | Msg::New) {
-            self.refused = false;
             return Task::batch([self.changed(), self.settle()]);
         }
         self.settle()
@@ -627,8 +663,8 @@ impl App {
             (writing && !in_book).then(|| control("Save as")),
             writing.then(|| control("Save")),
             space().width(Fill),
-            writing.then(|| control("Undo")),
-            writing.then(|| control("Redo")),
+            (writing || self.can_undo()).then(|| control("Undo")),
+            (writing || self.can_redo()).then(|| control("Redo")),
             (writing && in_book).then(|| control("Bold")),
             (writing && in_book).then(|| control("Italic")),
             control(if self.show_fonts {
