@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which the writer has not approved yet. Part 3 needs that approval and a detailed plan of its own.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which is approved. Part 3 is on hold until the writer asks for it, and then needs a detailed plan of its own.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
@@ -271,7 +271,7 @@ impl Book {
 
 ## Part 2 · Arrange chapters (0.8.0)
 
-**Status** Approved with its five choices and built as 0.8.0, 24 December 2026. See [the results](../../design/review.md#n3-part-2-native-results--24-december-2026).
+**Status** Approved with its five choices built as 0.8.0 and approved, 24 December 2026. See [the results](../../design/review.md#n3-part-2-native-results--24-december-2026).
 
 **Changed while building** `arrange` returns `Arranged`, not `Saved`. `changed_elsewhere` became `catch_up`. The history has `next` and `moved` instead of `put_back`. Tasks 10 and 11 were committed together, and the seeded undo test came with Task 12, because it needs adding, moving and titles. Keeping both versions does not clear the undo history. After a drop the list stays where it is.
 
@@ -497,6 +497,8 @@ impl History {
 - [x] **Step 6: Commit**, then ask the writer to try it.
 
 ## Part 3 · Quiet studio and resume (0.9.0)
+
+**Status** On hold. The writer asked on 24 December 2026 not to start it. Do not plan or build it until they ask.
 
 Files: create `src/session.rs`, `src/studio.rs` and tests. Extend `src/main.rs`, `src/typography.rs`.
 

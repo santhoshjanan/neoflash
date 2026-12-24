@@ -49,7 +49,7 @@ Approved with 0.7.0 on 24 December 2026: “Saved · Both versions kept”, “T
 
 Approved with the N3 Part 2 plan on 24 December 2026: “Add after 1 · The Ferry”, “Add at the start”, Title, “Clear the title first”, “This chapter has notes and cannot be joined yet”, “This entry is not empty” and “Not changed · ” with the reason.
 
-Waiting for approval with 0.8.0: “Another program changed this chapter.” and “A book keeps at least one entry.”
+Approved with 0.8.0 on 24 December 2026: “Another program changed this chapter.” and “A book keeps at least one entry.”
 
 Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
