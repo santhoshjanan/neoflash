@@ -2,6 +2,8 @@
 mod document;
 mod editor;
 mod library;
+#[allow(dead_code)]
+mod neo;
 mod recovery;
 mod shelf;
 mod typography;
