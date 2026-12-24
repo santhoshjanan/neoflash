@@ -396,7 +396,7 @@ Not tested: closing a real app, real files, the real clipboard, daylight saving,
 
 ## N1 native results · 24 December 2026
 
-The real app, not a mockup. NeoFlash 0.5.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,184,576 bytes, SHA-256 `8549C092E26B3AEE1EDCF4D2EC91ED945395E8E824FA2714758636A6A8B85D84`. Settings and files were disposable. Text and keys were sent by a tool, and file names were pasted into the real Windows file dialogs.
+The real app, not a mockup. Approved by the writer on 24 December 2026. NeoFlash 0.5.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,184,576 bytes, SHA-256 `8549C092E26B3AEE1EDCF4D2EC91ED945395E8E824FA2714758636A6A8B85D84`. Settings and files were disposable. Text and keys were sent by a tool, and file names were pasted into the real Windows file dialogs.
 
 **Automated** `./check.ps1` passed 65 tests. Lines: 88.15% overall, document 100%, editor 95.60%, library 98.87%, recovery 100%, shelf 84.21%, main 81.61%. New tests were seen failing first, except the one for opening a recovered draft first, which already passed.
 

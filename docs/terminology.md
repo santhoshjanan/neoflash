@@ -49,7 +49,7 @@ Approved with T5 on 24 December 2026: Each day, Show as a table, Written, Goals 
 
 Approved with T6 on 24 December 2026: Typography… in the Format menu, and “Chapter 1” rather than “Chapter One”.
 
-Added with N1 on 24 December 2026, for the writer to review in the build: Save your changes first?, Save this draft first?, Your changes are saved, Keep writing, Bookshelf not saved, Retry, “This window cannot save the Bookshelf” and “Removing the book never deletes the file.”
+Approved with N1 on 24 December 2026: Save your changes first?, Save this draft first?, Your changes are saved, Keep writing, Bookshelf not saved, Retry, “This window cannot save the Bookshelf” and “Removing the book never deletes the file.”
 
 ## Compatibility rule
 

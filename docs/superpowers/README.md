@@ -1,11 +1,11 @@
 # NeoFlash delivery process
 
-**Current checkpoint · 24 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built and approved. T3, Notes, Darlings and Snapshots, is also built and approved. T4, Options, is also built and approved. T5, Goals, is also built and approved. The T6 review of the whole walkthrough is recorded and answered. N1, the first native Bookshelf, is built as 0.5.0 and waits for the writer to try it. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
+**Current checkpoint · 24 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built and approved. T2, the studio, chapters and Outline, is also built and approved. T3, Notes, Darlings and Snapshots, is also built and approved. T4, Options, is also built and approved. T5, Goals, is also built and approved. The T6 review of the whole walkthrough is recorded and answered. N1, the first native Bookshelf, is built as 0.5.0 and approved. The [N2 plan](plans/2026-12-24-neo-import.md), separate working copies of NEO libraries, waits for the writer's review. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
 
 ### Handoff for the next session
 
 - **State** 0.5.0 adds the native Bookshelf. The last recorded Windows check passed 65 tests with 88.15% line coverage. Recheck after changes.
-- **Review first** The writer approved the visual direction and library decisions below. The writer approved the T1 to T5 screen behavior, and the T5 labels and choices on 24 December 2026. The writer agreed to the N1 behavior on 24 December 2026. The design and plan above include proposed Painted covers cases C1–C5. No API integration or paid requests have been approved.
+- **Review first** The writer approved the visual direction and library decisions below. The writer approved the T1 to T5 screen behavior, and the T5 labels and choices on 24 December 2026. The writer agreed to the N1 behavior, then approved the build and its labels, on 24 December 2026. The design and plan above include proposed Painted covers cases C1–C5. No API integration or paid requests have been approved.
 - **T1 progress** Built the approved states in `docs/design/launch.js`, `index.html`, `shelf.js` and `shelf.css`. Routes and expected results are in [the walkthrough](../design/walkthrough.md), and checks are in [the T1 results](../design/review.md#t1-walkthrough-results--23-december-2026). Rust code is unchanged.
 - **T2 progress** Built `docs/design/studio.html`, `studio.css` and `studio.js`. Checks are in [the T2 results](../design/review.md#t2-walkthrough-results--23-december-2026). Rust code is unchanged, so native checks were not rerun.
 - **T3 progress** Extended the same three studio files with Notes, Darlings and Snapshots. Checks are in [the T3 results](../design/review.md#t3-walkthrough-results--23-december-2026). Rust code is unchanged, so native checks were not rerun.
@@ -13,8 +13,8 @@
 - **T5 progress** Built `docs/design/goals.js`, opened from `studio.html` and `index.html`. Checks are in [the T5 results](../design/review.md#t5-walkthrough-results--24-december-2026). The comparison with the writer's Goals image is open because the image is not in the repository. Rust code is unchanged, so native checks were not rerun.
 - **T6 progress** Joined setup, studio and Bookshelf in `docs/design/journey.js` and fixed the Outline caret. Checks are in [the T6 results](../design/review.md#t6-review-results--24-december-2026) and [the verdicts](../design/walkthrough.md#verdict-for-each-route).
 - **N1 progress** Built `src/library.rs` and `src/shelf.rs` with their tests, and connected them in `src/main.rs`. Checks, choices and gaps are in [the N1 results](../design/review.md#n1-native-results--24-december-2026).
-- **Pending decisions** The writer's review of the N1 build and its [new labels](../terminology.md#neoflash-additions). The Goals image comparison is in the [outstanding choices](../design/walkthrough.md#outstanding-choices). Painted covers C1–C5, the last open T1 step, is held for a separate review.
-- **Next action** Record the writer's verdict on the N1 build and fix what they report. After approval, write a scoped plan for N2, separate working copies of NEO libraries, before any N2 code.
+- **Pending decisions** The [N2 plan](plans/2026-12-24-neo-import.md), including its [choices for the writer](plans/2026-12-24-neo-import.md#choices-for-the-writer). The Goals image comparison is in the [outstanding choices](../design/walkthrough.md#outstanding-choices). Painted covers C1–C5, the last open T1 step, is held for a separate review.
+- **Next action** Record the writer's answer to the N2 plan. After approval, start its Task 1 with the failing test. No N2 code exists yet.
 - **Repository** The workspace root is now its own Git repository on `master`, with no remote. `target/` and `reference/` are ignored. Recreate the pinned NEO checkout from [discovery](../discovery.md). The nested reference keeps its own history.
 - **Environment** PowerShell 7 was not installed on this machine. `check.ps1` runs under Windows PowerShell 5.1. For hands-on checks start the app with `LOCALAPPDATA` set to a disposable folder, so the writer's own draft, settings and list are never touched.
 - **Instructions** [Shared agent instructions](../../AGENTS.md) and [Claude entry point](../../CLAUDE.md) point here. Check local edits before starting.
@@ -46,6 +46,7 @@
 | 2026-12-24 | T5 labels and choices | Approve the labels and four choices listed in the walkthrough. | Each chart keeps a readable scale, units are never mixed, and moved words are not counted as new. |
 | 2026-12-24 | N1: B1–B2, R1 | Agree to the N1 behavior in the design and start the native build. | Writers can find and reopen their text files. |
 | 2026-12-24 | W1, chapter labels | Add Format → Typography… in N3. Write "Chapter 1", not "Chapter One". | Fonts stay reachable after setup, and numbering follows NEO. |
+| 2026-12-24 | N1 build and labels | Approve the native Bookshelf in 0.5.0 and the labels added with it. Plan N2 next. | The first native slice works on real files. |
 
 ## Upstream review
 
