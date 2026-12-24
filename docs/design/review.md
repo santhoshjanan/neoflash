@@ -277,3 +277,66 @@ Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at
 | T2 and T3 checks after the shared changes | Pass |
 
 Not tested: Escape during real Malayalam composition, interface sizes above 150%, Windows display scaling, a screen reader, a physical keyboard and native behavior. Saving is simulated.
+
+## T5 review evidence · 23 December 2026
+
+Mockup only, before any T5 edits. Built-in browser. NEO behavior was read from the pinned source, not run.
+
+**Failing check (G1–G2)** A book with 39 words, all written today and with no book goal, should show 39 total, 39 today, — of book goal and a 30-day chart. It cannot be opened. The File menu has no Goals item, Ctrl+, does nothing, there is no Today counter, and neither `goals.html` nor `goals.js` exists.
+
+Expected chart for that case: 30 days ending today, 29 at zero and one bar of 39, with the total line at 0 until today.
+
+Expected without a book: Daily goal, Day ends at and Done only. No totals, chart, book goal or sprint.
+
+**NEO findings that affect the design**
+
+- Today counts what was added minus what was cut, and never goes below zero. Start at 100, type 5, cut 9, type 2 gives 2 today and 98 total (`app/saving.js` nextDayCount). Checked by running the same rule.
+- Words that come back can count as new. Cut 100 old words and undo, and the same rule gives 100 today. Restoring a Darling or a snapshot has no protection against this either (`app/cards.js` restoreDarling, `app/saving.js` restoreSnapshot).
+- A paste of 100 words, or 400 characters, does not count toward today or a sprint. Cutting and pasting the same words back on the same day does not change the tally (pastedDayCount).
+- The chart's bars and total line use different scales, with no numbers on either. Its only text equivalent is a title (`app/spellcheck.js` statsChartSvg).
+- Goals accepts a negative number or a sprint below 50 without a message (openStats).
+- Done, Escape and a click outside all keep changes. A failed save shows nothing.
+- A sprint has no time limit. It ends by hand or once at its target, and is dropped without a message when another book opens.
+- Ctrl+, and the counter at the bottom open the same window (`main.js`).
+
+## T5 proposed design · awaiting approval
+
+**Opening Goals (G1)**
+
+- File → Goals…, Ctrl+, or the Today counter at the bottom open the same window.
+- The counter reads "39 today", or "39 / 500 today" with a daily goal. It hides while typing, like the other controls. The save state and total stay.
+- From the Bookshelf, with no book open, it shows only Daily goal and Day ends at.
+
+**Progress (G2)**
+
+- Three figures: total, today and percent of the book goal, or — with no goal.
+- A chart of the last 30 writing days. Bars show each day, a line shows the total, and dashed lines show either goal.
+- Pointing at a day, or moving along the chart with the arrow keys, shows its date, words that day and total. A table of the same numbers can be opened below the chart.
+
+**Targets (G3)**
+
+- Daily goal applies to every book. Book goal belongs to this book. Blank or zero means no goal.
+- Percent stops at 100. The real total always shows.
+- Negative numbers and other invalid entries show a message beside the field and are not saved. Valid changes save at once. Done, Escape and a click outside keep them.
+- A failed save says "Not saved" with Retry, as in Options.
+
+**What counts as today (G4–G6)**
+
+- A day ends at midnight, or at any whole hour. Changing the hour never rewrites past days.
+- Cutting lowers today's count, never below zero.
+- Words that only come back do not count as new. Undo returns today's count to what it was. Restoring a Darling gives back only what moving it took away. Restoring a snapshot leaves today's count alone.
+- Pastes of 100 words or 400 characters add to the total but not to today or a sprint. A cut and paste of the same words on the same day changes nothing.
+
+**Sprint (G7)**
+
+- Choose a target of 50 or more and press Start sprint. The counter shows "12 / 500 sprint" and stays visible while typing.
+- There is no time limit. It finishes once at the target with a quiet message, or when End sprint is pressed, which shows the amount and minutes.
+- Leaving the book ends the sprint and says so.
+
+**Words or characters (G8)**
+
+- Follows the Count setting in Options, including the question approved in T4.
+
+**Differences from NEO** Returned words never count as new, the chart has readable numbers, invalid entries and failed saves are shown, and leaving a book says that its sprint ended.
+
+**Left for later** Counts merged from two devices, goal bars on the Bookshelf, and the real arithmetic, which needs Rust tests.

@@ -104,12 +104,12 @@ Evidence: [features](t4-options.png), [features, wide](t4-options-wide.png), [en
 
 ### Choices made while building T4
 
-These fill gaps in the approved description. The writer has not reviewed them separately.
+These fill gaps in the approved description. The writer approved them on 23 December 2026.
 
 - Changing Count ends a running sprint. The question says so first.
 - With Chapter notes pages off, Notes opens on the book's page when the current chapter has no notes.
 
-Labels awaiting approval: Explorer: blank page, Architect: outline first, Count characters instead?, Count words instead?, Add a dictionary, Options not saved, and "Turning this on sends nothing" under Painted covers.
+Labels approved on 23 December 2026: Explorer: blank page, Architect: outline first, Count characters instead?, Count words instead?, Add a dictionary, Options not saved, and "Turning this on sends nothing" under Painted covers.
 
 ### Not covered by T4
 

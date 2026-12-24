@@ -7,7 +7,7 @@ Use this register for interface copy, design reviews, help and tests. Hugh’s t
 | NEO | NeoFlash | Settled product name. Retain NEO in attribution and compatibility references. |
 | Pantser | Explorer | Settled. Begin on a blank manuscript page. Keep `writingStyle = "pantser"`. |
 | Plotter | Architect | Settled. Begin in Outline. Keep `writingStyle = "plotter"`. |
-| Blank Page / Outline First in Options | Explorer — blank page / Architect — outline first | Proposed explanatory labels for the same two choices. Retain “New books open to”. |
+| Blank Page / Outline First in Options | Explorer: blank page / Architect: outline first | Settled with T4. Explanatory labels for the same two choices. Retain “New books open to”. |
 | Body typeface | English and Indic | Settled separate font and size controls. “Indic” replaces the prototype’s “Malayalam” selector. Malayalam remains a language name for keyboards, testing and dictionaries. |
 | Your name | Author name | Proposed setup copy. Retain Pen name and Anonymous. |
 | ← Shelf | ← Bookshelf | Proposed navigation to the whole collection. A shelf remains one named group. |
@@ -42,6 +42,8 @@ Approved on 23 December 2026: Open…, Import…, Locate…, Remove from Bookshe
 Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
 Approved with T3 on 23 December 2026: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.
+
+Approved with T4 on 23 December 2026: Explorer: blank page, Architect: outline first, Count characters instead?, Count words instead?, Add a dictionary, Options not saved, and “Turning this on sends nothing” under Painted covers.
 
 ## Compatibility rule
 
