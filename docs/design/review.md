@@ -217,7 +217,7 @@ Mockup only, before any T4 edits. Built-in browser at 780 × 600. NEO behavior w
 - On an older library, Show More Features decides whether every feature starts on or off. Vim stays off unless the writer had chosen it (setupFeatures).
 - Ctrl+, opens Goals. Options has no shortcut (`main.js`).
 
-## T4 proposed design · awaiting approval
+## T4 approved design · 23 December 2026
 
 **The window (O1–O4)**
 
@@ -254,3 +254,26 @@ Mockup only, before any T4 edits. Built-in browser at 780 × 600. NEO behavior w
 **Differences from NEO** Turn all on skips Vim, changing Count can ask first, Chapter titles only appears at once, and a failed save is shown.
 
 **Left for later** What each feature does once it is on, Goals (T5), Painted covers C1–C5, and real migration of older libraries.
+
+## T4 walkthrough results · 23 December 2026
+
+Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at 780 × 600 and 1120 × 800. Routes are listed in [the walkthrough](walkthrough.md#t4--options).
+
+| Case | Result |
+|---|---|
+| New library | Pass. Twelve features listed, none on. |
+| Turn all on, Vim by itself, Turn all off | Pass. Vim is skipped by the first and included in the last. |
+| Older library | Pass with sample settings. Its features stay on and Vim stays off. |
+| Turn off Chapter notes pages with notes present | Pass. Chapters with notes stay listed and the open page stays open. No notes change. |
+| Focus mode in the View menu | Pass. It appears and disappears with its feature. |
+| Chapter titles only | Pass. Appears as soon as More exports is on. |
+| Count with a goal, past days and a sprint | Pass. Asks first. Cancel keeps words. With no history it changes at once. |
+| Characters in മലയാളം | Pass. Four. |
+| Settings cannot be saved, window closed, two Retries | Pass. The change stays in effect. The message stays visible in the studio, also while controls are hidden. |
+| Dictionary cancelled, unreadable, then added | Pass. The language changes only for the last. Show folder then appears. |
+| Interface size 90% to 150%, Reset | Pass. The window, menus and panels fit at 780 × 600. The page text size does not change. |
+| Mac-only and multiple-language rows | Pass. Shown only in the sample that has them. |
+| Keyboard: open from File, Tab and Shift+Tab, Space, Escape | Pass with key presses sent by the browser tool. Focus stays inside and returns to the same place in the text. |
+| T2 and T3 checks after the shared changes | Pass |
+
+Not tested: Escape during real Malayalam composition, interface sizes above 150%, Windows display scaling, a screen reader, a physical keyboard and native behavior. Saving is simulated.

@@ -85,6 +85,36 @@ Labels approved on 23 December 2026: Move to Darlings, Where should this go?, Pl
 - Deleting snapshots, the 30-day cleanup, daily ZIP backups, notes edited on two devices, placeholders beside Notes, and where snapshots of linked text files are kept.
 - Turning chapter notes on or off belongs to T4.
 
+## T4 · Options
+
+| Route | Case | Try this | Expected |
+|---|---|---|---|
+| [`#manuscript`](studio.html#manuscript) | O1. Open from the studio | File → Options…, then Escape | The caret returns to the same place. |
+| [`#options-fresh`](studio.html#options-fresh) | O1. New library | Turn all on, then Turn all off | Nothing is on at first. Turn all on leaves Vim off. |
+| [`#options-legacy`](studio.html#options-legacy) | O4. Older library | Scroll the list | Its features stay on. |
+| [`#options-notes`](studio.html#options-notes) | O1. Existing notes, a goal and a sprint | Turn off Chapter notes pages. Change Count, then Cancel. | Chapters with notes stay in the list. Cancel keeps words. |
+| [`#options-error`](studio.html#options-error) | O1. Settings cannot be saved | Change anything, Done, then Retry twice | "Options not saved" stays until the second Retry. |
+| [`#options-mac`](studio.html#options-mac) | O2–O3. Rows that appear only in some cases | Add… both sample dictionaries. Change Interface size. | The bad file changes nothing. The page text keeps its size. |
+
+[`#options-notes-ask`](studio.html#options-notes-ask) and [`#options-error-ask`](studio.html#options-error-ask) open directly on the question and the failure.
+
+Chapter notes pages, Focus mode, More exports, Count and Interface size have visible effects here. The other switches only remember their setting.
+
+Evidence: [features](t4-options.png), [features, wide](t4-options-wide.png), [end of the window](t4-options-end.png), [end, wide](t4-options-end-wide.png), [changing Count](t4-count.png), [not saved](t4-not-saved.png) and the [results](review.md#t4-walkthrough-results--23-december-2026).
+
+### Choices made while building T4
+
+These fill gaps in the approved description. The writer has not reviewed them separately.
+
+- Changing Count ends a running sprint. The question says so first.
+- With Chapter notes pages off, Notes opens on the book's page when the current chapter has no notes.
+
+Labels awaiting approval: Explorer: blank page, Architect: outline first, Count characters instead?, Count words instead?, Add a dictionary, Options not saved, and "Turning this on sends nothing" under Painted covers.
+
+### Not covered by T4
+
+- What most features do once on, a shortcut for Options, opening Options from the Bookshelf, and real migration of older libraries.
+
 ## Choices made while building T1
 
 These fill gaps in the approved description. The writer approved them on 23 December 2026.

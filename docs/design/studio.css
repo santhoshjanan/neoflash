@@ -27,8 +27,8 @@ footer{position:fixed;inset:auto 0 0;height:48px;z-index:4;display:flex;align-it
 #saveState.failed #state{color:#ffc3ab;font-weight:600}
 #saveState button{padding:4px 9px;border:1px solid #6a675d}
 
-#desk{position:fixed;inset:78px 0 48px;overflow:auto;padding:12px 25px 16px}
-.pinned #desk{padding-left:285px}
+#desk{position:fixed;inset:calc(78px*var(--ui)) 0 calc(48px*var(--ui));overflow:auto;padding:12px 25px 16px}
+.pinned #desk{padding-left:calc(264px*var(--ui) + 21px)}
 .page{width:100%;max-width:750px;margin:auto;min-height:calc(100vh - 154px);padding:56px clamp(30px,7vw,84px);background:var(--paper);color:var(--ink);font:var(--en)/1.65 Georgia,serif;box-shadow:0 12px 38px #0003;border-radius:2px}
 .page :focus{outline:none}
 .page span:lang(ml){font:var(--ml)/1.25 Rachana}
@@ -82,11 +82,11 @@ dialog::backdrop{background:#0008}dialog h2{font:26px Georgia,serif;margin-botto
 dialog input{width:100%;padding:9px 12px;background:#1f201e;border:1px solid #66645a;border-radius:5px}
 dialog dl{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:0}dialog dd{margin:0;color:var(--muted)}
 .actions{display:flex;justify-content:space-between;margin-top:22px}
-@media(max-width:880px){.pinned #desk{padding-left:276px;padding-right:12px}.pinned .page{padding-inline:26px}}
+@media(max-width:880px){.pinned #desk{padding-left:calc(264px*var(--ui) + 12px);padding-right:12px}.pinned .page{padding-inline:26px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* Notes, Darlings and Snapshots */
-[data-tab=notes] #chapters{visibility:visible;box-shadow:none}[data-tab=notes] #desk{padding-left:285px}
+[data-tab=notes] #chapters{visibility:visible;box-shadow:none}[data-tab=notes] #desk{padding-left:calc(264px*var(--ui) + 21px)}
 [data-tab=notes] #pin,[data-tab=notes] #listButton{display:none}
 .group{margin:14px 10px 4px;font-size:13px;font-weight:600;color:var(--muted)}
 .here{color:var(--gold);font-size:9px;margin-right:7px;vertical-align:2px}
@@ -97,7 +97,7 @@ dialog dl{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:0}dial
 .summary{font:15px/1.6 "Segoe UI","Nirmala UI",sans-serif;color:var(--soft);padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--rule)}
 .summary b{color:var(--accent);margin-right:9px}.page .summary span:lang(ml),.page .meta span:lang(ml){font:inherit}
 #snaps{position:fixed;inset:78px 0 48px auto;width:232px;z-index:2;overflow:auto;padding:14px 12px;background:#222321;border-left:1px solid #ffffff14;visibility:hidden}
-[data-tab=darlings] #snaps{visibility:visible}[data-tab=darlings] #desk{padding-right:250px}
+[data-tab=darlings] #snaps{visibility:visible}[data-tab=darlings] #desk{padding-right:calc(232px*var(--ui) + 18px)}
 .snap{display:block;width:100%;text-align:left;padding:8px 10px;border-left:3px solid transparent}
 .snap[aria-current]{background:#e4be801c;border-color:var(--gold)}
 .snap b,.snap small{display:block}.snap b{font-weight:600}.snap small{font-size:13px;color:var(--muted)}
@@ -129,4 +129,4 @@ select{display:block;width:100%;margin-top:5px;padding:8px 9px;background:#1f201
 .alert{color:#ffc3ab;font-weight:600;margin-top:16px}.alert:empty{display:none}
 .danger{border:1px solid #d98f76;color:#ffc3ab}
 @media(max-width:1100px){.pinned[data-tab=darlings]:not(.listOpen) #chapters{visibility:hidden}.pinned[data-tab=darlings] #desk{padding-left:25px}}
-@media(max-width:880px){[data-tab=notes] #desk{padding-left:276px;padding-right:12px}[data-tab=darlings] #desk{padding-left:12px;padding-right:244px}[data-tab=notes] .page,[data-tab=darlings] .page{padding-inline:26px}.snapActs span{display:none}}
+@media(max-width:880px){[data-tab=notes] #desk{padding-left:calc(264px*var(--ui) + 12px);padding-right:12px}[data-tab=darlings] #desk{padding-left:12px;padding-right:calc(232px*var(--ui) + 12px)}[data-tab=notes] .page,[data-tab=darlings] .page{padding-inline:26px}.snapActs span{display:none}}

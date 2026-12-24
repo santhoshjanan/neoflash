@@ -1,0 +1,23 @@
+/* Options window. Interface size scales everything except the page. */
+:root{--ui:1}
+#top,footer,#chapters,#edge,#snaps,#popup,#toast,dialog{zoom:var(--ui)}
+#popup{max-height:calc((100vh - 20px)/var(--ui))}
+#options{width:min(600px,calc(92vw/var(--ui)));height:min(720px,calc(92vh/var(--ui)));max-height:none;padding:0;overflow:hidden}
+#options[open]{display:flex;flex-direction:column}
+#options>h2{margin:0;padding:20px 26px 14px;border-bottom:1px solid #ffffff1c}
+#optPanel{flex:1;overflow:auto;padding:4px 26px 20px;outline:none}
+#optFoot{display:flex;align-items:center;gap:10px;padding:12px 26px;border-top:1px solid #ffffff1c}
+#optNote{color:var(--muted);font-size:14px}#optDone{margin-left:auto}
+#optFailed,#optState{display:flex;align-items:center;gap:8px;color:#ffc3ab;font-weight:600}
+#optFailed button,#optState button{padding:4px 9px;border:1px solid #6a675d;color:#f6f1e7;font-weight:400}
+#optState{margin-right:14px}
+.optHead{display:flex;align-items:baseline;justify-content:space-between}.optHead button{color:var(--gold);font-size:14px;margin-right:-11px}
+#optPanel h3{margin:24px 0 6px;font:20px Georgia,serif}.optHead h3{margin-top:14px!important}
+.lead{color:var(--muted);font-size:14px;margin-bottom:6px}
+.opt{display:flex;gap:12px;padding:9px 0}label.opt{cursor:pointer}
+.opt b{font-weight:600}.opt>span:not(.steps){min-width:0}.opt small{margin:1px 0 0;line-height:1.45}
+.opt input{flex:none;width:17px;height:17px;margin:3px 0 0;accent-color:var(--gold)}
+.opt input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pick{align-items:center;justify-content:space-between}.pick select{width:250px;margin:0}
+.steps{display:flex;align-items:center;gap:6px}.steps button{border:1px solid #66645a;padding:5px 12px}.steps output{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+.focusMode .body p{opacity:.38;transition:opacity .18s}.focusMode .body p.current{opacity:1}

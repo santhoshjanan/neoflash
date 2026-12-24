@@ -1,4 +1,4 @@
-// T2 and T3 walkthroughs: studio, chapters, Outline, Notes, Darlings and Snapshots. Fictional data, held in this tab only.
+// T2 and T3 walkthroughs: studio, chapters, Outline, Notes, Darlings and Snapshots. Options is in options.js. Fictional data, held in this tab only.
 const $=id=>document.getElementById(id),root=document.body;
 const KINDS=[['copyright','Copyright'],['dedication','Dedication'],['epigraph','Epigraph'],['contents','Contents'],['prologue','Prologue'],['part','Part'],['chapter','Chapter'],['unnumbered','Unnumbered Chapter'],['epilogue','Epilogue'],['acknowledgments','Acknowledgments'],['about','About the Author']];
 const kindName=Object.fromEntries(KINDS),STORY=['chapter','unnumbered','prologue','epilogue'],BACK=['epilogue','acknowledgments','about'];
@@ -159,8 +159,8 @@ function showSelected(){
  document.querySelectorAll('.line').forEach(l=>l.classList.toggle('selected',l.dataset.id===selected))
 }
 function total(){
- const n=book.filter(isStory).flatMap(c=>[c,...c.sections]).map(x=>x.text.split(/\s+/).filter(Boolean).length).reduce((a,b)=>a+b,0);
- $('count').textContent=n.toLocaleString('en-US')+' words'
+ const n=book.filter(isStory).flatMap(c=>[c,...c.sections]).map(x=>measure(x.text)).reduce((a,b)=>a+b,0);
+ $('count').textContent=amount(n)
 }
 function openEntry(id){
  leaveView();shown=null;selected=id;tab='manuscript';render();const c=find(id);
@@ -270,7 +270,7 @@ document.addEventListener('focusin',e=>{
  if(f){const id=f.dataset.key.split(':')[0];if(tab!=='notes'&&find(id)){selected=id;showSelected()}}else if(e.target.closest('.chrome'))reveal();
  if(!e.target.closest('#chapters,#popup,#listButton'))closeList()
 });
-document.addEventListener('selectionchange',()=>{const p=readPoint(),s=getSelection();if(p){lastPoint=p;crossing=false}else crossing=!s.isCollapsed&&!!fieldOf(s.anchorNode)&&!!fieldOf(s.focusNode)});
+document.addEventListener('selectionchange',()=>{const p=readPoint(),s=getSelection();if(p){lastPoint=p;crossing=false}else crossing=!s.isCollapsed&&!!fieldOf(s.anchorNode)&&!!fieldOf(s.focusNode);markParagraph()});
 
 // Chapter list
 let wake;
@@ -296,8 +296,9 @@ function popup(items,from,title,bar=-1){
   b.append(el('span','',(it.on?'✓ ':'')+it.label),el('kbd','',it.key||''));return b
  }));
  p.hidden=false;const r=from.getBoundingClientRect();
- p.style.left=Math.max(6,Math.min(bar<0?r.left+40:r.left,innerWidth-p.offsetWidth-6))+'px';
- p.style.top=Math.max(6,Math.min(r.bottom,innerHeight-p.offsetHeight-6))+'px';p.querySelector('button').focus()
+ const own=p.getBoundingClientRect(),ui=opts.uiZoom;
+ p.style.left=Math.max(6,Math.min(bar<0?r.left+40:r.left,innerWidth-own.width-6))/ui+'px';
+ p.style.top=Math.max(6,Math.min(r.bottom,innerHeight-own.height-6))/ui+'px';p.querySelector('button').focus()
 }
 function closePopup(back){$('popup').hidden=true;if(back)anchor?.focus()}
 const kindMenu=(at,from)=>popup(KINDS.map(([k,l])=>({label:l,off:k==='contents'&&book.some(c=>c.kind===k),run:()=>insert(at,k)})),from,'Add to book');
@@ -314,7 +315,7 @@ document.addEventListener('pointerdown',e=>{if(!$('popup').hidden&&!$('popup').c
 let zoom=1;
 function size(to){zoom=Math.min(1.6,Math.max(.7,to));const s=document.documentElement.style;s.setProperty('--en',21*zoom+'px');s.setProperty('--ml',28*zoom+'px')}
 function show(t){
- const c=owner(selected);leaveView();if(t==='notes'&&tab!=='notes')notePage=isStory(c)?c.id:'book';
+ const c=owner(selected);leaveView();if(t==='notes'&&tab!=='notes')notePage=isStory(c)&&(featureOn('notesPages')||hasNotes(c.id))?c.id:'book';
  if(t==='darlings')shown=null;tab=t;if(t==='outline'&&!isStory(c))selected=book.find(isStory).id;
  // Return to the caret, unless another chapter was chosen meanwhile.
  const p=places[view()];lastPoint=p&&(t==='notes'||p.key.split(':')[0]===selected)?p:null;crossing=false;render();if(t==='darlings')$('desk').scrollTop=0;backToPage()
@@ -327,10 +328,10 @@ function shortcuts(){
  d.className='';d.replaceChildren(el('h2','','Keyboard shortcuts'),list,row);d.onclose=backToPage;d.showModal()
 }
 const MENUS=[
- ['File',()=>[{label:'Bookshelf',run:()=>location.href='index.html#shelf'},null,{label:'Save and take snapshot',key:'Ctrl+S',run:saveNow},{label:'Save as…',key:'Ctrl+Shift+S',run:saveAs}]],
+ ['File',()=>[{label:'Bookshelf',run:()=>location.href='index.html#shelf'},null,{label:'Save and take snapshot',key:'Ctrl+S',run:saveNow},{label:'Save as…',key:'Ctrl+Shift+S',run:saveAs},null,{label:'Options…',run:openOptions}]],
  ['Edit',()=>[{label:'Undo',key:'Ctrl+Z',off:!H().past.length,run:undo},{label:'Redo',key:'Ctrl+Y',off:!H().future.length,run:redo},null,{label:'Move to Darlings',key:'Ctrl+Shift+D',off:tab!=='manuscript',run:()=>setAside()},null,{label:'Move chapter up',off:book.indexOf(owner(selected))<1,run:()=>move(selected,-1)},{label:'Move chapter down',off:book.indexOf(owner(selected))===book.length-1,run:()=>move(selected,1)}]],
  ['Format',()=>[{label:'Larger text',run:()=>size(zoom+.1)},{label:'Smaller text',run:()=>size(zoom-.1)},{label:'Reset text size',run:()=>size(1)},null,{label:'Drop caps',on:root.classList.contains('cap'),run:()=>root.classList.toggle('cap')}]],
- ['View',()=>[{label:'Manuscript',radio:1,on:tab==='manuscript',run:()=>show('manuscript')},{label:'Notes',radio:1,on:tab==='notes',run:()=>show('notes')},{label:'Outline',radio:1,on:tab==='outline',run:()=>show('outline')},{label:'Darlings',radio:1,on:tab==='darlings',run:()=>show('darlings')},null,{label:'Snapshots',run:()=>{show('darlings');focusSnaps()}},{label:tab==='notes'?'Notes list':'Chapters',run:focusList},{label:'Keep chapters open',on:root.classList.contains('pinned'),run:()=>pin()},null,{label:'Page: Paper',radio:1,on:!root.classList.contains('night'),run:()=>night(false)},{label:'Page: Night',radio:1,on:root.classList.contains('night'),run:()=>night(true)}]],
+ ['View',()=>[{label:'Manuscript',radio:1,on:tab==='manuscript',run:()=>show('manuscript')},{label:'Notes',radio:1,on:tab==='notes',run:()=>show('notes')},{label:'Outline',radio:1,on:tab==='outline',run:()=>show('outline')},{label:'Darlings',radio:1,on:tab==='darlings',run:()=>show('darlings')},null,{label:'Snapshots',run:()=>{show('darlings');focusSnaps()}},{label:tab==='notes'?'Notes list':'Chapters',run:focusList},{label:'Keep chapters open',on:root.classList.contains('pinned'),run:()=>pin()},null,{label:'Page: Paper',radio:1,on:!root.classList.contains('night'),run:()=>night(false)},{label:'Page: Night',radio:1,on:root.classList.contains('night'),run:()=>night(true)},...(featureOn('focus')?[null,{label:'Focus mode',on:root.classList.contains('focusMode'),run:()=>{root.classList.toggle('focusMode');backToPage();markParagraph()}}]:[])]],
  ['Window',()=>[{label:'Full screen',on:!!document.fullscreenElement,run:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Full screen is not available here.'))}]],
  ['Help',()=>[{label:'Keyboard shortcuts',run:shortcuts}]]
 ];
@@ -373,7 +374,7 @@ function drawNotesList(){
   r.append(b,el('small','',notes[id]?.text.split('\n').find(Boolean)||'No notes yet'));return r
  };
  const rows=[row('book','The Book')],lost=Object.keys(notes).filter(id=>id!=='book'&&!find(id)&&hasNotes(id));
- for(const c of book){if(isStory(c))rows.push(row(c.id,label(c)));for(const s of c.sections)if(hasNotes(s.id))rows.push(row(s.id,'Section: '+(s.title||'Untitled')))}
+ for(const c of book){if(isStory(c)&&(featureOn('notesPages')||hasNotes(c.id)||c.id===notePage))rows.push(row(c.id,label(c)));for(const s of c.sections)if(hasNotes(s.id))rows.push(row(s.id,'Section: '+(s.title||'Untitled')))}
  if(lost.length)rows.push(el('h3','group','No longer in the book'),...lost.map(id=>row(id,pastName(id))));
  $('list').replaceChildren(...rows);showSelected()
 }
@@ -384,7 +385,7 @@ function openNotes(page){
 // Darlings: the passage is saved here before it leaves the page.
 let darlingFails=location.hash==='#darling-error'?1:0;
 const excerpt=(t,n=64)=>{t=t.replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n).trimEnd()+'…':t};
-const wordsIn=t=>t.split(/\s+/).filter(Boolean).length,plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 function toOffset(text,[para,offset]){
  const lines=text.split('\n');let at=0;
  if(para<0){for(const l of lines){if(offset<=l.length)return at+offset;offset-=l.length;at+=l.length+1}return text.length}
@@ -470,7 +471,7 @@ function drawDarlings(){
  const page=$('darlings');if(shown)return drawSnapshot(page);
  const cards=darlings.map(d=>{
   const c=el('section','darling'),meta=el('div','meta'),info=el('span');
-  runs(info,'From '+d.from+' · '+d.at.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+plural(wordsIn(d.text),'word'));
+  runs(info,'From '+d.from+' · '+d.at.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+amount(measure(d.text)));
   const back=button('Restore','',()=>restoreDarling(d)),gone=button('Delete forever','',()=>deleteDarling(d));
   back.setAttribute('aria-label','Restore “'+excerpt(d.text,40)+'”');gone.setAttribute('aria-label','Delete “'+excerpt(d.text,40)+'” forever');
   const acts=el('span');acts.append(back,gone);meta.append(info,acts);c.append(passage('',d.text),meta);return c
@@ -631,7 +632,7 @@ function region(step){
  const at=Math.max(0,stops.findIndex(([s])=>a.closest(s)));reveal();stops[(at+step+stops.length)%stops.length][1]()
 }
 document.addEventListener('keydown',e=>{
- if(e.isComposing||e.keyCode===229||$('dialog').open)return;
+ if(e.isComposing||e.keyCode===229||$('dialog').open||$('options').open)return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}
  else if(mod&&k==='y'){e.preventDefault();redo()}
@@ -651,7 +652,8 @@ addEventListener('hashchange',()=>location.reload());
 addEventListener('load',()=>{
  // An -ask route opens on the question itself.
  const asks=location.hash.endsWith('-ask'),h=location.hash.replace('-ask','');root.classList.add('cap');saveState('✓ Saved');
- sampleData(h);if(h==='#outline')tab='outline';
+ sampleData(h);optionsFixture(h);wireOptions();if(h==='#options-notes'){tab='notes';notePage='e4'}
+if(h==='#outline')tab='outline';
  if(h==='#notes'){tab='notes';notePage='e4'}
  if(['#darlings','#darlings-empty','#origin-gone','#snapshots','#restore-error'].includes(h))tab='darlings';
  if(h==='#darling-error')lastPoint={key:'e4:text',a:[1,0],b:[1,find('e4').text.split('\n')[1].length]};
@@ -663,5 +665,9 @@ if(h==='#night'||h==='#night-quiet')night(true);
  if(asks&&h==='#restore-error'){restoreSnapshot(shown);$('dialog').querySelector('.primary').click()}
  if(h==='#chapters'){pin(true);focusList()}
  if(h==='#save-error')save();
+ if(h.startsWith('#options'))openOptions();
+ if(h==='#options-mac')$('optPanel').scrollTop=1e4;
+ if(asks&&h==='#options-notes')changeCount('chars');
+ if(asks&&h==='#options-error')saveOptions();
  if(['#save-error','#quiet','#night-quiet'].includes(h))root.classList.add('quiet')
 });
