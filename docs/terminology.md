@@ -43,6 +43,8 @@ Approved with the N2 plan on 24 December 2026: Change…, Making a copy… and R
 
 Approved with N2 on 24 December 2026: “Could not read Chapter 1 and 2 more” after Reading only, and “Removing the working copy never deletes its folder.”
 
+Approved with the N3 plan on 24 December 2026: “(other version)” after a chapter title, “Import this library again to write in it”, “This part cannot be changed yet”, Bold and Italic.
+
 Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
 Approved with T3 on 23 December 2026: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.

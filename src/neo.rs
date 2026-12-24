@@ -250,7 +250,7 @@ fn roman(mut n: usize) -> String {
 }
 
 // The words of a chapter for reading. Never use this for text that will be saved.
-fn plain_text(html: &str) -> String {
+pub fn plain_text(html: &str) -> String {
     let mut out = String::new();
     let mut rest = html;
     let (mut started, mut open) = (false, false);
@@ -310,7 +310,7 @@ fn plain_text(html: &str) -> String {
     out
 }
 // The inside of the tag that starts here and what follows it, or None for text.
-fn next_tag(rest: &str) -> Option<(&str, &str)> {
+pub fn next_tag(rest: &str) -> Option<(&str, &str)> {
     let tag = rest.strip_prefix('<')?;
     if let Some(comment) = tag.strip_prefix("!--") {
         let end = comment.find("-->").map_or(comment.len(), |i| i + 3);
@@ -330,7 +330,7 @@ fn next_tag(rest: &str) -> Option<(&str, &str)> {
     }
     Some(("", ""))
 }
-fn classes(tag: &str) -> &str {
+pub fn classes(tag: &str) -> &str {
     let mut rest = tag;
     while let Some((before, value)) = rest.split_once("=\"") {
         let Some((value, after)) = value.split_once('"') else {
@@ -343,7 +343,7 @@ fn classes(tag: &str) -> &str {
     }
     ""
 }
-fn decode(text: &str) -> String {
+pub fn decode(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some((before, after)) = rest.split_once('&') {

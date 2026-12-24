@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** For the writer's review, 24 December 2026. No N3 code exists.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is being built. Parts 2 and 3 start after the writer has tried the build before them.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
@@ -26,7 +26,7 @@ Part 1 is detailed below. Parts 2 and 3 have agreed cases and first failing test
 
 **Outline is not in N3.** The question that led to this plan called it "chapters and Outline". The approved sequence puts Outline in N4, with setup and Options. This plan keeps that sequence.
 
-## Choices for the writer
+## Choices for the writer (all approved)
 
 1. **One chapter on the page at a time. Recommended.** The approved studio shows the whole book as one long page. Iced's text editor handles one text at a time, and stacking one per chapter needs custom scrolling and lays out the whole book at once. Its speed on a long novel has not been measured. The alternative is to build and measure the long page first, before any editing ships.
 2. **Copies made with 0.6.0 stay Reading only. Recommended.** They carry no mark, so NeoFlash cannot tell them from an original. Importing the library again gives a copy that can be written in. Nothing is lost, because 0.6.0 could not change books. The alternative is to ask "Is this a copy?" once, where a wrong answer would let NeoFlash write to an original.
@@ -93,10 +93,11 @@ impl Chapter {
     pub fn parse(html: &str) -> Option<Chapter>;    // None: read only
     pub fn html(&self) -> String;
     pub fn text(&self) -> String;                   // lines joined with '\n', as the editor holds it
-    pub fn styles(&self, line: usize) -> &[Shown];
+    pub fn styles(&self, line: usize) -> Vec<Shown>;
     pub fn place(&self, paragraph: usize, utf16: usize) -> (usize, usize); // NEO's caret, moved to the nearest safe place
-    // Places are (line, byte). Err leaves the chapter unchanged.
-    pub fn replace(&mut self, from: (usize, usize), to: (usize, usize), text: &str) -> Result<(), Protected>;
+    // Places are (line, byte). Err leaves the chapter unchanged. Ok is the range that really went,
+    // because a section break goes whole. The editor removes the same range.
+    pub fn replace(&mut self, from: (usize, usize), to: (usize, usize), text: &str) -> Result<(Place, Place), Protected>;
     pub fn toggle(&mut self, from: (usize, usize), to: (usize, usize), style: Style) -> Result<(), Protected>;
 }
 pub struct Protected;
@@ -114,7 +115,7 @@ pub struct Protected;
 - A new paragraph after `poetry` or `flush` is plain. After any other it copies the `style` attribute only, never an ID or `data-` attribute.
 - Changed paragraphs write `&`, `<`, `>` and U+00A0 as `&amp;`, `&lt;`, `&gt;` and `&nbsp;`, as the browser does. Other characters are written as they are. Spaces need nothing else, because NEO shows them as typed (`styles.css` 917).
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 | Test | Asserts |
 |---|---|
@@ -131,10 +132,12 @@ pub struct Protected;
 | `malayalam_code_points_are_unchanged` | The whole [Malayalam review sheet](../../testing.md#malayalam-review-sheet), both chillu forms, through an edit and back. |
 | `any_edit_keeps_text_and_file_in_step` | 2,000 seeded random edits against a plain `String` model. After each, `text()` matches, and `parse(html())` gives the same text and styles. Print the seed on failure. |
 
-- [ ] **Step 2: Run them.** `cargo test --release --locked markup::`. Expected: FAIL on the assertions.
-- [ ] **Step 3: Implement `src/markup.rs`** until they pass.
-- [ ] **Step 4: Add `markup` and `chapters` to the 95% rule.** Run `./check.ps1`. Expected: Passed.
-- [ ] **Step 5: Commit** "Edit NEO chapters without losing formatting".
+- [x] **Step 2: Run them.** `cargo test --release --locked markup::`. Expected: FAIL on the assertions.
+- [x] **Step 3: Implement `src/markup.rs`** until they pass.
+- [x] **Step 4: Add `markup` and `chapters` to the 95% rule.** Run `./check.ps1`. Expected: Passed.
+- Words outside any paragraph show as a protected line, so nothing a writer wrote is hidden without a sign.
+
+- [x] **Step 5: Commit** "Edit NEO chapters without losing formatting".
 
 ### Task 2: Tell a copy from an original
 

@@ -1,0 +1,495 @@
+use super::*;
+
+fn read(html: &str) -> Chapter {
+    Chapter::parse(html).unwrap_or_else(|| panic!("not read: {html}"))
+}
+// Each line's bold and italic words, as "b:word" and "i:word".
+fn styled(chapter: &Chapter) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, line) in chapter.text().split('\n').enumerate() {
+        for run in chapter.styles(i) {
+            let kind = match (run.bold, run.italic) {
+                (true, true) => "bi",
+                (true, false) => "b",
+                (false, true) => "i",
+                _ => panic!("a run without a style"),
+            };
+            out.push(format!("{kind}:{}", &line[run.range]));
+        }
+    }
+    out
+}
+const FOOTNOTE: &str =
+    "<span class=\"fn\" data-note=\"a > b\" contenteditable=\"false\">\u{200b}</span>";
+const FLAG: &str = r#"<span class="ph-mark" data-sid="s1" contenteditable="false">⚑</span>"#;
+const GHOST: &str = r#"<p class="ghost" data-sec-id="x1">A <b>note</b></p>"#;
+
+#[test]
+fn an_untouched_chapter_is_written_back_exactly() {
+    for (html, text) in [
+        ("<p>One.</p><p>Two <i>three</i>.</p>", "One.\nTwo three."),
+        (
+            "<p>It&#39;s &quot;so&quot; &amp; &lt;x&gt;&nbsp;y</p>",
+            "It's \"so\" & <x>\u{a0}y",
+        ),
+        (&format!("<p>a{FOOTNOTE}b{FLAG}</p>"), "a†b⚑"),
+        (&format!("{GHOST}<p>a</p>{GHOST}"), "a"),
+        (
+            r#"<p class="poetry">a<br>b</p><p class="flush">c</p>"#,
+            "a\nb\nc",
+        ),
+        (r#"<p style="text-align: justify;" data-x="1">a</p>"#, "a"),
+        (
+            r#"<p class="litrpg">HP <font color="red">9</font></p>"#,
+            "HP 9",
+        ),
+        ("<p>a</p>\r\n<!-- note -->\r\n<p>b\r\nc</p>\r\n", "a\nb\nc"),
+        ("<p>a</p>loose words<p>b</p>", "a\nloose words\nb"),
+        ("<P CLASS=\"flush\">a<BR/>b</P>", "a\nb"),
+        ("<p>a<br></p><p><br></p><p>b<br><br></p>", "a\n\nb\n"),
+        ("<p class=\"scene-break\">***</p><p>x</p>", "***\nx"),
+        ("<p>caf&eacute;</p><p class='odd'>q</p>", "caf&eacute;\nq"),
+        ("\u{feff}<p>a</p>", "a"),
+        ("just words", "just words"),
+        ("<p>a &amp;lt; b < c</p>", "a &lt; b < c"),
+        ("", ""),
+        (GHOST, ""),
+    ] {
+        let chapter = read(html);
+        assert_eq!(chapter.html(), html);
+        assert_eq!(chapter.text(), text, "{html}");
+    }
+    for broken in [
+        "<p>open",
+        "<p>a<p>b</p></p>",
+        "<p>a <i",
+        "<script>'<p>x</p>'</script>",
+        "<p class=\"ghost\">a",
+    ] {
+        assert!(Chapter::parse(broken).is_none(), "{broken}");
+    }
+}
+#[test]
+fn editing_one_paragraph_leaves_the_others_byte_for_byte() {
+    let (first, last) = ("<p >It&#39;s</p>\r\n", "<P data-a='1'>&quot;c&quot;</P> ");
+    let mut chapter = read(&format!("{first}<p>b&#39;s</p>{last}"));
+    chapter.replace((1, 0), (1, 1), "B&").unwrap();
+    assert_eq!(chapter.html(), format!("{first}<p>B&amp;'s</p>{last}"));
+}
+#[test]
+fn styles_survive_typing_inside_beside_and_across_them() {
+    for (html, from, to, text, result) in [
+        ("<p>x<i>ab</i>y</p>", 2, 2, "-", "<p>x<i>a-b</i>y</p>"),
+        ("<p>x<i>ab</i>y</p>", 3, 3, "-", "<p>x<i>ab-</i>y</p>"),
+        ("<p>x<i>ab</i>y</p>", 1, 1, "-", "<p>x-<i>ab</i>y</p>"),
+        ("<p>x<em>ab</em>y</p>", 1, 3, "-", "<p>x<em>-</em>y</p>"),
+        (
+            "<p>x<b>ab</b><i>cd</i>y</p>",
+            2,
+            4,
+            "",
+            "<p>x<b>a</b><i>d</i>y</p>",
+        ),
+        (
+            "<p><b>a<i>b</i></b><i>c</i></p>",
+            3,
+            3,
+            "d",
+            "<p><b>a<i>b</i></b><i>cd</i></p>",
+        ),
+        (
+            "<p>a<u>b<sub>c</sub></u>d</p>",
+            4,
+            4,
+            "e",
+            "<p>a<u>b<sub>c</sub></u>de</p>",
+        ),
+        ("<p><i>ab</i></p>", 0, 2, "", "<p><br></p>"),
+    ] {
+        let mut chapter = read(html);
+        chapter.replace((0, from), (0, to), text).unwrap();
+        assert_eq!(chapter.html(), result, "{html}");
+    }
+    // An i inside an i is upright, as NEO shows it.
+    assert_eq!(
+        styled(&read(
+            "<p>a<b>b<i>c<i>d</i></i></b></p><p><i>e</i></p><p><i>f<br>g</i>h</p>"
+        )),
+        ["b:b", "bi:c", "b:d", "i:e", "i:f", "i:g"]
+    );
+}
+#[test]
+fn bold_and_italic_can_be_switched() {
+    use Style::*;
+    for (html, from, to, style, result) in [
+        ("<p>abc</p>", 1, 2, Italic, "<p>a<i>b</i>c</p>"),
+        ("<p>a<i>b</i>c</p>", 0, 3, Bold, "<p><b>a<i>b</i>c</b></p>"),
+        ("<p>a<i>b</i>c</p>", 0, 3, Italic, "<p><i>abc</i></p>"),
+        (
+            "<p><em>abc</em></p>",
+            1,
+            2,
+            Italic,
+            "<p><em>a</em>b<em>c</em></p>",
+        ),
+        (
+            "<p><strong>a</strong><u>b</u></p>",
+            0,
+            1,
+            Bold,
+            "<p>a<u>b</u></p>",
+        ),
+        ("<p><i>a<i>b</i></i></p>", 1, 2, Italic, "<p><i>ab</i></p>"),
+        ("<p>a<b>b</b></p>", 1, 1, Bold, "<p>a<b>b</b></p>"),
+    ] {
+        let mut chapter = read(html);
+        chapter.toggle((0, from), (0, to), style).unwrap();
+        assert_eq!(chapter.html(), result, "{html}");
+    }
+    let html = "<p>a</p><p class=\"scene-break\">***</p><p>b</p>";
+    let mut chapter = read(html);
+    chapter.toggle((0, 0), (2, 1), Bold).unwrap();
+    assert_eq!(
+        chapter.html(),
+        "<p><b>a</b></p><p class=\"scene-break\">***</p><p><b>b</b></p>"
+    );
+    chapter.toggle((2, 1), (0, 0), Bold).unwrap();
+    assert_eq!(chapter.html(), html);
+    let mut chapter = read("<p>a</p><p class=\"litrpg\">b</p>");
+    let before = chapter.clone();
+    assert!(chapter.toggle((0, 0), (1, 1), Bold).is_err() && chapter == before);
+}
+#[test]
+fn pasted_markup_is_only_text() {
+    let mut chapter = read("<p>[]</p>");
+    chapter
+        .replace((0, 1), (0, 1), "<b>x</b> & y\r\nz\u{a0}")
+        .unwrap();
+    assert_eq!(
+        chapter.html(),
+        "<p>[&lt;b&gt;x&lt;/b&gt; &amp; y</p><p>z&nbsp;]</p>"
+    );
+    assert_eq!(chapter.text(), "[<b>x</b> & y\nz\u{a0}]");
+}
+#[test]
+fn footnotes_and_flags_cannot_be_lost() {
+    for mark in [FOOTNOTE, FLAG] {
+        let mut chapter = read(&format!("<p>ab{mark}cd</p><p>e</p>"));
+        let before = chapter.clone();
+        // The mark is three bytes long on the page.
+        for (from, to) in [
+            ((0, 1), (0, 6)),
+            ((0, 2), (0, 5)),
+            ((0, 0), (1, 1)),
+            ((0, 0), (1, 0)),
+        ] {
+            assert!(chapter.replace(from, to, "x").is_err() && chapter == before);
+            assert!(chapter.replace(from, to, "").is_err() && chapter == before);
+        }
+        chapter.replace((0, 1), (0, 2), "B").unwrap();
+        chapter.replace((0, 5), (0, 5), "C").unwrap();
+        chapter.replace((0, 2), (0, 2), "\n").unwrap();
+        assert_eq!(chapter.html(), format!("<p>aB</p><p>{mark}Ccd</p><p>e</p>"));
+    }
+}
+#[test]
+fn hidden_notes_outlive_the_lines_around_them() {
+    let mut chapter = read(&format!("<p>a</p>{GHOST}<p>b</p><p>c</p>"));
+    chapter.replace((0, 1), (1, 1), "").unwrap();
+    assert_eq!(chapter.html(), format!("<p>a</p>{GHOST}<p>c</p>"));
+    chapter.replace((0, 1), (1, 1), "").unwrap();
+    assert_eq!(chapter.html(), format!("<p>a</p>{GHOST}"));
+    chapter.replace((0, 0), (0, 1), "x\ny").unwrap();
+    assert_eq!(chapter.html(), format!("<p>x</p><p>y</p>{GHOST}"));
+
+    // A new line above keeps the note with the line it belongs to.
+    let mut chapter = read(&format!("<p>a</p>{GHOST}<p>b</p>"));
+    chapter.replace((1, 0), (1, 0), "\n").unwrap();
+    assert_eq!(
+        chapter.html(),
+        format!("<p>a</p><p><br></p>{GHOST}<p>b</p>")
+    );
+}
+#[test]
+fn a_section_break_goes_whole() {
+    const BREAK: &str = "<p class=\"scene-break\">***</p>";
+    let html = format!("<p>a</p>{BREAK}<p class=\"flush\">b</p>");
+    for (from, to, result, range) in [
+        // Backspace after it, and Delete before it.
+        (
+            (1, 3),
+            (2, 0),
+            "<p>a</p><p class=\"flush\">b</p>",
+            ((1, 0), (2, 0)),
+        ),
+        (
+            (0, 1),
+            (1, 0),
+            "<p>a</p><p class=\"flush\">b</p>",
+            ((0, 1), (1, 3)),
+        ),
+        (
+            (1, 2),
+            (1, 3),
+            "<p>a</p><p><br></p><p class=\"flush\">b</p>",
+            ((1, 0), (1, 3)),
+        ),
+        ((0, 0), (2, 1), "<p><br></p>", ((0, 0), (2, 1))),
+        (
+            (1, 1),
+            (2, 1),
+            "<p>a</p><p class=\"flush\"><br></p>",
+            ((1, 0), (2, 1)),
+        ),
+        (
+            (0, 0),
+            (1, 2),
+            "<p><br></p><p class=\"flush\">b</p>",
+            ((0, 0), (1, 3)),
+        ),
+    ] {
+        let mut chapter = read(&html);
+        assert_eq!(chapter.replace(from, to, "").unwrap(), range);
+        assert_eq!(chapter.html(), result);
+    }
+    for (from, to, text) in [
+        ((1, 1), (1, 1), "x"),
+        ((1, 3), (1, 3), "x"),
+        ((1, 0), (1, 0), "x"),
+        ((1, 1), (1, 2), "x"),
+        ((1, 1), (1, 1), "\n"),
+        ((0, 0), (1, 2), "x"),
+        ((1, 1), (2, 1), "x"),
+    ] {
+        let mut chapter = read(&html);
+        let before = chapter.clone();
+        assert!(chapter.replace(from, to, text).is_err() && chapter == before);
+    }
+    let mut chapter = read(&html);
+    chapter.replace((1, 3), (1, 3), "\nnew").unwrap();
+    chapter.replace((1, 0), (1, 0), "old\n").unwrap();
+    assert_eq!(
+        chapter.html(),
+        format!("<p>a</p><p>old</p>{BREAK}<p>new</p><p class=\"flush\">b</p>")
+    );
+    // An empty line beside it goes first.
+    let mut chapter = read(&format!("{BREAK}<p><br></p>"));
+    chapter.replace((0, 3), (1, 0), "").unwrap();
+    assert_eq!(chapter.html(), BREAK);
+}
+#[test]
+fn unknown_formatting_is_read_only_where_it_stands() {
+    for odd in [
+        r#"<p class="litrpg">HP</p>"#,
+        r#"<p><font color="red">HP</font></p>"#,
+        "<p><b>H<i>P</b></i></p>",
+        "<p><b class=\"x\">HP</b></p>",
+        "<p>HP&hearts;</p>",
+        "<p>HP&copy it</p>",
+        "<p>H<!-- c -->P</p>",
+        "<p class=odd>HP</p>",
+        "<p>HP&#13;</p>",
+        "<p>HP&#x99;</p>",
+        "<p>HP<span class=\"fn\">x</p>",
+        "HP",
+    ] {
+        let html = format!("<p>a</p>{odd}<p>b</p>");
+        let mut chapter = read(&html);
+        let end = chapter.text().split('\n').nth(1).unwrap().len();
+        let before = chapter.clone();
+        for (from, to, text) in [
+            ((1, 1), (1, 1), "x"),
+            ((1, 0), (1, 1), ""),
+            ((0, 0), (2, 1), ""),
+            ((0, 1), (1, 0), ""),
+            ((1, end), (2, 0), ""),
+            ((1, end), (1, end), "x"),
+        ] {
+            assert!(
+                chapter.replace(from, to, text).is_err() && chapter == before,
+                "{odd}"
+            );
+        }
+        chapter.replace((0, 1), (0, 1), "A").unwrap();
+        chapter.replace((2, 0), (2, 0), "B").unwrap();
+        chapter.replace((1, end), (1, end), "\nnew").unwrap();
+        assert_eq!(chapter.html(), format!("<p>aA</p>{odd}<p>new</p><p>Bb</p>"));
+    }
+    // Loose words cannot run together, because the paragraph between them holds them apart.
+    let mut chapter = read("one<p>a</p>two");
+    assert!(chapter.replace((0, 3), (1, 1), "").is_err());
+}
+#[test]
+fn paragraphs_split_and_join_as_in_neo() {
+    for (html, at, result) in [
+        (
+            r#"<p id="a" data-x="1" style="text-align: justify;">ab</p>"#,
+            1,
+            r#"<p id="a" data-x="1" style="text-align: justify;">a</p><p style="text-align: justify;">b</p>"#,
+        ),
+        (
+            r#"<p class="poetry" style="text-align: right;">ab</p>"#,
+            1,
+            r#"<p class="poetry" style="text-align: right;">a</p><p>b</p>"#,
+        ),
+        ("<p>x<i>ab</i></p>", 2, "<p>x<i>a</i></p><p><i>b</i></p>"),
+        (r#"<p id="a">ab</p>"#, 0, r#"<p><br></p><p id="a">ab</p>"#),
+        (
+            r#"<p id="a">ab&#39;</p>"#,
+            3,
+            r#"<p id="a">ab&#39;</p><p><br></p>"#,
+        ),
+        ("", 0, "<p><br></p><p><br></p>"),
+    ] {
+        let mut chapter = read(html);
+        chapter.replace((0, at), (0, at), "\n").unwrap();
+        assert_eq!(chapter.html(), result, "{html}");
+    }
+    let mut chapter = read(r#"<p class="flush">a</p><p class="poetry"><i>b</i><br>c</p>"#);
+    chapter.replace((0, 1), (1, 0), "").unwrap();
+    assert_eq!(chapter.html(), r#"<p class="flush">a<i>b</i><br>c</p>"#);
+    assert_eq!(chapter.text(), "ab\nc");
+    chapter.replace((0, 2), (1, 0), " ").unwrap();
+    assert_eq!(chapter.html(), r#"<p class="flush">a<i>b</i> c</p>"#);
+}
+#[test]
+fn neos_caret_is_found_among_hidden_notes() {
+    let html = format!(
+        "{GHOST}<p>മഴ 👩 x</p>{GHOST}{GHOST}<p class=\"poetry\">ab<br>c{FOOTNOTE}d</p><p>&amp;b</p>"
+    );
+    let chapter = read(&html);
+    for (paragraph, units, place) in [
+        (0, 5, (0, 0)),
+        (1, 0, (0, 0)),
+        (1, 2, (0, "മഴ".len())),
+        // Inside a letter or a surrogate pair, the caret goes before it.
+        (1, 4, (0, "മഴ ".len())),
+        (1, 5, (0, "മഴ 👩".len())),
+        (1, 99, (0, "മഴ 👩 x".len())),
+        (2, 1, (1, 0)),
+        (4, 1, (1, 1)),
+        (4, 2, (1, 2)),
+        (4, 3, (2, 1)),
+        (4, 4, (2, "c†".len())),
+        (4, 5, (2, "c†d".len())),
+        (5, 1, (3, 1)),
+        (99, 9, (3, 2)),
+    ] {
+        assert_eq!(
+            chapter.place(paragraph, units),
+            place,
+            "{paragraph} {units}"
+        );
+    }
+    assert_eq!(read("<p>കെ</p>").place(0, 1), (0, 0));
+    assert_eq!(read("").place(3, 3), (0, 0));
+    assert_eq!(read(&format!("<p>a</p>{GHOST}")).place(1, 0), (0, 1));
+}
+#[test]
+fn malayalam_code_points_are_unchanged() {
+    let sheet = include_str!("../docs/testing.md").replace("\r\n", "\n");
+    let sheet = sheet.split("## Malayalam review sheet").nth(1).unwrap();
+    let both = "ന്\u{200d} ൻ ക്\u{200c}ഷ";
+    let sheet = format!("{sheet}\n{both}");
+    let mut chapter = read("<p>x</p>");
+    chapter.replace((0, 0), (0, 1), &sheet).unwrap();
+    assert_eq!(chapter.text(), sheet);
+    let mut again = read(&chapter.html());
+    assert_eq!(again.text(), sheet);
+    let last = sheet.split('\n').count() - 1;
+    again
+        .toggle((last, 0), (last, both.len()), Style::Italic)
+        .unwrap();
+    assert!(again.html().ends_with(&format!("<p><i>{both}</i></p>")));
+}
+#[test]
+fn any_edit_keeps_text_and_file_in_step() {
+    let start = format!(
+        "{GHOST}<p>It&#39;s <i>മഴ</i> <b>and <i>ക്ഷ</i></b>.</p><p class=\"poetry\">one<br>two</p>\
+         <p class=\"scene-break\">***</p>\r\n<p style=\"text-align: right;\">a{FOOTNOTE}b</p>{GHOST}\
+         <p class=\"litrpg\">HP 9</p><p>loose</p>words<p><br></p>"
+    );
+    let words = [
+        "",
+        "",
+        "",
+        "x",
+        "മ",
+        "\n",
+        "a\nb",
+        "ക്ഷ ",
+        "<i>&",
+        "\u{a0}",
+        "***",
+        "\n\n",
+    ];
+    for seed in 1..=20_u64 {
+        let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let mut random = |below: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 16) as usize % below
+        };
+        let mut chapter = read(if seed % 2 == 0 { &start } else { "" });
+        let (mut text, mut done) = (chapter.text(), 0);
+        for step in 0..100 {
+            let spots: Vec<usize> = text
+                .char_indices()
+                .map(|(i, _)| i)
+                .chain([text.len()])
+                .collect();
+            let a = random(spots.len());
+            let b = (a + random(6)).min(spots.len() - 1);
+            let place = |at: usize| {
+                let line = text[..at].matches('\n').count();
+                (line, at - text[..at].rfind('\n').map_or(0, |i| i + 1))
+            };
+            let at = |(line, column): Place| {
+                let start: usize = text.split('\n').take(line).map(|l| l.len() + 1).sum();
+                start + column
+            };
+            let (from, to) = (place(spots[a]), place(spots[b]));
+            let before = chapter.clone();
+            let what = format!(
+                "seed {seed}, step {step}: {from:?} {to:?} in {}",
+                before.html()
+            );
+            if random(5) == 0 {
+                let style = if random(2) == 0 {
+                    Style::Bold
+                } else {
+                    Style::Italic
+                };
+                if chapter.toggle(from, to, style).is_err() {
+                    assert_eq!(chapter, before, "{what}");
+                }
+            } else {
+                let word = words[random(words.len())];
+                match chapter.replace(to, from, word) {
+                    Ok((from, to)) => {
+                        let (from, to) = (at(from), at(to));
+                        text.replace_range(from..to, word);
+                        done += 1;
+                    }
+                    Err(Protected) => assert_eq!(chapter, before, "{what}"),
+                }
+            }
+            assert_eq!(chapter.text(), text, "{what}");
+            let again = read(&chapter.html());
+            assert_eq!(again.html(), chapter.html(), "{what}");
+            assert_eq!(again.text(), text, "{what} became {}", chapter.html());
+            assert_eq!(styled(&again), styled(&chapter), "{what}");
+            for kept in [FOOTNOTE, GHOST, "<p class=\"litrpg\">HP 9</p>", "words"] {
+                if seed % 2 == 0 {
+                    assert_eq!(
+                        chapter.html().matches(kept).count(),
+                        start.matches(kept).count(),
+                        "{what}"
+                    );
+                }
+            }
+        }
+        assert!(done > 30, "seed {seed} made only {done} changes");
+    }
+}

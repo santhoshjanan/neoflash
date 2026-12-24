@@ -3,6 +3,8 @@ mod document;
 mod editor;
 mod import;
 mod library;
+#[allow(dead_code)]
+mod markup;
 mod neo;
 mod recovery;
 mod shelf;
