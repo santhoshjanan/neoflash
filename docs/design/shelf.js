@@ -1,5 +1,5 @@
 // Design study. All edits live only in this tab.
-const empty=location.hash==='#empty';
+const empty=['','#looks','#empty','#setup-retry'].includes(location.hash);
 const sampleText=$('bodytext').innerHTML, sampleOutline=$('outline').innerHTML;
 const illustrations=['ferry','rain','atlas','bird','house','leaves','moon'];
 function draft(title,art,words=0,goal=0,chapter='Chapter One',opening=''){
@@ -20,7 +20,7 @@ if(!empty)library.push({name:'Short Stories',books:[
 ]});
 function el(tag,cls,value){const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;return n}
 function action(label,cls,fn){const n=el('button',cls,label);n.type='button';n.onclick=fn;return n}
-function author(){return $('pen').value.trim()||$('author').value.trim()||(['#shelf','#empty','#compact'].includes(location.hash)?'Mira Joseph':'Anonymous')}
+function author(){return $('pen').value.trim()||$('author').value.trim()||(['','#looks','#setup-retry'].includes(location.hash)?'Anonymous':'Mira Joseph')}
 function promptName(title,initial,done,accept){
  const d=$('editItem');d.replaceChildren();
  const heading=el('h2','',title),form=el('form',''),field=el('input','');
@@ -33,14 +33,15 @@ function promptName(title,initial,done,accept){
 function createShelf(){promptName('New shelf','',name=>{library.push({name,books:[]});$('query').value='';renderShelf();$('racks').lastChild.scrollIntoView({block:'nearest'})},'Add shelf')}
 function createBook(r){promptName('Book title','',title=>{let b=draft(title,illustrations[library.flatMap(x=>x.books).length%illustrations.length]);r.books.push(b);$('query').value='';openDraft(b)},'Create book')}
 function openDraft(b){
+ if(b.missing)return missingBook(library.find(r=>r.books.includes(b)),b);
  current=b;
  document.querySelector('#studio header .center').textContent=b.title;
  document.querySelector('#heading h2').textContent=b.chapter==='Chapter One'?'':b.chapter;
  const body=$('bodytext');body.replaceChildren();
  if(b.content!==undefined)body.innerHTML=b.content;
- else if(b.opening){let p=el('p','opening',b.opening);if(/[ഀ-ൿ]/.test(b.opening)){p.lang='ml';p.className='indicText'}body.append(p)}
+ else if(b.opening){const p=el('p',/^[ഀ-ൿ]/.test(b.opening)?'':'opening');for(const run of b.opening.split(/([ഀ-ൿ]+(?:[\s,.!?]+[ഀ-ൿ]+)*)/)){if(!run)continue;if(/[ഀ-ൿ]/.test(run)){const s=el('span','',run);s.lang='ml';p.append(s)}else p.append(run)}body.append(p)}
  $('outline').innerHTML=b===ferry?sampleOutline:'<p>1 &nbsp; Chapter One</p>';
- $('state').textContent='Preview only';tab=b.content!==undefined||b.opening?0:plot?2:0;go('studio');
+ status('Preview only',true);tab=b.content!==undefined||b.opening?0:plot?2:0;go('studio');
  if(!b.opening&&!b.content&&!plot)body.focus()
 }
 function moveBook(book,r,before){
@@ -50,7 +51,7 @@ function moveBook(book,r,before){
 }
 function menu(r,b){
  const d=$('editItem');d.replaceChildren(el('h2','',b?b.title:r.name));
- const item=(txt,fn)=>{const n=action(txt,'shelf-edit',()=>{d.close();fn()});d.append(n);return n};
+ const item=(txt,fn)=>{const n=action(txt,'shelf-edit',()=>{d.close();fn();if(b&&!d.open&&view==='shelf')focusBook(b)});d.append(n);return n};
  item(b?'Rename book':'Rename shelf',()=>promptName(b?'Book title':'Shelf name',b?b.title:r.name,name=>{if(b)b.title=name;else r.name=name;renderShelf()},'Rename'));
  const list=b?r.books:library,k=list.indexOf(b||r);
  for(const offset of [-1,1]){
@@ -59,17 +60,20 @@ function menu(r,b){
  }
  if(b){item('Change cover',()=>{b.art=illustrations[(illustrations.indexOf(b.art)+1)%illustrations.length];renderShelf()});
  for(const other of library)if(other!==r)item('Move to '+other.name,()=>moveBook(b,other))}
+ if(b?.path){d.append(el('p','path',b.path));if(b.missing)item('Locate…',()=>locate(b));item('Remove from Bookshelf',()=>removeLink(r,b));d.append(el('p','note','Removing the book never deletes the file.'))}
  d.append(action('Close','',()=>d.close()));d.showModal()
 }
+function focusBook(b){const n=[...document.querySelectorAll('.jacket')].find(n=>n.book===b);(n||$('query')).focus()}
 function cover(r,b){
- const tile=el('div','tile'),j=action('','jacket',()=>openDraft(b));
+ const tile=el('div','tile'),j=action('',b.missing?'jacket missing':'jacket',()=>openDraft(b)),tag=b.missing?'File not found':place(b);
+ j.book=b;
  j.style.backgroundImage='url('+b.art+'.svg)';
  if(b.art==='bird')j.style.setProperty('--type','#2e281f');
  const ml=/[ഀ-ൿ]/.test(b.title),ttl=el('span','ttl'+(ml?' ml':''),b.title);
- j.append(ttl,el('span','by',author()));
+ j.append(ttl,el('span','by',author()));if(tag)j.append(el('span','tag',tag));
  if(b===current)j.append(el('span','mark'));
  if(b.goal){const bar=el('span','progress'),fill=el('i','');fill.style.width=100*Math.min(b.words/b.goal,1)+'%';bar.append(fill);j.append(bar)}
- j.title=b.title+(b===current?' · Last opened':'')+' · '+b.words.toLocaleString('en-US')+(b.goal?' / '+b.goal.toLocaleString('en-US'):'')+' words';
+ j.title=b.title+(b===current?' · Last opened':'')+' · '+b.words.toLocaleString('en-US')+(b.goal?' / '+b.goal.toLocaleString('en-US'):'')+' words'+(b.path?' · Linked text file, '+b.path:b.copy?' · Working copy':'')+(b.missing?' · File not found':'');
  j.setAttribute('aria-label',j.title);j.draggable=true;
  j.ondragstart=e=>{dragged=b;e.dataTransfer.setData('text/plain',b.title)};
  j.ondragend=()=>{dragged=null;document.querySelectorAll('.over').forEach(n=>n.classList.remove('over'))};
@@ -81,8 +85,9 @@ function cover(r,b){
 function fitTitles(){
  document.querySelectorAll('.ttl').forEach(t=>{
  if(!t.clientHeight)return;
- t.style.fontSize='';let size=parseFloat(getComputedStyle(t).fontSize);
- while(t.scrollHeight>t.clientHeight+1&&size>12)t.style.fontSize=--size+'px'
+ t.classList.remove('long','clamp');t.style.fontSize='';let size=parseFloat(getComputedStyle(t).fontSize);
+ const over=()=>t.scrollHeight>t.clientHeight+1,shrink=()=>{while(over()&&size>12)t.style.fontSize=(size=Math.max(12,size-1))+'px'};
+ shrink();if(over())t.classList.add('long');if(over())t.classList.add('clamp')
  })
 }
 function renderShelf(){
@@ -107,4 +112,3 @@ function renderShelf(){
 }
 $('query').oninput=renderShelf;
 window.addEventListener('resize',()=>{if(view==='shelf')fitTitles()});
-

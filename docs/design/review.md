@@ -33,3 +33,20 @@ Mockup only, before any T1 edits. Checked in the desktop app's built-in browser 
 | Automatic text links, Locate, Import and failed import | Absent from the Bookshelf. |
 
 Open `index.html` over a local server when reviewing in the built-in browser. Its `file://` preview did not load `shelf.js`, which leaves the Bookshelf blank.
+
+## T1 walkthrough results · 23 December 2026
+
+Mockup only, after the T1 edits. Same browser, 780 × 600, with cover layout also checked at 1120 × 800 and 520 × 600. Every failure in the table above now passes. Routes are listed in [the walkthrough](walkthrough.md).
+
+| Case | Result |
+|---|---|
+| Recovery plus missing last book plus incomplete setup | Pass. Draft first, then save, setup and Bookshelf. |
+| Missing last book: unreadable file, Locate, Bookshelf, Remove | Pass |
+| Setup save fails once, then Retry | Pass. The author name and Architect choice survive. |
+| Skip and Architect on a new library | Pass. Both open an empty Untitled book. |
+| Same file opened twice, same title in two folders, unreadable file, Cancel | Pass. One entry per file, folders shown, nothing added on failure. |
+| Import fails once, then Retry | Pass. No books added by the failure, two added by the retry. |
+| Long Malayalam title | Pass at all three sizes. The title stays inside the cover and above the byline. |
+| Keyboard: Enter opens and returns, Shift+F10 menu, Escape, Tab | Pass with key presses sent by the browser tool. Focus returns to the same book. |
+
+Not tested: 150% system scaling, a screen reader, a physical keyboard, Malayalam input and native behavior.

@@ -1,16 +1,17 @@
 # NeoFlash delivery process
 
-**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). Next is T1, the launch and Bookshelf walkthrough. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
+**Current checkpoint · 23 December 2026** Review the [design](specs/2026-12-23-neoflash-design.md) and [plan](plans/2026-12-23-neoflash.md). T1, the launch and Bookshelf walkthrough, is built. Next is the writer's look at it, then T2. The first native milestone is N1, the working Bookshelf and library model. The [prototype plan](plans/2026-12-23-prototype.md) remains historical.
 
 ### Handoff for the next session
 
 - **State** The 0.4.0 Rust prototype remains unchanged. The last recorded Windows check passed 38 tests with 88.21% line coverage. This is historical evidence. Recheck after changes.
-- **Review first** The writer approved the visual direction and library decisions below. The full spec and walkthroughs still need review. The design and plan above include proposed Painted covers cases C1–C5. No API integration or paid requests have been approved.
-- **T1 progress** Reviewed the mockup and recorded the failing route check in [the T1 evidence](../design/review.md#t1-review-evidence--23-december-2026). Changed only `docs/design/review.md`, the active plan and this file. Mockup and Rust code are unchanged. Native checks were not run because no code changed.
-- **Pending decision** The writer has not yet approved the T1 screen behavior or the full spec. Painted covers C1–C5 also remain a proposal.
-- **Next action** Get approval of the T1 design, then build its missing review states, starting with recovery, missing files and automatic text links. Fix the lost return focus and clipped long Malayalam titles in the same pass. Keep N1 for after the visual walkthroughs.
-- **Workspace** [Shared agent instructions](../../AGENTS.md) and [Claude entry point](../../CLAUDE.md) point here. At handoff the workspace root had no Git repository. The nested reference has its own history. Check local edits before starting.
-
+- **Review first** The writer approved the visual direction and library decisions below. The writer approved the T1 screen behavior on 23 December 2026. The rest of the spec still needs review. The design and plan above include proposed Painted covers cases C1–C5. No API integration or paid requests have been approved.
+- **T1 progress** Built the approved states in `docs/design/launch.js`, `index.html`, `shelf.js` and `shelf.css`. Routes and expected results are in [the walkthrough](../design/walkthrough.md), and checks are in [the T1 results](../design/review.md#t1-walkthrough-results--23-december-2026). Rust code is unchanged.
+- **Pending decisions** The labels and three choices listed in the walkthrough. Painted covers C1–C5, the last open T1 step, is held for a separate review. The rest of the spec is not approved.
+- **Next action** Collect the writer's notes on the T1 walkthrough. Then review T2, the studio, chapters and Outline, before building it. Keep N1 for after the visual walkthroughs.
+- **Repository** The workspace root is now its own Git repository on `master`, with no remote. `target/` and `reference/` are ignored. Recreate the pinned NEO checkout from [discovery](../discovery.md). The nested reference keeps its own history.
+- **Environment** PowerShell 7 was not installed on this machine. `check.ps1` passed under Windows PowerShell 5.1 on a fresh clone of the baseline commit, with 38 tests and 88.21% line coverage.
+- **Instructions** [Shared agent instructions](../../AGENTS.md) and [Claude entry point](../../CLAUDE.md) point here. Check local edits before starting.
 ## What governs a change
 
 1. Read [product commitments](../../PRODUCT.md) and the dated writer decisions below. A later explicit writer decision supersedes an earlier proposal. Record the reason and update affected docs together.
@@ -27,6 +28,7 @@
 | 2026-12-23 | A01, M02 | Explorer, Architect and independent English and Indic typography. | Explain the starting action and support mixed writing. |
 | 2026-12-23 | B1–B2 | Build the Bookshelf and library first after walkthroughs. Automatically list opened text files. | Writers can return to existing work immediately. |
 | 2026-12-23 | B3 | Import NEO as a separate working copy. | The original library remains untouched. |
+| 2026-12-23 | T1: R1–R3, B1–B3 | Approve the launch and Bookshelf screen behavior for the walkthrough. | Settle recovery, missing files, text links and import before native work. |
 
 ## Upstream review
 
