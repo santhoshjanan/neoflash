@@ -1,8 +1,8 @@
 use super::*;
+use crate::menu;
 use crate::neo::Overview;
 use crate::theme::Palette;
 use crate::typography::{ENGLISH, INDIC, SIZES};
-use crate::{menu, native_menu};
 use iced::advanced::input_method;
 use iced::advanced::widget::operation::{
     Operation, Outcome,
@@ -551,17 +551,9 @@ impl App {
     pub fn key(&mut self, key: Key, modifiers: keyboard::Modifiers, repeat: bool) -> Task<Msg> {
         self.held &= repeat;
         let on_page = self.screen == Screen::Page && self.ask.is_none();
-        // While a word is being put together, these keys belong to the keyboard.
-        if !repeat
-            && !self.composing
-            && let Some(letter) = menu::opened_by(&key, modifiers)
-        {
-            return match self.window {
-                Some(id) => {
-                    window::run(id, move |window| native_menu::open(window, letter)).discard()
-                }
-                None => Task::none(),
-            };
+        // Windows opens the menu for Alt and its letter by itself.
+        if menu::opened_by(&key, modifiers).is_some() {
+            return Task::none();
         }
         if let Key::Character(c) = &key {
             if on_page || self.ask.is_some() || repeat {
@@ -767,9 +759,7 @@ impl App {
                     modifiers,
                     repeat: false,
                     ..
-                }) if matches!(key, Key::Named(Named::F6 | Named::Escape))
-                    || menu::opened_by(&key, modifiers).is_some() =>
-                {
+                }) if matches!(key, Key::Named(Named::F6 | Named::Escape)) => {
                     Some(Msg::Key(key, modifiers, false))
                 }
                 Keyboard(KeyReleased {

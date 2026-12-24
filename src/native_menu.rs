@@ -82,26 +82,6 @@ pub fn show(window: &dyn Window, model: &Model) {
     let _ = (handle(window), model);
 }
 
-// Opens the menu with this letter. The layer under Iced passes F10 and Alt alone
-// to Windows, but not Alt with a letter.
-pub fn open(window: &dyn Window, letter: char) {
-    #[cfg(windows)]
-    if let Some(window) = handle(window) {
-        use windows_sys::Win32::UI::WindowsAndMessaging as win;
-        // Posted, so that the menu opens after this message has been dealt with.
-        unsafe {
-            win::PostMessageW(
-                window as _,
-                win::WM_SYSCOMMAND,
-                win::SC_KEYMENU as usize,
-                letter as isize,
-            );
-        }
-    }
-    #[cfg(not(windows))]
-    let _ = (handle(window), letter);
-}
-
 // The commands chosen from the menu.
 pub fn chosen() -> impl Stream<Item = String> {
     let (send, receive) = mpsc::unbounded();

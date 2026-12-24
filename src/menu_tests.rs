@@ -253,6 +253,18 @@ fn cut_copy_and_paste_follow_the_typing_rules() {
     assert!(app.refused.is_some());
 }
 
+// Windows opens a menu for Alt and its letter. Asking it again opened File a
+// second time, after the command, where Enter then left the program.
+#[test]
+fn alt_and_a_letter_is_left_to_windows() {
+    let (_desk, mut app) = page(Kind::Text, State::Typed);
+    app.window = Some(iced::window::Id::unique());
+    for (_, _, letter) in MENUS {
+        let key = Key::Character(letter.to_string().into());
+        let task = app.key(key, Modifiers::ALT, false);
+        assert_eq!(task.units(), 0, "Alt+{letter}");
+    }
+}
 #[test]
 fn alt_gr_never_opens_a_menu() {
     let letter = |c: &str| Key::Character(c.into());
