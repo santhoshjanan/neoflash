@@ -334,3 +334,12 @@ fn a_new_page_shows_its_caret_once_it_is_drawn() {
     }
     assert_eq!(caret(&app), before);
 }
+
+#[test]
+fn a_place_of_an_unknown_kind_empties_the_file() {
+    let desk = Desk::new();
+    let dir = desk.settings();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(FILE), format!("{HEADER}\nX\t1\t2\tnowhere\n")).unwrap();
+    assert!(read_places(&dir).is_empty());
+}

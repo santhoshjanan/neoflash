@@ -378,3 +378,21 @@ fn fonts_change_from_the_format_menu() {
     choose(&mut app, 10);
     assert!(app.ask.is_none());
 }
+
+#[test]
+fn the_menu_is_sent_only_to_a_window_and_only_once() {
+    let (_desk, mut app) = page(Kind::Text, State::Typed);
+    assert_eq!(app.sync_menu().units(), 0, "no window yet");
+    app.window = Some(iced::window::Id::unique());
+    app.shown_menu = None;
+    assert!(app.sync_menu().units() > 0);
+    assert_eq!(app.sync_menu().units(), 0);
+}
+#[test]
+fn cut_and_copy_with_nothing_selected_change_nothing() {
+    let (_desk, mut app) = page(Kind::Text, State::Typed);
+    let before = seen(&app);
+    let _ = app.update(Msg::Copy);
+    let _ = app.update(Msg::Cut);
+    assert_eq!(seen(&app), before);
+}

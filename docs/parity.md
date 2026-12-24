@@ -6,7 +6,7 @@
 
 L01 includes B1–B2 for Bookshelf and automatic text links. L04 includes B3 for separate working copies. V01 expands into O1–O4 for Options and V06 into G1–G8 for Goals. B2 and the copy-only import policy are NeoFlash decisions.
 
-L01 is partial. All other rows are pending. M rows are NeoFlash enhancements. A03 tracks mobile separately. This is a feature-family inventory. Expand each row into individual cases when porting. Source names refer to app/*.js except main.js at the repository root. Test names are leads in scripts/ with .test.js or .e2e.js omitted. A related test may cover only part of a row. No row is verified by upstream tests alone.
+The State column shows what has been built. M rows are NeoFlash enhancements. A03 tracks mobile separately. This is a feature-family inventory. Expand each row into individual cases when porting. Source names refer to app/*.js except main.js at the repository root. Test names are leads in scripts/ with .test.js or .e2e.js omitted. A related test may cover only part of a row. No row is verified by upstream tests alone.
 
 | ID | Source | Writer-visible acceptance check | Related upstream tests | State |
 |---|---|---|---|---|
@@ -30,7 +30,7 @@ L01 is partial. All other rows are pending. M rows are NeoFlash enhancements. A0
 |N03|tabs|Switch book and chapter notes, resize panes, preserve concurrent edits|notes notes-conflict tabs panes|Pending|
 |N04|cards|Paste outline lists, create loose cards, reorder scenes, undo and check ghost paragraphs|outline-paste tabs|Pending|
 |V01|options|Toggle each optional feature, restart and restore previous choices|features options|Pending|
-|V02|editor|Check themes, fonts, zoom, page widths, two-page mode, fullscreen and window restoration|pages zoom-rules fullscreen-keys window-size|Pending|
+|V02|editor|Check themes, fonts, zoom, page widths, two-page mode, fullscreen and window restoration|pages zoom-rules fullscreen-keys window-size|Partial. [N3 Part 3](design/review.md#n3-part-3-native-results--24-december-2026): Paper and Night, font choices, controls that hide while typing and a return to the last place. Zoom, page widths, two pages, full screen and window restoration are not built.|
 |V03|spellcheck|Typewriter scrolling and sentence or paragraph focus follow the caret|typewriter|Pending|
 |V04|spellcheck|Run on-demand spellcheck, change dictionary and retain custom words|spellcheck custom-dictionary danish|Pending|
 |V05|undo|Read selection aloud, stop and look up selected words|look-up|Pending|
@@ -43,7 +43,7 @@ L01 is partial. All other rows are pending. M rows are NeoFlash enhancements. A0
 |X02|print|Export and reopen EPUB, Word, HTML, Markdown and plain text, compare structure and notes|footnotes manuscript|Pending|
 |X03|print|Check manuscript and paperback PDF, trim sizes, margins, bookmarks, pagination and embedded fonts|print trims manuscript|Pending|
 |X04|main|Prepare timestamped PDF email draft and check fingerprint without sending|email-draft|Pending|
-|A01|menu|Exercise translated menus, keyboard reference, accessibility, first run and release notes|whats-new window-icon|Pending|
+|A01|menu|Exercise translated menus, keyboard reference, accessibility, first run and release notes|whats-new window-icon|Partial. [N3 Part 3](design/review.md#n3-part-3-native-results--24-december-2026): a native menu bar, a keyboard reference and About on Windows. Translated menus, a screen reader, first run and release notes are not done.|
 |A02|main|Check installer, portable and AppImage update behavior in disposable environments|updater-appimage updater-portable|Pending|
 |A03|core|Track mobile Pocket behavior separately for later scope review|pocket pocket-page pocket-keyboard-room|Pending|
 |M01|typing|Confirm or cancel Malayalam composition, edit surrounding text and undo exactly once|—|Pending|

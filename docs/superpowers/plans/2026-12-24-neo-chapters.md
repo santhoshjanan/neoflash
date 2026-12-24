@@ -676,9 +676,11 @@ Built on 24 December 2026. The writer chose to hide the menu bar too. Alt, F10, 
 
 ### Task 21: Accept and record 0.9.0
 
-- [ ] Set version 0.9.0, add `session|theme|menu` to the 95% list in `check.ps1`, run it, then `cargo build --release --locked`.
-- [ ] Try the real app with disposable data: restart and resume, menus by mouse and keyboard, Typography…, Night, pinned and unpinned list, quiet typing, failed save. Measure size and memory.
-- [ ] Record results and gaps in the review, then terminology, parity, `README.md` and the checkpoint. The writer tries 0.9.0. Do not release or push without being asked.
+- [x] Set version 0.9.0, add `session|theme|menu` to the 95% list in `check.ps1`, run it, then `cargo build --release --locked`.
+- [x] Try the real app with disposable data: restart and resume, menus by mouse and keyboard, Typography…, Night, pinned and unpinned list, quiet typing, failed save. Measure size and memory.
+- [x] Record results and gaps in the review, then terminology, parity, `README.md` and the checkpoint. The writer tries 0.9.0. Do not release or push without being asked.
+
+Done on 24 December 2026. Results and gaps are in [the N3 Part 3 results](../../design/review.md#n3-part-3-native-results--24-december-2026). The writer has not yet approved 0.9.0.
 
 Needs a person: Enter and Escape with a real Malayalam keyboard, a physical mouse at the left edge, 150% scaling and a screen reader.
 

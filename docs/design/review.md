@@ -577,3 +577,38 @@ New tests were seen failing first, with one exception: the tests for the undo hi
 - The list has no Home or End key, and cannot be hidden before Part 3.
 
 Not tested by hand: Enter while a real Malayalam keyboard is composing a word, which matters most for the three Enters. Also a held Enter key and Escape during a drag, which the test tool cannot send and only automated tests cover. Import…, Change… and Locate… in the Windows folder window, a real NEO library, a physical keyboard and mouse, real cloud files, a full disk, network drives, 150% scaling, a screen reader, macOS and Linux.
+
+## N3 Part 3 native results · 24 December 2026
+
+The real app, not yet approved by the writer. NeoFlash 0.9.0 release build on Windows 11, one monitor. Built with `cargo build --release --locked`: 5,040,640 bytes, SHA-256 `F14534D14C0B19A218E4170E1D102695C114F2F5595AD2A142EF23EB9269CDEC`. The library was a made-up one. No real NEO library was opened.
+
+**Size and memory** The program is 212,992 bytes larger than 0.8.0 (4,827,648). 0.8.0 was rebuilt from its tag and both were started three times with an empty profile, read after 8 seconds. Working set: 0.8.0 21.9 to 24.5 MB, 0.9.0 23.9 to 24.4 MB. Private memory: 8.6 MB and 9.4 MB. With the made-up 96,000-word book 0.9.0 used 32 MB just after opening it, and 41 MB after the checks below.
+
+**Automated** 245 tests pass, and one more runs only for acceptance. Clippy reports nothing. Lines: 91.38% overall, arrange 93.75%, chapters 98.43%, document 100%, editor 97.20%, history 100%, import 99.56%, library 99.10%, markup 99.22%, menu 95.48%, neo 98.57%, recovery 97.46%, session 98.56%, theme 100%, typography 100%, studio 85.19%, shelf 83.69%, main 82.85%, native_menu 0% (it needs a window). `check.ps1` now holds menu, session and theme to 95%. The three tests added for that cover code that already worked, so they were not seen failing. `chapters::tests::cloud_only_and_linked_chapters_are_refused` sometimes fails when Windows does not make its junction.
+
+**How it was tried** The real app window, with real key presses, mouse clicks and drags sent by the test tool.
+
+| Check | Result |
+|---|---|
+| Move the caret by hand, exit, start again | Pass. The same chapter opened with the caret where it was left. |
+| Exit with Alt+F then X | Pass. |
+| Menus by keyboard: File, Format, View and Help | Pass. No menu was left open afterwards. |
+| Menus by mouse: View, then Page: Night | Pass. |
+| Typography… by keyboard: a size up and down again, then Escape | Pass. The size is saved. |
+| Night and Paper | Pass. While typing in Night, the blank list area matches the desk. |
+| Chapter list kept open, and opened from the left edge | Pass. |
+| In the list that was not kept open: drag a chapter, add one with +, then Ctrl+Z twice | Pass. The order was as before. |
+| Quiet typing | Pass. The menu bar, the list and the bar's other words hid, and the text did not move. |
+| Read-only chapter file while typing | Pass. "Not saved · This chapter’s file is read-only.", Retry and Save as… stayed in view. |
+| Exit while that save was failing, then start again | Pass. The words were in recovery and came back as "Recovered draft" with the caret. After the file was made writable, Ctrl+S saved them. |
+| About | Pass. Version 0.9.0. |
+| Bookshelf from the File menu | Pass. |
+| The copy read with NEO's own code afterwards | Pass. Both edited chapters read, and names and numbers agree. |
+
+**Seen and not changed**
+
+- On the Bookshelf the title bar and menu bar are light above the dark shelves, even when Night is chosen. They follow the page only.
+- Exit while a save is failing closes without asking. The words are kept in recovery.
+- Once, just after the first start, Down and End did not move the caret. A permission prompt had been on screen. It did not happen on two later tries.
+
+**Not tried by hand** Retry, Minimize, Maximize and a maximized window, Keyboard shortcuts, the Edit menu, Open…, Save as…, Import…, Change… and Locate… in the Windows folder window, flicker as the menu bar hides and shows, a real Malayalam keyboard, a physical keyboard and mouse, a real NEO library, 150% scaling, a screen reader, macOS and Linux.
