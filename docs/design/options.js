@@ -16,18 +16,18 @@ const FEATURES=[
 // Turn all on skips Vim, because it changes how typing works.
 const EASY=FEATURES.map(f=>f[0]).filter(k=>k!=='vim');
 let opts={features:{notesPages:true},markdown:true,nbspMarks:false,pressHold:true,writingStyle:'pantser',countUnit:'words',chapterTitles:false,uiLanguage:'en',spellLanguage:'en-US',uiZoom:1};
-let progress={goal:500,days:true,sprint:false},dictionaries=[],languages=[['en','English']],onMac=false,optFails=0,optUnsaved=false,composing=false;
+let dictionaries=[],languages=[['en','English']],onMac=false,optFails=0,optUnsaved=false,composing=false;
 const UI_MIN=0.9,UI_MAX=3;
 const featureOn=k=>!!opts.features[k];
 const byChars=()=>opts.countUnit==='chars';
 // Characters leave out spaces, combining marks and invisible characters, so മലയാളം is four.
-const measure=t=>byChars()?(t.match(/[^\s\p{M}\p{Cf}]/gu)||[]).length:t.split(/\s+/).filter(Boolean).length;
+const measureAs=(t,chars)=>chars?(t.match(/[^\s\p{M}\p{Cf}]/gu)||[]).length:t.split(/\s+/).filter(Boolean).length,measure=t=>measureAs(t,byChars());
 const amount=n=>n.toLocaleString('en-US')+' '+(byChars()?'character':'word')+(n===1?'':'s');
 
 function optionsFixture(h){
- if(h==='#options-fresh'){opts.features={};notes={};darlings=[];snaps=[];progress={goal:0,days:false,sprint:false}}
+ if(h==='#options-fresh'){opts.features={};notes={};darlings=[];snaps=[]}
  if(h==='#options-legacy')opts.features=Object.fromEntries(EASY.map(k=>[k,true]));
- if(h==='#options-notes'){opts.features={notesPages:true};progress.sprint=true}
+ if(h==='#options-notes')opts.features={notesPages:true}
  if(h==='#options-error')optFails=2;
  if(h==='#options-mac'){onMac=true;languages=[['en','English'],['de','Deutsch']]}
 }
@@ -35,13 +35,15 @@ function saveOptions(note=''){
  optUnsaved=optFails>0;if(optUnsaved)optFails--;
  $('optNote').textContent=optUnsaved?'':note;paintUnsaved();return !optUnsaved
 }
+const unsavedNames=()=>[optUnsaved&&'Options',Goals.unsaved&&'Goals'].filter(Boolean).join(' and ');
 function paintUnsaved(){
- $('optFailed').hidden=!optUnsaved;$('optState').hidden=!optUnsaved||$('options').open
+ $('optFailed').hidden=!optUnsaved;$('optState').hidden=!unsavedNames()||$('options').open||$('goals').open;
+ $('optState').firstChild.textContent='! '+unsavedNames()+' not saved'
 }
 function retryOptions(){
- const ok=saveOptions('Saved.');
- if(!$('options').open){toast(ok?'Options saved.':'Options are still not saved. They stay in effect in this window.');if(ok)backToPage()}
- else if(ok)$('optDone').focus()
+ if($('options').open){if(saveOptions('Saved.'))$('optDone').focus();return}
+ const was=unsavedNames();if(optUnsaved)saveOptions();if(Goals.unsaved)Goals.save();
+ const left=unsavedNames();toast(left?left+' are still not saved. They stay in effect in this window.':was+' saved.');if(!left)backToPage()
 }
 function applyOptions(){
  document.documentElement.style.setProperty('--ui',opts.uiZoom);
@@ -91,14 +93,16 @@ function zoomUi(step){
  if(next!==opts.uiZoom)setOption('uiZoom',next,'Interface size '+Math.round(next*100)+'%.')
 }
 function changeCount(to){
- const apply=()=>{progress.sprint=false;setOption('countUnit',to)};
- if(!progress.goal&&!progress.days&&!progress.sprint)return apply();
+ const apply=()=>{Goals.endForCount();setOption('countUnit',to)},{daily,book:bookGoal}=Goals.set,today=Goals.today;
+ if(!daily&&!bookGoal&&!Goals.hasPast&&!Goals.sprint&&!today.w)return apply();
  paintOptions(); // shows the current unit until the writer confirms
  const word=to==='chars'?'characters':'words',old=to==='chars'?'words':'characters',facts=el('ul','facts'),row=el('div','actions');
  facts.append(el('li','','Your story is recounted now. The writing does not change.'));
- if(progress.goal)facts.append(el('li','','Your daily goal stays '+progress.goal+', now counted in '+word+'.'));
- if(progress.days)facts.append(el('li','','Past days keep the numbers they have, counted in '+old+'.'));
- if(progress.sprint)facts.append(el('li','','Your running sprint ends.'));
+ const written=u=>{const n=today[u];return n.toLocaleString('en-US')+' '+(u==='c'?'character':'word')+(n===1?'':'s')},[from,into]=to==='chars'?['w','c']:['c','w'];
+ if(today.w)facts.append(el('li','','Today’s '+written(from)+' become '+written(into)+'.'));
+ for(const [name,n] of [['daily',daily],['book',bookGoal]])if(n)facts.append(el('li','','Your '+name+' goal stays '+n.toLocaleString('en-US')+', now counted in '+word+'.'));
+ if(Goals.hasPast)facts.append(el('li','','Past days keep the numbers they have, counted in '+old+'.'));
+ if(Goals.sprint)facts.append(el('li','','Your running sprint ends.'));
  row.append(button('Cancel','',()=>dlg.close()),button('Count '+word,'primary',()=>{dlg.close();apply()}));
  const dlg=ask('Count '+word+' instead?',facts,row);row.firstChild.focus()
 }
@@ -121,9 +125,7 @@ function wireOptions(){
  d.onclose=()=>{paintUnsaved();backToPage()};
  d.oncancel=e=>{if(e.target===d&&composing)e.preventDefault()};
  d.onkeydown=e=>{
-  if(e.isComposing||e.key!=='Tab')return;
-  const stops=[...d.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length),edge=e.shiftKey?stops[0]:stops.at(-1);
-  if(document.activeElement===edge||document.activeElement===$('optPanel')&&e.shiftKey){e.preventDefault();(e.shiftKey?stops.at(-1):stops[0]).focus()}
+  Goals.wrapTab(e,d)
  };
  document.addEventListener('compositionstart',()=>composing=true);document.addEventListener('compositionend',()=>composing=false)
 }

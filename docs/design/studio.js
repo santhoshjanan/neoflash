@@ -1,4 +1,4 @@
-// T2 and T3 walkthroughs: studio, chapters, Outline, Notes, Darlings and Snapshots. Options is in options.js. Fictional data, held in this tab only.
+// T2 and T3 walkthroughs: studio, chapters, Outline, Notes, Darlings and Snapshots. Options is in options.js and Goals in goals.js. Fictional data, held in this tab only.
 const $=id=>document.getElementById(id),root=document.body;
 const KINDS=[['copyright','Copyright'],['dedication','Dedication'],['epigraph','Epigraph'],['contents','Contents'],['prologue','Prologue'],['part','Part'],['chapter','Chapter'],['unnumbered','Unnumbered Chapter'],['epilogue','Epilogue'],['acknowledgments','Acknowledgments'],['about','About the Author']];
 const kindName=Object.fromEntries(KINDS),STORY=['chapter','unnumbered','prologue','epilogue'],BACK=['epilogue','acknowledgments','about'];
@@ -89,12 +89,12 @@ function backToPage(){
 // One history for typing and structure. Typing in one field is a single step.
 // Each notes page has its own history. The story, Outline and Darlings share one.
 let typing=null;const steps={},H=()=>steps[tab==='notes'?view():'story']??={past:[],future:[]};
-const capture=()=>({...(tab==='notes'?{text:noteOf(notePage).text}:{book:structuredClone(book),darlings:[...darlings],selected,tab}),point:readPoint()||lastPoint});
+const capture=()=>({...(tab==='notes'?{text:noteOf(notePage).text}:{book:structuredClone(book),darlings:[...darlings],selected,tab,tally:Goals.capture()}),point:readPoint()||lastPoint});
 function snapshot(){const h=H();h.past.push(capture());h.future=[];typing=null}
 function restore(from,to){
  const h=H();if(!h[from].length)return toast('Nothing to '+(from==='past'?'undo':'redo')+'.');
  h[to].push(capture());const s=h[from].pop();typing=null;
- if(tab==='notes')noteOf(notePage).text=s.text;else{({book,darlings,selected,tab}=s);shown=null}
+ if(tab==='notes')noteOf(notePage).text=s.text;else{({book,darlings,selected,tab}=s);Goals.undo(s.tally);shown=null}
  render();if(!setPoint(s.point))backToPage();changed()
 }
 const undo=()=>restore('past','future'),redo=()=>restore('future','past');
@@ -158,10 +158,12 @@ function showSelected(){
  document.querySelectorAll('.row').forEach(r=>r.dataset.id===row?r.setAttribute('aria-current','true'):r.removeAttribute('aria-current'));
  document.querySelectorAll('.line').forEach(l=>l.classList.toggle('selected',l.dataset.id===selected))
 }
-function total(){
- const n=book.filter(isStory).flatMap(c=>[c,...c.sections]).map(x=>measure(x.text)).reduce((a,b)=>a+b,0);
- $('count').textContent=amount(n)
+function storyTotal(){
+ const sum={w:0,c:0};
+ for(const c of book)if(isStory(c))for(const x of [c,...c.sections]){sum.w+=measureAs(x.text,false);sum.c+=measureAs(x.text,true)}
+ return sum
 }
+function total(){$('count').textContent=amount(storyTotal()[byChars()?'c':'w']);Goals.sync()}
 function openEntry(id){
  leaveView();shown=null;selected=id;tab='manuscript';render();const c=find(id);
  if(c.kind==='contents'){document.querySelector('.entry[data-id="'+id+'"]').scrollIntoView();document.activeElement.blur()}
@@ -248,21 +250,21 @@ const reveal=()=>root.classList.remove('quiet');
 let toastTimer;
 function toast(text){$('toast').textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',5000)}
 document.addEventListener('beforeinput',e=>{
- const f=fieldOf(e.target);if(!f)return;
+ const f=fieldOf(e.target);if(!f)return;Goals.before(e);
  if(e.inputType==='historyUndo'||e.inputType==='historyRedo'){e.preventDefault();return}
  if(typing!==f.dataset.key){snapshot();typing=f.dataset.key}
 });
 document.addEventListener('input',e=>{
  const f=fieldOf(e.target);if(!f)return;
- const [id,prop]=f.dataset.key.split(':'),x=find(id);x[prop]=readField(f,prop);
+ const [id,prop]=f.dataset.key.split(':'),x=find(id);x[prop]=readField(f,prop);Goals.wrote();
  if(prop==='text')x.text.trim()?delete f.dataset.hint:f.dataset.hint=f.dataset.empty;
  if(!x[prop]&&prop!=='text')f.replaceChildren();
  root.classList.add('quiet');drawList();if(prop==='title')drawContents();changed()
 });
 document.addEventListener('paste',e=>{
- const f=fieldOf(e.target);if(!f)return;e.preventDefault();snapshot();
+ const f=fieldOf(e.target);if(!f)return;e.preventDefault();Goals.before({});snapshot();typing=f.dataset.key;
  const text=e.clipboardData.getData('text/plain');
- document.execCommand('insertText',false,f.dataset.key.endsWith(':text')?text:text.replace(/\s+/g,' '))
+ Goals.paste(text,()=>document.execCommand('insertText',false,f.dataset.key.endsWith(':text')?text:text.replace(/\s+/g,' ')));typing=null
 });
 document.addEventListener('pointermove',e=>{if(e.movementX||e.movementY)reveal()});
 document.addEventListener('focusin',e=>{
@@ -323,12 +325,12 @@ function show(t){
 const night=on=>root.classList.toggle('night',on);
 function shortcuts(){
  const d=$('dialog'),list=el('dl');
- for(const [k,v] of [['F6','Move between the page, chapters, book views and menus'],['Shift+F6','Move back'],['Escape','Show the controls, or return to the page'],['Alt+Up / Alt+Down','Move the selected chapter in the chapter list'],['Ctrl+Z / Ctrl+Y','Undo / Redo'],['Ctrl+Shift+D','Move the selected passage to Darlings'],['Ctrl+S','Save and take a snapshot']])list.append(el('dt','',k),el('dd','',v));
+ for(const [k,v] of [['F6','Move between the page, chapters, book views and menus'],['Shift+F6','Move back'],['Escape','Show the controls, or return to the page'],['Alt+Up / Alt+Down','Move the selected chapter in the chapter list'],['Ctrl+Z / Ctrl+Y','Undo / Redo'],['Ctrl+Shift+D','Move the selected passage to Darlings'],['Ctrl+S','Save and take a snapshot'],['Ctrl+,','Goals']])list.append(el('dt','',k),el('dd','',v));
  const row=el('div','actions');row.append(el('span'),button('Close','primary',()=>d.close()));
  d.className='';d.replaceChildren(el('h2','','Keyboard shortcuts'),list,row);d.onclose=backToPage;d.showModal()
 }
 const MENUS=[
- ['File',()=>[{label:'Bookshelf',run:()=>location.href='index.html#shelf'},null,{label:'Save and take snapshot',key:'Ctrl+S',run:saveNow},{label:'Save as…',key:'Ctrl+Shift+S',run:saveAs},null,{label:'Options…',run:openOptions}]],
+ ['File',()=>[{label:'Bookshelf',run:()=>{Goals.leave();location.href='index.html#shelf'}},null,{label:'Save and take snapshot',key:'Ctrl+S',run:saveNow},{label:'Save as…',key:'Ctrl+Shift+S',run:saveAs},null,{label:'Goals…',key:'Ctrl+,',run:Goals.open},{label:'Options…',run:openOptions}]],
  ['Edit',()=>[{label:'Undo',key:'Ctrl+Z',off:!H().past.length,run:undo},{label:'Redo',key:'Ctrl+Y',off:!H().future.length,run:redo},null,{label:'Move to Darlings',key:'Ctrl+Shift+D',off:tab!=='manuscript',run:()=>setAside()},null,{label:'Move chapter up',off:book.indexOf(owner(selected))<1,run:()=>move(selected,-1)},{label:'Move chapter down',off:book.indexOf(owner(selected))===book.length-1,run:()=>move(selected,1)}]],
  ['Format',()=>[{label:'Larger text',run:()=>size(zoom+.1)},{label:'Smaller text',run:()=>size(zoom-.1)},{label:'Reset text size',run:()=>size(1)},null,{label:'Drop caps',on:root.classList.contains('cap'),run:()=>root.classList.toggle('cap')}]],
  ['View',()=>[{label:'Manuscript',radio:1,on:tab==='manuscript',run:()=>show('manuscript')},{label:'Notes',radio:1,on:tab==='notes',run:()=>show('notes')},{label:'Outline',radio:1,on:tab==='outline',run:()=>show('outline')},{label:'Darlings',radio:1,on:tab==='darlings',run:()=>show('darlings')},null,{label:'Snapshots',run:()=>{show('darlings');focusSnaps()}},{label:tab==='notes'?'Notes list':'Chapters',run:focusList},{label:'Keep chapters open',on:root.classList.contains('pinned'),run:()=>pin()},null,{label:'Page: Paper',radio:1,on:!root.classList.contains('night'),run:()=>night(false)},{label:'Page: Night',radio:1,on:root.classList.contains('night'),run:()=>night(true)},...(featureOn('focus')?[null,{label:'Focus mode',on:root.classList.contains('focusMode'),run:()=>{root.classList.toggle('focusMode');backToPage();markParagraph()}}]:[])]],
@@ -405,7 +407,7 @@ function setAside(point=lastPoint){
  if(darlingFails){darlingFails--;return toast('Darlings could not be saved, so the passage stayed on your page.')}
  const raw=x.text.slice(from,to);snapshot();
  darlings.unshift({id:'d'+ ++serial,text,raw,origin:id,from:itemName(id),at:new Date(),pre:x.text.slice(Math.max(0,from-60),from),post:x.text.slice(to,to+60)});
- x.text=x.text.slice(0,from)+x.text.slice(to);selected=id;render();
+ x.text=x.text.slice(0,from)+x.text.slice(to);darlings[0].taken=Goals.take();selected=id;render();
  const p=toPoint(x.text,Math.min(from,x.text.length));setPoint({key:id+':text',a:p,b:p});reveal();changed();
  toast('Moved to Darlings. Ctrl+Z brings it back.')
 }
@@ -423,7 +425,7 @@ function putBack(d,id,at,raw){
  // The chapter is saved with the passage in it before Darlings lets it go.
  if(!save())return toast('The chapter could not be saved, so the passage stayed in Darlings.');
  leaveView();tab='manuscript';shown=null;selected=id;lastPoint=null;snapshot();
- const x=find(id);x.text=x.text.slice(0,at)+raw+x.text.slice(at);darlings=darlings.filter(o=>o!==d);
+ const x=find(id);x.text=x.text.slice(0,at)+raw+x.text.slice(at);Goals.putBack(d.taken);darlings=darlings.filter(o=>o!==d);
  render();const lead=raw.startsWith('\n')?1:0,tail=raw.length>1&&raw.endsWith('\n')?1:0;
  setPoint({key:id+':text',a:toPoint(x.text,at+lead),b:toPoint(x.text,at+raw.length-tail)});changed();
  toast('Restored to '+itemName(id)+'. Ctrl+Z undoes it.')
@@ -632,11 +634,12 @@ function region(step){
  const at=Math.max(0,stops.findIndex(([s])=>a.closest(s)));reveal();stops[(at+step+stops.length)%stops.length][1]()
 }
 document.addEventListener('keydown',e=>{
- if(e.isComposing||e.keyCode===229||$('dialog').open||$('options').open)return;
+ if(e.isComposing||e.keyCode===229||$('dialog').open||$('options').open||$('goals').open)return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}
  else if(mod&&k==='y'){e.preventDefault();redo()}
  else if(mod&&k==='s'){e.preventDefault();e.shiftKey?saveAs():saveNow()}
+ else if(mod&&k===','){e.preventDefault();Goals.open()}
  else if(mod&&e.shiftKey&&k==='d'){e.preventDefault();setAside()}
  else if(e.key==='F6'){e.preventDefault();region(e.shiftKey?-1:1)}
  else if(e.key==='Escape'){reveal();if(shown)return closeSnapshot();if(!fieldOf(document.activeElement)){closeList();backToPage()}}
@@ -652,7 +655,7 @@ addEventListener('hashchange',()=>location.reload());
 addEventListener('load',()=>{
  // An -ask route opens on the question itself.
  const asks=location.hash.endsWith('-ask'),h=location.hash.replace('-ask','');root.classList.add('cap');saveState('✓ Saved');
- sampleData(h);optionsFixture(h);wireOptions();if(h==='#options-notes'){tab='notes';notePage='e4'}
+ sampleData(h);optionsFixture(h);Goals.fixture(h);wireOptions();if(h==='#options-notes'){tab='notes';notePage='e4'}
 if(h==='#outline')tab='outline';
  if(h==='#notes'){tab='notes';notePage='e4'}
  if(['#darlings','#darlings-empty','#origin-gone','#snapshots','#restore-error'].includes(h))tab='darlings';
@@ -665,6 +668,8 @@ if(h==='#night'||h==='#night-quiet')night(true);
  if(asks&&h==='#restore-error'){restoreSnapshot(shown);$('dialog').querySelector('.primary').click()}
  if(h==='#chapters'){pin(true);focusList()}
  if(h==='#save-error')save();
+ if(h.startsWith('#goals')&&h!=='#goals-sprint')Goals.open();
+ if(asks&&h==='#goals'){const i=$('goal-book');i.value='-5';i.dispatchEvent(new Event('input'));$('goalPanel').scrollTop=1e4}
  if(h.startsWith('#options'))openOptions();
  if(h==='#options-mac')$('optPanel').scrollTop=1e4;
  if(asks&&h==='#options-notes')changeCount('chars');

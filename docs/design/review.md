@@ -299,7 +299,7 @@ Expected without a book: Daily goal, Day ends at and Done only. No totals, chart
 - A sprint has no time limit. It ends by hand or once at its target, and is dropped without a message when another book opens.
 - Ctrl+, and the counter at the bottom open the same window (`main.js`).
 
-## T5 proposed design · awaiting approval
+## T5 approved design · 23 December 2026
 
 **Opening Goals (G1)**
 
@@ -340,3 +340,33 @@ Expected without a book: Daily goal, Day ends at and Done only. No totals, chart
 **Differences from NEO** Returned words never count as new, the chart has readable numbers, invalid entries and failed saves are shown, and leaving a book says that its sprint ended.
 
 **Left for later** Counts merged from two devices, goal bars on the Bookshelf, and the real arithmetic, which needs Rust tests.
+
+## T5 walkthrough results · 24 December 2026
+
+Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at 780 × 600 and 1120 × 800. Routes are listed in [the walkthrough](walkthrough.md#t5--goals). The arithmetic is illustrative until Rust tests pass.
+
+| Case | Result |
+|---|---|
+| 39 words, all today, no book goal | Pass. 39 total, 39 today, —, 30 days with one bar, and a total line at zero until today. |
+| Book goal of 30 with 39 words | Pass. 100%, and the total stays 39. |
+| -5, 1.5, blank and 80,000 as a goal | Pass. The first two show a message and keep the last valid goal. Blank turns it off. The comma is accepted. |
+| Type 12, cut 9, undo, redo | Pass. Today reads 12, 4, 12, 4. The cut split one word, so one part stayed. |
+| Cut more than today holds, then paste it back | Pass. Today stops at 0, then returns to 12. A second paste of the same words counts as new. |
+| Paste 99 words, then 100 | Pass. 99 count. 100 change only the total, also after undo and redo. |
+| Move to Darlings and restore, restore a snapshot | Pass. Today returns to what it was. A snapshot leaves it alone. |
+| Day ends at 3 am | Pass. 2:59 belongs to the day before and 3:00 to the new day, also across the new year. |
+| Cut before 3 am, paste after | Pass. The new day stays at 0 and the old day keeps its number. |
+| Undo across midnight during a sprint | Pass with key presses sent by the browser tool. Only the new day's word is removed. |
+| Sprint of 49, then 50 | Pass. 49 shows a message. 50 starts. A 100-word paste does not finish it, and the 50th word does, once. |
+| End a sprint, or leave the book | Pass. The amount and minutes are shown, on the Bookshelf after leaving. |
+| Change Count during a sprint | Pass. The question lists today, the goal, past days and the sprint. Confirming ends the sprint. |
+| Goals cannot be saved, two Retries | Pass. The change stays in effect and the message stays in the studio until the second Retry. |
+| No book open | Pass. Only Daily goal, Day ends at and Done. |
+| Keyboard | Pass with key presses sent by the browser tool. Ctrl+, opens, Tab reaches every control and wraps, arrows move by day, Escape returns to the same place. |
+| Click outside | Pass. The valid change is kept. |
+| 150% interface size at 780 × 600 | Pass after a fix. The footer tightens, and the counts give way while a save has failed. |
+| T2, T3 and T4 checks after the shared changes | Pass for the main cases, not every earlier check. |
+
+Found and fixed while rehearsing: Options read old sprint and save values, and the counter pushed Darlings onto a second line at 150%.
+
+Not tested: the real clipboard and drag and drop (cuts were sent as edit events), daylight saving, real Malayalam input, Windows display scaling, a screen reader, a physical keyboard and native behavior. The Goals image the writer supplied is not in the repository, so the comparison with it is still open. Saving is simulated.

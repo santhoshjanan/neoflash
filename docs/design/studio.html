@@ -8,7 +8,7 @@
 <div id="top" class="chrome">
  <div id="menubar" role="menubar" aria-label="Application menu"></div>
  <header>
-  <span><a href="index.html#shelf">← &nbsp; Bookshelf</a><button id="listButton" aria-expanded="false" aria-controls="chapters">Chapters</button></span>
+  <span><a href="index.html#shelf" onclick="Goals.leave()">← &nbsp; Bookshelf</a><button id="listButton" aria-expanded="false" aria-controls="chapters">Chapters</button></span>
   <div id="bookTitle">The Last Ferry</div>
  </header>
 </div>
@@ -30,7 +30,7 @@
 <div id="toast" role="status"></div>
 <footer>
  <nav id="tabs" class="chrome" aria-label="Book views"></nav>
- <div id="saveState"><span id="optState" hidden><span role="status">! Options not saved</span><button id="optRetryBar">Retry</button></span><span id="state" role="status"></span><button id="retry" hidden>Retry</button><button id="saveAs" hidden>Save as…</button><span id="count"></span></div>
+ <div id="saveState"><span id="optState" hidden><span role="status">! Options not saved</span><button id="optRetryBar">Retry</button></span><span id="state" role="status"></span><button id="retry" hidden>Retry</button><button id="saveAs" hidden>Save as…</button><button id="today" class="chrome"></button><span id="count"></span></div>
 </footer>
 <div id="popup" role="menu" hidden></div>
 <dialog id="options" aria-labelledby="optTitle">
@@ -41,4 +41,5 @@
 <dialog id="dialog"></dialog>
 <script src="studio.js"></script>
 <script src="options.js"></script>
+<script src="goals.js"></script>
 </html>

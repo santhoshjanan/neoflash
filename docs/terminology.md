@@ -45,6 +45,8 @@ Approved with T3 on 23 December 2026: Move to Darlings, Where should this go?, P
 
 Approved with T4 on 23 December 2026: Explorer: blank page, Architect: outline first, Count characters instead?, Count words instead?, Add a dictionary, Options not saved, and “Turning this on sends nothing” under Painted covers.
 
+Proposed with T5, awaiting approval: Each day, Show as a table, Written and Goals not saved.
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.

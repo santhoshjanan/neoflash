@@ -35,7 +35,7 @@ input,select{display:block;background:#262725;border:1px solid #565650;width:100
 @media(max-width:820px){.setup{padding:32px 24px}.spread,#looks .spread{grid-template-columns:1fr;gap:26px;max-width:470px}.cover{display:none}#preview{min-height:320px;padding:32px}footer .center{position:static;transform:none}button{padding:8px}.saved{font-size:13px}}
 @media(max-height:675px){.setup{padding:18px 22px}h1{font-size:31px}h1+p{margin:7px 0 13px}label,.label{margin-top:11px!important}.actions{margin-top:14px}.choice{padding:10px 14px}#preview{padding:32px;min-height:380px}}
 @media(max-width:630px){header .center{display:none}footer{padding:4px;flex-wrap:wrap;height:auto}footer .center{order:3;width:100%;text-align:center}#studio{padding-bottom:100px}#sheet{width:100%;padding:35px 22px}.chapter{font-size:28px}}
-.indicText{font:var(--ml)/1.35 var(--indic)}#studio header .center{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Georgia,Rachana,serif}</style><link rel="stylesheet" href="shelf.css">
+.indicText{font:var(--ml)/1.35 var(--indic)}#studio header .center{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Georgia,Rachana,serif}</style><link rel="stylesheet" href="shelf.css"><link rel="stylesheet" href="dialogs.css">
 <main id="welcome" class="setup"><div class="spread"><img class="cover" src="cover.svg" alt=""><section>
 <h1>Welcome to NeoFlash</h1><p>Set up your writing space. You can change these choices later.</p>
 <label for="author">Author name</label><input id="author" placeholder="Anonymous" autocomplete="off">
@@ -84,7 +84,7 @@ document.onchange=format;format();
 $('bodytext').oninput=()=>{if(current)current.content=$('bodytext').innerHTML;$('studio').classList.add('writing');if(!current?.unsaved)status('Preview only',true);count()};
 document.onmousemove=()=>{$('studio').classList.remove('writing')};
 document.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)$('studio').classList.remove('writing')};
-</script><script src="shelf.js"></script><script src="launch.js"></script><script>
+</script><script src="shelf.js"></script><script src="launch.js"></script><script src="goals.js"></script><script>
 function editAuthor(){promptName('Writing as',author(),name=>{$('pen').value=name;renderShelf()},'Apply')}
 addEventListener('load',launch);
 </script></html>

@@ -115,6 +115,39 @@ Labels approved on 23 December 2026: Explorer: blank page, Architect: outline fi
 
 - What most features do once on, a shortcut for Options, opening Options from the Bookshelf, and real migration of older libraries.
 
+## T5 · Goals
+
+| Route | Case | Try this | Expected |
+|---|---|---|---|
+| [`#goals`](studio.html#goals) | G1–G3. A month of writing | Point at a day, or press Tab and the arrow keys. Open the table. | The line under the chart shows that day. |
+| [`#goals-39`](studio.html#goals-39) | G2. First day, no goals | Set Book goal to 30 | 39 total, 39 today, then 100%. |
+| [`#goals-empty`](studio.html#goals-empty) | G2. New book | Read the chart | It stays flat. |
+| [`#goals-over`](studio.html#goals-over) | G3. Past the book goal | Read the percent | 100%, with the real total. |
+| [`#goals-sprint`](studio.html#goals-sprint) | G7. Sprint running | Type, then click the counter and End sprint. Or go to the Bookshelf. | The counter stays visible while you type. Ending says how much and how long. |
+| [`#goals-characters`](studio.html#goals-characters) | G8. Counting characters | Compare with `#goals` | Every figure is in characters. |
+| [`#goals-error`](studio.html#goals-error) | G3. Goals cannot be saved | Change a goal, Done, then Retry twice | "Goals not saved" stays until the second Retry. |
+| [`index.html#goals-library`](index.html#goals-library) | G1. No book open | Close it, then press Ctrl+, | Only Daily goal and Day ends at. |
+
+[`#goals-ask`](studio.html#goals-ask) opens on an entry that is not accepted. [`#options-notes-ask`](studio.html#options-notes-ask) shows the Count question with a sprint running.
+
+Evidence: [progress](t5-goals.png), [wide](t5-goals-wide.png), [first day](t5-goals-first-day.png), [entry not accepted](t5-goals-entry.png), [sprint](t5-goals-sprint.png), [characters](t5-goals-characters.png), [no book](t5-goals-library.png) and the [results](review.md#t5-walkthrough-results--24-december-2026).
+
+### Choices made while building T5
+
+These fill gaps in the approved description. They await approval.
+
+- The chart is two charts over the same 30 days, one for each day and one for the total, so each has its own readable scale.
+- Changing Count recounts today in the new unit. Earlier days keep their numbers and appear in the table, but not in the chart, because words and characters cannot share a scale.
+- Words cut before the day ends and pasted back after it do not count as new.
+- Closing with an entry that was not accepted keeps the last valid goal and says so.
+
+Labels awaiting approval: Each day, Show as a table, Written, Goals not saved, "Enter a whole number, or leave it blank." and "Choose a target of at least 50."
+
+### Not covered by T5
+
+- Counts merged from two devices and goal bars on the Bookshelf. The Bookshelf has no menus in this walkthrough, so only Ctrl+, opens Goals there. The app will have File → Goals… too.
+- A goal set on the Bookshelf page does not carry over to the studio page.
+
 ## Choices made while building T1
 
 These fill gaps in the approved description. The writer approved them on 23 December 2026.
