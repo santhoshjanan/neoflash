@@ -40,7 +40,16 @@ fn fill(app: &mut App, at: usize, text: &str) {
 fn shows(app: &App, words: &str) -> bool {
     drawn(app).iter().any(|line| line == words)
 }
-const WITH_BOOK: [&str; 5] = ["Daily goal", "Book goal", "Earlier", "Later", "Done"];
+const CHART: &str = "Written over the last 30 days";
+const WITH_BOOK: [&str; 7] = [
+    CHART,
+    "Show as a table",
+    "Daily goal",
+    "Book goal",
+    "Earlier",
+    "Later",
+    "Done",
+];
 
 #[test]
 fn goals_open_from_the_menu_the_key_and_the_counter() {
@@ -50,7 +59,7 @@ fn goals_open_from_the_menu_the_key_and_the_counter() {
     let _ = app.update(Msg::Chosen("&Goals…".into()));
     assert_eq!(labels(&app), WITH_BOOK);
     assert!(shows(&app, "Untitled — progress") && shows(&app, "of book goal"));
-    assert_eq!(app.field(), Some("goal-daily"));
+    assert_eq!(focused(&app), CHART);
     // The caret returns, and typing goes on.
     press(&mut app, Named::Escape);
     assert!(app.ask.is_none() && app.typing());
@@ -64,6 +73,9 @@ fn goals_open_from_the_menu_the_key_and_the_counter() {
     comma(&mut app);
     assert!(matches!(app.ask, Some(Ask::Goals { .. })));
     // Enter in a field is Done, and is not typed on the page.
+    press(&mut app, Named::Tab);
+    press(&mut app, Named::Tab);
+    assert_eq!(app.field(), Some("goal-daily"));
     press(&mut app, Named::Enter);
     assert!(app.ask.is_none() && !app.typing());
     let _ = app.update(Msg::Released);
@@ -186,7 +198,7 @@ fn the_figures_follow_the_book_and_its_goal() {
     assert!(counter(&app));
     goals(&mut app);
     assert_eq!(figures(&app)[4], "100%");
-    assert!(labels(&app).len() == 5);
+    assert_eq!(labels(&app), WITH_BOOK);
 }
 #[test]
 fn changing_the_day_end_rewrites_no_day() {
@@ -236,7 +248,7 @@ fn looking_at_goals_writes_nothing() {
     };
     let before = read(&app);
     goals(&mut app);
-    for _ in 0..6 {
+    for _ in 0..9 {
         press(&mut app, Named::Tab);
     }
     let _ = app.update(Msg::Stay);
@@ -268,7 +280,7 @@ fn a_goal_that_cannot_be_saved_offers_retry() {
                 .iter()
                 .any(|l| l.starts_with("Goals not saved · "))
         );
-        assert_eq!(labels(&app)[4..], ["Retry", "Done"]);
+        assert_eq!(labels(&app)[6..], ["Retry", "Done"]);
         // The change stays in effect, and the studio still says it.
         let _ = app.update(Msg::Stay);
         assert!(shows(&app, "Goals not saved"));
@@ -350,7 +362,8 @@ fn a_click_outside_keeps_the_change_and_closes() {
     let mut app = begin(&desk);
     goals(&mut app);
     fill(&mut app, 0, "300");
-    assert!(clicked(&app, iced::Point::new(525., 390.)).is_empty());
+    // On the title of the window.
+    assert!(clicked(&app, iced::Point::new(525., 110.)).is_empty());
     let all = clicked(&app, iced::Point::new(20., 400.));
     assert!(matches!(all[..], [Msg::Stay]));
     let _ = app.update(Msg::Stay);
@@ -358,6 +371,254 @@ fn a_click_outside_keeps_the_change_and_closes() {
     // Other questions wait for an answer.
     let _ = app.update(Msg::About);
     assert!(clicked(&app, iced::Point::new(20., 400.)).is_empty());
+}
+// Three words written on 4 October 2024, and Goals open.
+fn october(desk: &Desk) -> App {
+    let mut app = begin(desk);
+    app.clock = || Now {
+        day: 20_000,
+        hour: 12,
+    };
+    type_in(&mut app, "one two three");
+    goals(&mut app);
+    app
+}
+#[test]
+fn arrows_move_by_day_and_say_it() {
+    let desk = Desk::new();
+    let mut app = october(&desk);
+    let today = "3 words · 3 total · Fri, Oct 4, today";
+    assert!(shows(&app, today));
+    for (key, words) in [
+        (Named::ArrowRight, today),
+        (Named::ArrowLeft, "0 words · 0 total · Thu, Oct 3"),
+        (Named::ArrowDown, "0 words · 0 total · Wed, Oct 2"),
+        (Named::ArrowUp, "0 words · 0 total · Thu, Oct 3"),
+        (Named::Home, "0 words · 0 total · Thu, Sep 5"),
+        (Named::ArrowLeft, "0 words · 0 total · Thu, Sep 5"),
+        (Named::Enter, today),
+        (Named::Home, "0 words · 0 total · Thu, Sep 5"),
+        (Named::End, today),
+    ] {
+        press(&mut app, key);
+        assert!(shows(&app, words), "{key:?}");
+        assert_eq!(focused(&app), CHART);
+        let _ = app.update(Msg::Released);
+    }
+    // A held arrow goes on.
+    for _ in 0..40 {
+        let _ = app.update(Msg::Key(
+            Key::Named(Named::ArrowLeft),
+            Modifiers::empty(),
+            true,
+        ));
+    }
+    assert!(shows(&app, "0 words · 0 total · Thu, Sep 5"));
+}
+#[test]
+fn goals_opens_on_the_chart_and_tab_reaches_every_control() {
+    let desk = Desk::new();
+    let mut app = october(&desk);
+    let mut seen = Vec::new();
+    for _ in 0..7 {
+        seen.push(focused(&app));
+        assert_eq!(
+            app.field().is_some(),
+            app.focus.is_some_and(|at| at == 2 || at == 3)
+        );
+        press(&mut app, Named::Tab);
+    }
+    assert_eq!(seen, WITH_BOOK);
+    assert_eq!(focused(&app), CHART);
+    let _ = app.update(Msg::Key(Key::Named(Named::Tab), Modifiers::SHIFT, false));
+    assert_eq!(focused(&app), "Done");
+    // Typing in a field stays in it.
+    fill(&mut app, 1, "700");
+    assert_eq!(app.field(), Some("goal-book"));
+}
+#[test]
+fn the_table_has_thirty_rows_with_today_first() {
+    let desk = Desk::new();
+    let mut app = october(&desk);
+    fill(&mut app, 0, "500");
+    fill(&mut app, 1, "80,000");
+    app.focus = Some(1);
+    assert!(!shows(&app, "Written"));
+    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Released);
+    assert_eq!(focused(&app), "Hide the table");
+    let all = drawn(&app);
+    let head = all.iter().position(|line| line == "Written").unwrap();
+    assert_eq!(all[head - 2], "Daily goal 500 · Book goal 80,000");
+    assert_eq!(all[head - 1..head + 2], ["Day", "Written", "Total"]);
+    let rows: Vec<_> = all[head + 2..head + 92].chunks(3).collect();
+    assert_eq!(rows[0], ["Today", "3 words", "3"]);
+    assert_eq!(rows[1], ["Oct 3", "0 words", "0"]);
+    assert_eq!(rows[29], ["Sep 5", "0 words", "0"]);
+    // Up and Down go through its rows.
+    press(&mut app, Named::ArrowDown);
+    assert_eq!(focused(&app), "Hide the table");
+    assert!(shows(&app, "0 words · 0 total · Thu, Oct 3"));
+    press(&mut app, Named::ArrowUp);
+    press(&mut app, Named::ArrowUp);
+    assert!(shows(&app, "3 words · 3 total · Fri, Oct 4, today"));
+    press(&mut app, Named::Enter);
+    assert!(!shows(&app, "Written") && focused(&app) == "Show as a table");
+}
+#[test]
+fn the_focused_control_is_in_view_in_a_small_window() {
+    let desk = Desk::new();
+    let mut app = october(&desk);
+    let _ = app.update(Msg::MenuHeight(20.));
+    for table in [false, true] {
+        for at in 0..7 {
+            app.focus = Some(at);
+            for size in [(780., 460.), (1050., 760.)] {
+                in_view(&app, size.into(), &format!("{at} {table} {size:?}"));
+            }
+        }
+        let _ = app.update(Msg::GoalTable);
+    }
+    // The last row of the table.
+    let _ = app.update(Msg::GoalTable);
+    app.focus = Some(1);
+    for _ in 0..29 {
+        press(&mut app, Named::ArrowDown);
+        in_view(&app, (780., 460.).into(), "row");
+    }
+    assert!(shows(&app, "0 words · 0 total · Thu, Sep 5"));
+}
+#[test]
+fn the_pointer_chooses_a_day_and_leaving_returns_to_today() {
+    let desk = Desk::new();
+    let app = october(&desk);
+    let size = iced::Size::new(1050., 760.);
+    let chart = in_view(&app, size, "chart");
+    let middle = iced::Point::new(chart.center_x() + 20., chart.y + 60.);
+    let all = pointed(&app, size, &[middle, iced::Point::new(20., 400.)]);
+    let days: Vec<_> = all
+        .iter()
+        .filter_map(|msg| match msg {
+            Msg::ChartDay(day) => Some(*day),
+            _ => None,
+        })
+        .collect();
+    assert!(days.len() == 2 && (10..22).contains(&days[0]), "{days:?}");
+    assert_eq!(days[1], 29);
+    // It moves nothing else, and the keyboard stays where it is.
+    let mut app = app;
+    app.focus = Some(2);
+    let _ = app.update(Msg::ChartDay(3));
+    assert!(shows(&app, "0 words · 0 total · Sun, Sep 8"));
+    assert_eq!(app.field(), Some("goal-daily"));
+}
+#[test]
+fn looking_at_the_chart_writes_nothing() {
+    let desk = Desk::new();
+    let mut app = october(&desk);
+    let _ = app.update(Msg::Stay);
+    let _ = app.update(Msg::Save);
+    let read = |app: &App| {
+        (
+            fs::read(library_file(&desk)).unwrap(),
+            fs::read(book_file(app)).unwrap(),
+        )
+    };
+    let before = read(&app);
+    goals(&mut app);
+    for key in [Named::ArrowLeft, Named::Home, Named::Tab, Named::Enter] {
+        press(&mut app, key);
+        let _ = app.update(Msg::Released);
+    }
+    press(&mut app, Named::ArrowDown);
+    let _ = app.update(Msg::Stay);
+    let _ = app.update(Msg::Shelf);
+    assert!(read(&app) == before);
+}
+type Ui<'a> = iced_runtime::UserInterface<'a, Msg, Theme, iced::Renderer>;
+fn laid_out(app: &App, size: iced::Size) -> (Ui<'_>, iced::Renderer) {
+    use iced::advanced::renderer::Headless;
+    let mut renderer = iced::futures::executor::block_on(<iced::Renderer as Headless>::new(
+        Font::DEFAULT,
+        iced::Pixels(16.),
+        Some("tiny-skia"),
+    ))
+    .unwrap();
+    let cache = iced_runtime::user_interface::Cache::default();
+    (Ui::build(app.view(), size, cache, &mut renderer), renderer)
+}
+// Scrolls as the app does, then checks that what has the focus can be seen.
+fn in_view(app: &App, size: iced::Size, what: &str) -> iced::Rectangle {
+    use iced::advanced::widget::{
+        Id, Operation,
+        operation::{Outcome, Scrollable, black_box},
+    };
+    use iced::{Rectangle, Vector};
+    #[derive(Default)]
+    struct Find(Option<Rectangle>, Option<(Rectangle, Vector)>);
+    impl Operation for Find {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+        fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+            if id == Some(&Id::new("focus")) {
+                self.0 = Some(bounds);
+            }
+        }
+        fn scrollable(
+            &mut self,
+            id: Option<&Id>,
+            bounds: Rectangle,
+            _: Rectangle,
+            moved: Vector,
+            _: &mut dyn Scrollable,
+        ) {
+            if id == Some(&Id::new("question")) {
+                self.1 = Some((bounds, moved));
+            }
+        }
+    }
+    let (mut ui, renderer) = laid_out(app, size);
+    let mut next: Option<Box<dyn Operation<Msg>>> = Some(Box::new(shelf::Reveal::default()));
+    while let Some(mut now) = next.take() {
+        ui.operate(&renderer, &mut black_box(now.as_mut()));
+        if let Outcome::Chain(more) = now.finish() {
+            next = Some(more);
+        }
+    }
+    let mut find = Find::default();
+    ui.operate(&renderer, &mut find);
+    let (focus, (view, moved)) = (find.0.expect(what), find.1.expect(what));
+    // Done is below the part that scrolls.
+    let done = app.focus == Some(labels(app).len() - 1);
+    let (room, shift) = if done {
+        (Rectangle::with_size(size), 0.)
+    } else {
+        (view, moved.y)
+    };
+    let (top, bottom) = (focus.y - shift, focus.y - shift + focus.height);
+    assert!(
+        top >= room.y - 0.5 && bottom <= room.y + room.height + 0.5,
+        "{what}: {top}..{bottom} in {room:?}"
+    );
+    Rectangle { y: top, ..focus }
+}
+// What the pointer asks for as it goes from place to place.
+fn pointed(app: &App, size: iced::Size, places: &[iced::Point]) -> Vec<Msg> {
+    use iced::advanced::clipboard;
+    use iced::mouse::{Cursor, Event};
+    let (mut ui, mut renderer) = laid_out(app, size);
+    let mut all = Vec::new();
+    for place in places {
+        let _ = ui.update(
+            &[iced::Event::Mouse(Event::CursorMoved { position: *place })],
+            Cursor::Available(*place),
+            &mut renderer,
+            &mut clipboard::Null,
+            &mut all,
+        );
+    }
+    all
 }
 // What a click there asks for.
 fn clicked(app: &App, at: iced::Point) -> Vec<Msg> {

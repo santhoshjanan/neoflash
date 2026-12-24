@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026. Approved by the writer on the same day, with its five recommended choices and the new labels. Build 1 (Tasks 34–40) is built and approved. The steps of [Build 2](#build-2--sprints-and-history-0130) wait for approval.
+**Status** Written on 24 December 2026. Approved by the writer on the same day, with its five recommended choices and the new labels. Build 1 (Tasks 34–40) is built and approved. The steps of [Build 2](#build-2--sprints-and-history-0130) are approved too.
 
 **Goal:** A writer sees how much they wrote today, sets a daily goal and a book goal, runs a sprint, and looks back over 30 days.
 
@@ -175,11 +175,11 @@ Built on 24 December 2026. 375 tests pass on Windows and 368 in Ubuntu, and Clip
 
 ## Build 2 · Sprints and history (0.13.0)
 
-**Status** Written on 24 December 2026, after the writer approved 0.12.0. **Waiting for the writer to approve it. Do not build yet.**
+**Status** Written on 24 December 2026, after the writer approved 0.12.0. The writer approved it on the same day, with its five recommended choices and the new labels.
 
 Behavior is approved already in [G2, G3, G7 and G8](../specs/2026-12-23-neoflash-design.md#goals--v06) and [T5](../../design/review.md#t5-approved-design--23-december-2026). The mockup is `docs/design/goals.js`, and `changeCount` in `docs/design/options.js`. NEO's rules are at d01b351: `app/spellcheck.js` lines 726–774 and 950–962, `app/saving.js` lines 138–266, `app/core.js` lines 602–655 and 749–765, `app/shelf.js` lines 1213–1221.
 
-### Choices for the writer
+### Choices for the writer in Build 2 (all approved as recommended)
 
 1. **Goals opens on the chart. Recommended.** The arrow keys then move by day at once. Tab goes to the table button, then to Daily goal, so setting a goal takes two Tabs more than in 0.12.0. On the Bookshelf, with no book, it still opens on Daily goal. The alternative keeps the start on Daily goal, and in a small window the chart is then scrolled out of view.
 2. **The total is a line in steps, one step for each day. Recommended.** The chart is built from the plain boxes that Iced already draws. A sloping line, as in the mockup, needs a drawing library (`lyon_path`), which has to be downloaded and makes the program larger.
@@ -230,7 +230,7 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
 - Show as a table opens rows of Day, Written and Total below the chart, today first, with the goals above them. With the focus on its button, Up and Down choose a day and scroll its row into view.
 - With no book there is no chart and no table button.
 
-- [ ] Failing tests in `chart_tests.rs`:
+- [x] Failing tests in `chart_tests.rs`:
   - `thirty_days_end_today`: for day 20,000, 30 rows from 19,971 to 20,000. `name` gives "Sep 5" for the first and "Today" for the last.
   - `the_first_day_of_39_words`: one entry `{start: 0, end: 39}` today gives 29 rows of (0, 0), then (39, 39). `top(39)` is 50.
   - `an_empty_history_stays_flat`: no entries and a story of 95,383 words gives 30 rows of (0, 95,383). A story of 0 gives (0, 0), and `top(0)` is 10.
@@ -238,15 +238,24 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
   - `an_old_entry_outside_the_month_is_not_todays_writing`: an entry 90 days ago of 0–500, and a story of 500, gives 30 rows of (0, 500).
   - `scales_and_short_numbers_are_round`: `top` of 330, 500, 5,001 and 80,000 is 500, 500, 10,000 and 100,000, and the `short` values above.
   - `a_day_is_said_in_words`: `sentence` for 1 word, 39 words and today.
-- [ ] Failing tests in `goals_tests.rs`:
+- [x] Failing tests in `goals_tests.rs`:
   - `arrows_move_by_day_and_say_it`: Left from today shows yesterday's sentence, Home the first day's, and Left again stays there. Enter returns to today.
   - `goals_opens_on_the_chart_and_tab_reaches_every_control`: the order above, and `goal-daily` has the keyboard after two Tabs.
   - `the_table_has_thirty_rows_with_today_first`, then Hide the table.
   - `the_focused_control_is_in_view_in_a_small_window`: at 780 × 480, for every control.
   - `looking_at_the_chart_writes_nothing`: also with the table open.
-- [ ] Watch them fail. Build the figures first, then the view. Draw with `row`, `column`, `stack` and `container` only. Each day is one column wide, so a `mouse_area` on the column gives the pointer.
-- [ ] Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night. Bars, the total and the goal lines must be told apart without colour.
-- [ ] Run `./check.ps1` and the Ubuntu tests, tick, update the handoff notes, commit.
+- [x] Watch them fail. Build the figures first, then the view. Draw with `row`, `column`, `stack` and `container` only. Each day is one column wide, so a `mouse_area` on the column gives the pointer.
+- [x] Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night. Bars, the total and the goal lines must be told apart without colour.
+- [x] Run `./check.ps1` and the Ubuntu tests, tick, update the handoff notes, commit.
+
+**Result, 2026-12-24.** Windows passes 390 tests and Ubuntu 383, with Clippy clean on both. Line coverage is 92.97%, and 95.40% in `chart.rs`. The Windows program is 5,337,600 bytes, 34,816 more than 0.12.0. No library was added.
+
+- Tried by posted keys on Windows with 30 days of made-up writing, at 1050 × 760 to 780 and at 780 × 480, in Paper and in Night: arrows by day, the table and its rows, and Tab through the controls. The pointer was tested in code only. The Goals window was not looked at on Ubuntu.
+- The scroll test uses 780 × 460, which is less room than 780 × 480.
+- A day in the future, from a clock that was wrong, is not shown.
+- Opening or closing the table goes back to today.
+- With a chart, the window is up to 640 high, or 668 with the table or a failed save. The rest scrolls, and Done stays in view.
+- If the window is made smaller while a table row is chosen, that row can be out of view until the next key.
 
 ### Task 42: Sprints
 

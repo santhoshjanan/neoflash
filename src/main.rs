@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod arrange;
 mod chapters;
+mod chart;
 mod clock;
 use clock::Now;
 mod document;
@@ -182,6 +183,9 @@ enum Msg {
     Goals,
     // Moves the hour that ends a day, later or earlier.
     DayEnds(bool),
+    // A day of the chart, from 0 to 29, which is today.
+    ChartDay(usize),
+    GoalTable,
     // Whether new books open to the outline.
     WritingStyle(bool),
     Outline(outline::Act),
@@ -676,6 +680,7 @@ impl App {
                 | Msg::Stir(_)
                 | Msg::MenuHeight(_)
                 | Msg::Bar(_)
+                | Msg::ChartDay(_)
         );
         if keeps {
             self.remember();
@@ -919,6 +924,12 @@ impl App {
             Msg::Options => self.ask_options(),
             Msg::Goals => self.ask_goals(),
             Msg::DayEnds(later) => self.move_day_end(later),
+            // The pointer moves nothing but the day, so nothing scrolls.
+            Msg::ChartDay(day) => {
+                self.choose_day(day);
+                return Task::none();
+            }
+            Msg::GoalTable => self.show_table(),
             Msg::WritingStyle(architect) => self.set_writing_style(architect),
             Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Font(f) => self.font = f,

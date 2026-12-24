@@ -65,6 +65,9 @@ pub enum Ask {
     Goals {
         // The daily goal and the book's, as typed.
         typed: [String; 2],
+        // The chosen day of the chart, and whether its table is open.
+        day: usize,
+        table: bool,
         back: Option<usize>,
     },
     Setup {
@@ -705,6 +708,9 @@ impl App {
         if matches!(self.ask, Some(Ask::Outline { .. })) {
             return self.outline_key(&Key::Named(key), modifiers, repeat);
         }
+        if modifiers.is_empty() && self.chart_key(key) {
+            return self.settle();
+        }
         // A field keeps its own keys, and the input method keeps its Enter.
         if self.field().is_some() {
             match key {
@@ -843,6 +849,12 @@ impl App {
     }
     // Typing goes to the page only when nothing else is waiting for a key.
     pub fn settle(&self) -> Task<Msg> {
+        if matches!(self.ask, Some(Ask::Goals { .. })) {
+            return Task::batch([
+                self.focus_keyboard(),
+                iced::advanced::widget::operate(Reveal::default()),
+            ]);
+        }
         if self.screen == Screen::Shelf && self.ask.is_none() {
             return Task::batch([
                 operation::focus("controls"),
@@ -1216,7 +1228,12 @@ impl App {
                         .into(),
                 ],
             ),
-            Some(Ask::Goals { typed, .. }) => (&progress[..], self.goals_view(typed, look)),
+            Some(Ask::Goals {
+                typed, day, table, ..
+            }) => (
+                &progress[..],
+                self.goals_view(typed, (*day, *table), look),
+            ),
             Some(Ask::Typography) => ("Typography", self.font_choices(look)),
             Some(Ask::Options { failed, .. }) => {
                 let mut lines = vec![line("New books open to".into()).into()];
@@ -1339,19 +1356,40 @@ impl App {
             Some(Ask::Outline { .. }) => 420,
             _ => 316,
         };
+        // With a chart, the window takes the height that there is, and the rest scrolls.
+        let chart = matches!(self.ask, Some(Ask::Goals { .. })) && self.has_chart();
+        let room = if chart { 12 } else { 0 };
+        // Without the table there is room for all of it and a note below a field.
+        let short = matches!(self.ask, Some(Ask::Goals { table: false, .. }));
+        let most = match chart {
+            true if short && self.goals_failed.is_none() => 640.,
+            true => 668.,
+            false => f32::INFINITY,
+        };
+        let lines = column(lines)
+            .spacing(8)
+            .width(Fill)
+            .padding(iced::Padding::ZERO.right(room));
+        let lines = container(scrollable(lines).id("question"));
+        let lines = if chart {
+            lines.height(Fill)
+        } else {
+            lines.max_height(tallest)
+        };
         let card = container(
             column![
                 text(title.to_owned())
                     .font(Font::with_name(heading))
                     .size(26),
                 // Long paths scroll, so the buttons stay in the smallest window.
-                container(scrollable(column(lines).spacing(8).width(Fill))).max_height(tallest),
+                lines,
                 row(actions).spacing(10)
             ]
             .spacing(20),
         )
         .width(560)
-        .padding(28)
+        .max_height(most)
+        .padding(if chart { [20, 28] } else { [28, 28] })
         .style(move |_| container::Style {
             text_color: Some(look.text),
             background: Some(look.card.into()),
@@ -1430,7 +1468,7 @@ fn scrolled(height: f32, shown: f32, top: f32, bottom: f32) -> Option<f32> {
 }
 // Finds the focused control on the Bookshelf or in the chapter list, then scrolls to it.
 #[derive(Default)]
-struct Reveal {
+pub struct Reveal {
     view: Option<(&'static str, Rectangle, f32)>,
     focus: Option<Rectangle>,
 }
@@ -1451,7 +1489,7 @@ impl Operation<Msg> for Reveal {
         translation: Vector,
         _: &mut dyn Scrollable,
     ) {
-        for name in ["books", "chapters"] {
+        for name in ["books", "chapters", "question"] {
             if id == Some(&Id::new(name)) {
                 self.view = Some((name, bounds, translation.y));
             }
@@ -1480,7 +1518,7 @@ impl Operation<Msg> for Reveal {
         }
     }
 }
-fn marked<'a>(control: impl Into<Element<'a, Msg>>, focused: bool) -> Element<'a, Msg> {
+pub fn marked<'a>(control: impl Into<Element<'a, Msg>>, focused: bool) -> Element<'a, Msg> {
     let control = container(control);
     if focused {
         control.id("focus").into()
@@ -1528,10 +1566,10 @@ fn break_words(line: &str, size: f32) -> String {
 #[derive(Clone, Copy)]
 pub struct Look {
     card: Color,
-    text: Color,
-    hover: Color,
-    rule: Color,
-    ring: Color,
+    pub text: Color,
+    pub hover: Color,
+    pub rule: Color,
+    pub ring: Color,
 }
 impl Look {
     const SHELF: Self = Self {

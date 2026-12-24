@@ -2,10 +2,10 @@
 // Follows reference/neo at d01b351, app/spellcheck.js openStats (MIT, Hugh Howey).
 use super::*;
 use iced::widget::{column, text_input};
-use shelf::{Look, plain};
+use shelf::{Look, marked, plain};
 
 const FIELDS: [&str; 2] = ["goal-daily", "goal-book"];
-const LABELS: [&str; 2] = ["Daily goal", "Book goal"];
+pub const LABELS: [&str; 2] = ["Daily goal", "Book goal"];
 
 // A whole number, or 0 for a blank, which is no goal. None for anything else.
 pub fn target(typed: &str) -> Option<u64> {
@@ -77,6 +77,8 @@ impl App {
         let book = self.goal_book().map_or(0, OpenBook::goal);
         self.ask = Some(Ask::Goals {
             typed: [shown(self.daily_goal), shown(book)],
+            day: chart::LAST,
+            table: false,
             back: self.focus,
         });
         self.focus = Some(0);
@@ -84,7 +86,18 @@ impl App {
     pub fn goal_choices(&self) -> Vec<(String, Msg)> {
         let own = |label: &str, msg| (label.to_owned(), msg);
         let fields = LABELS.iter().take(self.goal_fields());
-        let mut all: Vec<_> = fields.map(|label| own(label, Msg::Stay)).collect();
+        let mut all = Vec::new();
+        if let Some(Ask::Goals { table, .. }) = self.ask.as_ref().filter(|_| self.has_chart()) {
+            let words = if *table {
+                "Hide the table"
+            } else {
+                "Show as a table"
+            };
+            let today = Msg::ChartDay(chart::LAST);
+            all.push(own("Written over the last 30 days", today));
+            all.push(own(words, Msg::GoalTable));
+        }
+        all.extend(fields.map(|label| own(label, Msg::Stay)));
         all.push(own("Earlier", Msg::DayEnds(false)));
         all.push(own("Later", Msg::DayEnds(true)));
         if self.goals_failed.is_some() {
@@ -93,13 +106,20 @@ impl App {
         all.push(own("Done", Msg::Stay));
         all
     }
+    pub fn has_chart(&self) -> bool {
+        self.goal_book().is_some()
+    }
+    // The chart and the button of its table come before the fields.
+    fn before_fields(&self) -> usize {
+        if self.has_chart() { 2 } else { 0 }
+    }
     fn goal_fields(&self) -> usize {
         1 + usize::from(self.goal_book().is_some())
     }
     // The field that has the keyboard.
     pub fn goal_field(&self) -> Option<&'static str> {
-        let at = self.focus.filter(|at| *at < self.goal_fields())?;
-        Some(FIELDS[at])
+        let at = self.focus?.checked_sub(self.before_fields())?;
+        FIELDS[..self.goal_fields()].get(at).copied()
     }
     // A valid goal is kept at once. Another one leaves the last valid goal.
     pub fn type_goal(&mut self, at: usize, words: String) {
@@ -107,7 +127,7 @@ impl App {
         if let Some(Ask::Goals { typed, .. }) = &mut self.ask {
             typed[at] = words;
         }
-        self.focus = Some(at);
+        self.focus = Some(self.before_fields() + at);
         match (at, goal) {
             (_, None) => return,
             (0, Some(goal)) => {
@@ -220,8 +240,18 @@ impl App {
             format!("{} — progress", open.book.title)
         })
     }
-    pub fn goals_view<'a>(&self, typed: &[String; 2], look: Look) -> Vec<Element<'a, Msg>> {
+    pub fn goals_view<'a>(
+        &self,
+        typed: &[String; 2],
+        (day, table): (usize, bool),
+        look: Look,
+    ) -> Vec<Element<'a, Msg>> {
         let mut all: Vec<Element<'a, Msg>> = Vec::new();
+        let choices = self.goal_choices();
+        let step = |at: usize| {
+            let (label, msg) = choices[at].clone();
+            plain(label, msg, self.focus == Some(at), look)
+        };
         if let Some(open) = self.goal_book() {
             let total = self.words();
             let big = |number: String, label: &'static str| {
@@ -236,6 +266,12 @@ impl App {
                 ]
                 .into(),
             );
+            let (rows, goals) = (self.history(), [self.daily_goal, open.goal()]);
+            all.push(self.chart_view(&rows, day, goals, look));
+            all.push(step(1));
+            if table {
+                all.push(self.table_view(&rows, day, goals, look));
+            }
         }
         let line = |label: &'static str, control: Element<'a, Msg>| {
             row![text(label).size(15).width(Fill), control].align_y(iced::Center)
@@ -250,18 +286,12 @@ impl App {
                 .width(130);
             let wrong = target(words).is_none();
             let note = wrong.then(|| text("Enter a whole number, or leave it blank.").size(13));
-            all.push(
-                column![line(LABELS[at], field.into()), note]
-                    .spacing(3)
-                    .into(),
-            );
+            all.push(marked(
+                column![line(LABELS[at], field.into()), note].spacing(3),
+                self.goal_field() == Some(FIELDS[at]),
+            ));
         }
-        let choices = self.goal_choices();
-        let first = self.goal_fields();
-        let step = |at: usize| {
-            let (label, msg) = choices[at].clone();
-            plain(label, msg, self.focus == Some(at), look)
-        };
+        let first = self.before_fields() + self.goal_fields();
         let hour = text(hour_name(self.day_ends)).size(16);
         let hours = row![hour, step(first), step(first + 1)];
         let hours = hours.spacing(10).align_y(iced::Center);

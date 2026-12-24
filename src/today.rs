@@ -31,6 +31,9 @@ impl Tally {
             ..Self::default()
         }
     }
+    pub fn days(&self) -> &BTreeMap<i64, Day> {
+        &self.days
+    }
     // The same book, opened again. Days that were not saved stay.
     pub fn reopened(mut self, book: &chapters::Book) -> Self {
         let mut days = book.days();
@@ -48,7 +51,7 @@ fn key(text: &str) -> String {
 }
 
 impl App {
-    fn writing_day(&self) -> i64 {
+    pub fn writing_day(&self) -> i64 {
         clock::writing_day((self.clock)(), self.day_ends)
     }
     pub fn today(&self) -> usize {
