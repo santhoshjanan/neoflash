@@ -7,12 +7,14 @@ mod history;
 mod import;
 mod library;
 mod markup;
+mod menu;
 mod neo;
 mod recovery;
 mod session;
 mod shelf;
 mod studio;
 mod theme;
+use menu::Menu;
 use theme::palette;
 mod typography;
 use arrange::{Drag, Naming};
@@ -130,8 +132,18 @@ enum Msg {
     TitleDone,
     // The keyboard is still putting a word together.
     Composing(bool),
-    // Paper or Night. Task 17's View menu sends it; until then only tests do.
-    #[cfg_attr(not(test), allow(dead_code))]
+    // Opens a menu, or closes the one that is open.
+    Menu(Option<Menu>),
+    Cut,
+    Copy,
+    Paste,
+    Pasted(Option<String>),
+    SelectAll,
+    Minimize,
+    Maximize,
+    Shortcuts,
+    About,
+    // Paper or Night.
     Night(bool),
     // A page is being drawn that has not yet been scrolled to its caret.
     Reveal,
@@ -186,6 +198,9 @@ struct App {
     kept: Option<Spot>,
     // Frames still to draw before the page is scrolled to its caret.
     reveal: u8,
+    menu: Option<Menu>,
+    // The highlighted command of the open menu.
+    menu_at: usize,
     prefs: theme::Prefs,
     font: &'static str,
     size: u16,
@@ -231,6 +246,8 @@ impl Default for App {
             settings_dir: None,
             kept: None,
             reveal: 0,
+            menu: None,
+            menu_at: 0,
             prefs: Default::default(),
             size: 22,
             indic_size: 28,
@@ -238,6 +255,10 @@ impl Default for App {
     }
 }
 fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
+    // Alt and a menu's letter opens the menu, and types nothing.
+    if menu::opened_by(&key.key, key.modifiers).is_some() {
+        return None;
+    }
     if key.modifiers.command()
         && !key.modifiers.alt()
         && matches!(key.status, text_editor::Status::Focused { .. })
@@ -536,8 +557,30 @@ impl App {
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal => false,
+            Msg::Menu(_) => false,
             _ => true,
         };
+        // Any command closes the menu it came from.
+        let passes = matches!(
+            msg,
+            Msg::Menu(_)
+                | Msg::Key(..)
+                | Msg::Released
+                | Msg::EnterReleased
+                | Msg::Composing(_)
+                | Msg::Wake
+                | Msg::Unfocused
+                | Msg::Reveal
+                | Msg::Frame
+                | Msg::Edge(_)
+                | Msg::Over(..)
+                | Msg::Out(_)
+                | Msg::Pressed
+                | Msg::Drag(_)
+        );
+        if !passes && !matches!(msg, Msg::Edit(text_editor::Action::Scroll { .. })) {
+            self.menu = None;
+        }
         // A title that cannot be saved is only given up after a clear answer.
         if self.naming.is_some() && waits && !self.end_title() {
             match msg {
@@ -642,6 +685,26 @@ impl App {
                 return Task::batch([armed, self.settle()]);
             }
             Msg::Night(night) => self.set_night(night),
+            Msg::Menu(menu) => self.open_menu(menu),
+            Msg::Cut | Msg::Copy | Msg::Paste | Msg::Pasted(_) | Msg::SelectAll => {
+                return self.edit_command(msg);
+            }
+            Msg::Minimize => {
+                let hide = window::latest().and_then(|id| window::minimize(id, true));
+                return Task::batch([hide, self.settle()]);
+            }
+            Msg::Maximize => {
+                let grow = window::latest().and_then(window::toggle_maximize);
+                return Task::batch([grow, self.settle()]);
+            }
+            Msg::Shortcuts => {
+                self.ask = Some(Ask::Shortcuts);
+                self.focus = Some(0);
+            }
+            Msg::About => {
+                self.ask = Some(Ask::About);
+                self.focus = Some(0);
+            }
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::ToggleFonts => self.show_fonts = !self.show_fonts,
@@ -799,30 +862,21 @@ impl App {
                 })
         };
         let top = row![
-            text("NeoFlash")
-                .font(Font::with_name("Georgia"))
-                .size(24)
-                .color(colours.accent),
-            space().width(12),
-            control("← Bookshelf"),
-            control("New"),
-            control("Open"),
-            (writing && !in_book).then(|| control("Save as")),
-            writing.then(|| control("Save")),
-            space().width(Fill),
-            (writing || self.can_undo()).then(|| control("Undo")),
-            (writing || self.can_redo()).then(|| control("Redo")),
-            (writing && in_book).then(|| control("Bold")),
-            (writing && in_book).then(|| control("Italic")),
-            control(if self.show_fonts {
-                "Hide fonts"
-            } else {
-                "Fonts"
-            })
+            container(
+                text("NeoFlash")
+                    .font(Font::with_name("Georgia"))
+                    .size(24)
+                    .color(colours.accent)
+            )
+            .width(menu::NAME),
+            container(control("← Bookshelf")).width(menu::BACK),
         ]
+        .extend(
+            menu::MENUS.map(|(_, name, _)| container(control(name)).center_x(menu::TITLE).into()),
+        )
         .align_y(iced::Center)
-        .spacing(4)
-        .padding([14, 22]);
+        .spacing(menu::GAP)
+        .padding([14.0, menu::EDGE]);
         let fonts = self.show_fonts.then(|| {
             let label = |name: &'static str| text(name).color(colours.soft).size(13);
             let controls = row![
@@ -922,8 +976,11 @@ impl App {
             .spacing(12)
             .align_y(iced::Center)
             .padding([6, 24]);
-        column![
-            container(top).style(move |_| container::background(colours.bar)),
+        let page = column![
+            container(top)
+                .height(menu::HEIGHT)
+                .width(Fill)
+                .style(move |_| container::background(colours.bar)),
             fonts,
             row![
                 self.chapter_list(),
@@ -934,8 +991,8 @@ impl App {
                     .style(move |_| container::background(colours.desk))
             ],
             container(bottom).style(move |_| container::background(colours.bar))
-        ]
-        .into()
+        ];
+        menu::over(page.into(), self.menu_layer())
     }
 }
 #[cfg(test)]

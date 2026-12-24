@@ -412,7 +412,7 @@ fn the_chapter_list_works_from_the_keyboard() {
     assert_eq!(focused(&app), "← Bookshelf");
     // The controls and the list each go round on their own.
     let _ = app.update(Msg::Key(Key::Named(Named::Tab), Modifiers::SHIFT, false));
-    assert_eq!(focused(&app), "Hide fonts");
+    assert_eq!(focused(&app), "Title");
     back(&mut app);
     assert_eq!(focused(&app), "2 · The Ferry");
     back(&mut app);
@@ -476,18 +476,21 @@ fn text_files_still_behave_as_before() {
     act(&mut app, Action::SelectAll);
     let _ = app.update(Msg::Style(Style::Bold));
     assert!(!app.dirty && !app.can_undo());
-    let own = labels(&app);
+    // A text file's commands are in the menus; only they and ← Bookshelf are controls.
     assert_eq!(
-        own,
+        labels(&app),
         [
             "← Bookshelf",
-            "New",
-            "Open",
-            "Save as",
-            "Save",
-            "Hide fonts"
+            "File",
+            "Edit",
+            "Format",
+            "View",
+            "Window",
+            "Help"
         ]
     );
+    let format = app.items(crate::menu::Menu::Format);
+    assert!(format.iter().all(|item| item.label != "Bold"));
     press(&mut app, Named::F6);
     assert_eq!(focused(&app), "← Bookshelf");
     press(&mut app, Named::F6);
@@ -1004,7 +1007,8 @@ fn a_second_contents_is_unavailable() {
     assert_eq!(ids(&app).len(), 7);
     // Contents can be undone while it is on the page.
     let _ = app.update(Msg::AddCancel);
-    assert!(labels(&app).contains(&"Undo".into()));
+    let edit = app.items(crate::menu::Menu::Edit);
+    assert!(edit.iter().any(|item| item.label == "Undo"));
     undo(&mut app);
     assert!(ids(&app).len() == 6 && current(&app) == "c9");
 }

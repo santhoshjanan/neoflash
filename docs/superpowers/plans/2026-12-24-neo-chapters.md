@@ -498,7 +498,7 @@ impl History {
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 
-**Status** Approved with its six recommended choices on 24 December 2026. Tasks 14 to 16 are built. Tasks 17 to 21 are not.
+**Status** Approved with its six recommended choices on 24 December 2026. Tasks 14 to 17 are built. Tasks 18 to 21 are not.
 
 **Goal:** Reopen where the writer stopped, and keep the controls out of the way while they write, without moving the text.
 
@@ -617,11 +617,15 @@ The file is `places.nf`, written with `recovery::replace`, with paths escaped by
 
 Keys: F10 or Alt+F, E, O, V, W, H opens a menu. Arrows move, Enter runs, Escape returns to the page. F6 goes page, chapter list, menu bar.
 
-- [ ] `every_menu_command_works_or_is_absent`: for a new draft, a text file, a writable book and a read-only book, every listed item changes something or produces its task, by click and by keyboard. No item is listed that cannot run.
-- [ ] `cut_copy_and_paste_follow_the_typing_rules`: paste of markup stays plain text, cut over a footnote is refused and copies nothing, one Undo reverses each.
-- [ ] `alt_gr_and_composition_never_open_a_menu`.
-- [ ] `an_open_menu_does_not_move_the_text`.
-- [ ] Remove the button row. Keep "← Bookshelf". Update the existing tests that press those buttons.
+- [x] `every_menu_command_works_or_is_absent`: for a new draft, a text file, a writable book and a read-only book, every listed item changes something or produces its task, by click and by keyboard. No item is listed that cannot run.
+- [x] `cut_copy_and_paste_follow_the_typing_rules`: paste of markup stays plain text, cut over a footnote is refused and copies nothing, one Undo reverses each.
+- [x] `alt_gr_and_composition_never_open_a_menu`.
+- [x] `an_open_menu_does_not_move_the_text`.
+- [x] Remove the button row. Keep "← Bookshelf". Update the existing tests that press those buttons.
+
+**Built** 24 December 2026. 232 tests pass. Also added `the_menus_work_from_the_keyboard_and_the_pointer`. Until Task 18, Format holds **Hide fonts** or **Fonts** where Typography… will go. Chapters and Keep chapters open wait for Task 19. F6 reaches ← Bookshelf and the menu titles. Three older tests were updated for the removed buttons. `menu.rs` has 92.9% of its lines covered; Task 21 requires 95%.
+
+**Real app** Release build of 4,885,504 bytes (0.8.0 was 4,827,648) with a made-up book: the menu bar showed correctly. Menus could not be opened in it without taking over the screen, so open menus were checked in images drawn off-screen by the app's own renderer. **Opening a menu by mouse and keyboard in the real window, and Minimize and Maximize, have not been tried.**
 
 ### Task 18: Typography…
 

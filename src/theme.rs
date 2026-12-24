@@ -108,4 +108,4 @@ pub fn save(dir: &Path, prefs: Prefs) -> io::Result<()> {
 
 #[cfg(test)]
 #[path = "theme_tests.rs"]
-mod tests;
+pub mod tests;

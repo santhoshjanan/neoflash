@@ -14,7 +14,7 @@ use iced::{
 };
 
 // Where the editor is laid out in a window of this size.
-fn page_bounds(app: &App, size: Size) -> Rectangle {
+pub fn page_bounds(app: &App, size: Size) -> Rectangle {
     struct Find(Vec<Rectangle>);
     impl Operation for Find {
         fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {

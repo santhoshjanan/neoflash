@@ -1,4 +1,5 @@
 use super::*;
+use crate::menu::{self, MENUS};
 use crate::neo::Overview;
 use crate::theme::Palette;
 use iced::advanced::input_method;
@@ -42,6 +43,8 @@ pub enum Ask {
     Leave,
     Missing(BookId, Option<String>),
     Problem(String),
+    Shortcuts,
+    About,
     Import {
         source: PathBuf,
         destination: PathBuf,
@@ -449,7 +452,9 @@ impl App {
                 own("Remove from Bookshelf", Msg::Remove(*id)),
                 own("Close", Msg::Stay),
             ],
-            Some(Ask::Problem(_) | Ask::Refused(_)) => vec![own("Close", Msg::Stay)],
+            Some(Ask::Problem(_) | Ask::Refused(_) | Ask::Shortcuts | Ask::About) => {
+                vec![own("Close", Msg::Stay)]
+            }
             Some(Ask::Import { state, .. }) => {
                 let start = match state {
                     Import::Ready => "Make a copy",
@@ -492,34 +497,12 @@ impl App {
             return all;
         }
         add("← Bookshelf", Msg::Shelf);
-        add("New", Msg::New);
-        add("Open", Msg::Open);
-        let writing = self.writing();
-        if writing && self.book.is_none() {
-            add("Save as", Msg::SaveAs);
-        }
-        if writing {
-            add("Save", Msg::Save);
-        }
-        if self.can_undo() {
-            add("Undo", Msg::Undo);
-        }
-        if self.can_redo() {
-            add("Redo", Msg::Redo);
-        }
-        if writing && self.book.is_some() {
-            add("Bold", Msg::Style(Style::Bold));
-            add("Italic", Msg::Style(Style::Italic));
+        for (menu, name, _) in MENUS {
+            add(name, Msg::Menu(Some(menu)));
         }
         if self.may_title() {
             add("Title", Msg::TitleEdit);
         }
-        let fonts = if self.show_fonts {
-            "Hide fonts"
-        } else {
-            "Fonts"
-        };
-        add(fonts, Msg::ToggleFonts);
         if self.can_retry() {
             add("Retry", Msg::Retry);
         }
@@ -555,6 +538,26 @@ impl App {
     pub fn key(&mut self, key: Key, modifiers: keyboard::Modifiers, repeat: bool) -> Task<Msg> {
         self.held &= repeat;
         let on_page = self.screen == Screen::Page && self.ask.is_none();
+        // While a word is being put together, these keys belong to the keyboard.
+        if on_page
+            && !repeat
+            && !self.composing
+            && let Some(menu) = menu::opened_by(&key, modifiers)
+            && !(self.menu.is_some() && key == Key::Named(Named::F10))
+        {
+            self.open_menu(Some(menu));
+            return self.settle();
+        }
+        if on_page && self.menu.is_some() {
+            return match self.menu_step(&key) {
+                Some(msg) => {
+                    // The key that chose is still down.
+                    self.held = !matches!(msg, Msg::Open | Msg::Save | Msg::SaveAs);
+                    self.update(msg)
+                }
+                None => self.settle(),
+            };
+        }
         if let Key::Character(c) = &key {
             if on_page || self.ask.is_some() || repeat {
                 return self.settle();
@@ -701,7 +704,11 @@ impl App {
         })
     }
     pub fn typing(&self) -> bool {
-        self.screen == Screen::Page && self.focus.is_none() && self.ask.is_none() && !self.held
+        self.screen == Screen::Page
+            && self.focus.is_none()
+            && self.ask.is_none()
+            && self.menu.is_none()
+            && !self.held
     }
     pub fn keys(&self) -> iced::Subscription<Msg> {
         use iced::Event::{InputMethod, Keyboard, Mouse};
@@ -746,14 +753,22 @@ impl App {
                 }) => Some(Msg::Key(key, modifiers, false)),
                 _ => None,
             })
-        } else if self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none() {
+        } else if self.screen == Screen::Page
+            && self.ask.is_none()
+            && self.focus.is_none()
+            && self.menu.is_none()
+        {
             event::listen_with(|event, _, _| match event {
                 Keyboard(KeyPressed {
-                    key: key @ Key::Named(Named::F6 | Named::Escape),
+                    key,
                     modifiers,
                     repeat: false,
                     ..
-                }) => Some(Msg::Key(key, modifiers, false)),
+                }) if matches!(key, Key::Named(Named::F6 | Named::Escape))
+                    || menu::opened_by(&key, modifiers).is_some() =>
+                {
+                    Some(Msg::Key(key, modifiers, false))
+                }
                 Keyboard(KeyReleased {
                     key: Key::Named(Named::Enter),
                     ..
@@ -974,6 +989,21 @@ impl App {
                 vec![
                     line("The draft has no file yet. Save it before you leave the page.".into())
                         .into(),
+                ],
+            ),
+            Some(Ask::Shortcuts) => (
+                "Keyboard shortcuts",
+                menu::KEYS
+                    .iter()
+                    .map(|(keys, what)| line(format!("{keys} · {what}")).into())
+                    .collect(),
+            ),
+            Some(Ask::About) => (
+                "NeoFlash",
+                vec![
+                    line(concat!("Version ", env!("CARGO_PKG_VERSION")).into()).into(),
+                    line("A native writing studio that follows NEO, the word processor for authors by Hugh Howey.".into()).into(),
+                    line("github.com/hughhowey/neo".into()).size(13).into(),
                 ],
             ),
             Some(Ask::Problem(problem)) => (
