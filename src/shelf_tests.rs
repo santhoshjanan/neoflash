@@ -1,4 +1,5 @@
 use super::*;
+use crate::neo::tests::{listing, neo_library};
 use keyboard::{Key, Modifiers, key::Named};
 use std::{fs, path::PathBuf};
 use tempfile::{TempDir, tempdir};
@@ -257,7 +258,7 @@ fn an_unreadable_book_is_explained_without_offering_to_remove_it() {
 fn the_bookshelf_works_from_the_keyboard() {
     let desk = Desk::new();
     let mut app = desk.launch();
-    assert_eq!(labels(&app), ["Open…", "New book"]);
+    assert_eq!(labels(&app), ["Open…", "Import…", "New book"]);
     assert_eq!(focused(&app), "New book");
     open(&mut app, &desk.file("one.txt", "1"));
     open(&mut app, &desk.file("two.txt", "2"));
@@ -309,7 +310,17 @@ fn every_screen_draws() {
     let _ = app.view();
     let _ = app.update(Msg::Shelf);
     let id = app.library.books().next().unwrap().0;
+    let import = |state| {
+        Some(Ask::Import {
+            source: desk.settings(),
+            destination: desk.settings(),
+            state,
+        })
+    };
     for ask in [
+        import(Import::Ready),
+        import(Import::Copying),
+        import(Import::Failed("No".into())),
         None,
         Some(Ask::Leave),
         Some(Ask::Missing(id, Some("No".into()))),
@@ -378,4 +389,284 @@ fn cover_titles_break_only_between_words_or_whole_letters() {
         let letters: Vec<_> = title.graphemes(true).filter(|g| *g != "\n").collect();
         assert_eq!(letters, long.graphemes(true).collect::<Vec<_>>());
     }
+}
+fn begin(app: &mut App, source: &Path, parent: &Path) {
+    app.begin_import(Ok(parent.to_owned()), || Some(source.to_owned()));
+}
+// Runs a task to its end, with its thread, and sends its messages back to the app.
+fn run(app: &mut App, task: Task<Msg>) -> bool {
+    use iced::futures::{StreamExt, executor::block_on};
+    let Some(mut stream) = iced_runtime::task::into_stream(task) else {
+        return false;
+    };
+    let mut exit = false;
+    while let Some(action) = block_on(stream.next()) {
+        match action {
+            iced_runtime::Action::Output(msg) => {
+                let next = app.update(msg);
+                exit |= run(app, next);
+            }
+            iced_runtime::Action::Exit => exit = true,
+            _ => {}
+        }
+    }
+    exit
+}
+fn import(app: &mut App, source: &Path, parent: &Path) {
+    begin(app, source, parent);
+    let task = app.update(Msg::ImportStart);
+    run(app, task);
+}
+fn copies(app: &App) -> Vec<PathBuf> {
+    app.library.copies().map(|(_, p)| p.to_owned()).collect()
+}
+fn is_empty(dir: &Path) -> bool {
+    !dir.exists() || fs::read_dir(dir).unwrap().next().is_none()
+}
+#[test]
+fn import_lists_every_shelf_in_order_after_the_linked_files() {
+    let desk = Desk::new();
+    let source = neo_library(desk.root.path());
+    let before = listing(&source);
+    let mut app = desk.launch();
+    open(&mut app, &desk.file("one.txt", "1"));
+    let _ = app.update(Msg::Shelf);
+    let parent = desk.root.path().join("copies");
+    import(&mut app, &source, &parent);
+    assert!(app.ask.is_none() && app.shelf_problem.is_none());
+    assert_eq!(focused(&app), "Salt and Cedar");
+    let shown = [
+        "Open…",
+        "Import…",
+        "one",
+        "New book",
+        "Salt and Cedar",
+        "മഴ",
+        "The Sea",
+    ];
+    assert_eq!(labels(&app), shown);
+    assert!(listing(&source) == before);
+    assert!(listing(&parent.join("NEO Library")) == before);
+    let mut app = desk_relaunch(&desk, app);
+    assert_eq!(labels(&app), shown);
+    let names = |app: &App| -> Vec<String> {
+        let shelves = app
+            .copies
+            .iter()
+            .flat_map(|(_, found)| &found.as_ref().unwrap().shelves);
+        shelves.map(|shelf| shelf.name.clone()).collect()
+    };
+    assert_eq!(names(&app), ["The Orchard", "Works in Progress"]);
+
+    import(&mut app, &source, &parent);
+    assert_eq!(
+        copies(&app),
+        [parent.join("NEO Library"), parent.join("NEO Library 2")]
+    );
+    assert_eq!(app.focus, Some(7));
+    assert!(listing(&parent.join("NEO Library")) == before);
+}
+#[test]
+fn a_failed_import_lists_nothing_and_retry_succeeds() {
+    let desk = Desk::new();
+    let source = neo_library(desk.root.path());
+    let before = listing(&source);
+    let mut app = desk.launch();
+    let blocked = desk.file("copies", "a file is in the way");
+    import(&mut app, &source, &blocked);
+    let failed = |app: &App| {
+        matches!(
+            app.ask,
+            Some(Ask::Import {
+                state: Import::Failed(_),
+                ..
+            })
+        )
+    };
+    assert!(failed(&app));
+    assert_eq!(labels(&app), ["Cancel", "Change…", "Retry"]);
+    assert_eq!(focused(&app), "Retry");
+    assert!(copies(&app).is_empty() && !desk.settings().join("bookshelf").exists());
+    let task = app.update(Msg::ImportStart);
+    run(&mut app, task);
+    assert!(failed(&app));
+    fs::remove_file(&blocked).unwrap();
+    let task = app.update(Msg::ImportStart);
+    run(&mut app, task);
+    assert_eq!(copies(&app), [blocked.join("NEO Library")]);
+    assert!(listing(&source) == before);
+
+    // Change… also works after a failure.
+    let other = desk.file("other", "in the way");
+    import(&mut app, &source, &other);
+    app.change_place(|| None);
+    assert!(failed(&app));
+    app.change_place(|| Some(desk.root.path().join("else")));
+    assert_eq!(labels(&app), ["Cancel", "Change…", "Make a copy"]);
+    let task = app.update(Msg::ImportStart);
+    run(&mut app, task);
+    assert_eq!(copies(&app).len(), 2);
+}
+#[test]
+fn a_folder_that_is_not_a_library_is_refused_before_copying() {
+    let desk = Desk::new();
+    let folder = desk.file("Documents/letter.txt", "private");
+    let parent = desk.root.path().join("copies");
+    let mut app = desk.launch();
+    app.begin_import(Ok(parent.clone()), || None);
+    assert!(app.ask.is_none());
+    begin(&mut app, folder.parent().unwrap(), &parent);
+    assert!(matches!(&app.ask, Some(Ask::Refused(why)) if why.contains("not a NEO library")));
+    assert_eq!(labels(&app), ["Close"]);
+    let _ = app.view();
+    press(&mut app, Named::Enter);
+    assert!(app.ask.is_none() && focused(&app) == "Import…" && !parent.exists());
+}
+#[test]
+fn cancelling_an_import_changes_nothing() {
+    let desk = Desk::new();
+    let source = neo_library(desk.root.path());
+    let before = listing(&source);
+    let parent = desk.root.path().join("copies");
+    let mut app = desk.launch();
+    begin(&mut app, &source, &parent);
+    press(&mut app, Named::Escape);
+    assert!(app.ask.is_none() && !parent.exists());
+
+    begin(&mut app, &source, &parent);
+    let task = app.update(Msg::ImportStart);
+    assert_eq!(labels(&app), ["Cancel"]);
+    press(&mut app, Named::Escape);
+    assert!(app.ask.is_some() && app.screen == Screen::Shelf);
+    assert!(!run(&mut app, task));
+    assert!(app.ask.is_none() && copies(&app).is_empty());
+    assert_eq!(focused(&app), "Import…");
+    assert!(is_empty(&parent) && listing(&source) == before);
+
+    // Cancel can come too late. A finished copy is then shown, not hidden.
+    begin(&mut app, &source, &parent);
+    let _ = app.update(Msg::ImportStart);
+    let to = parent.join("NEO Library");
+    crate::import::copy(&source, &to, &Default::default()).unwrap();
+    let _ = app.update(Msg::ImportCancel);
+    let _ = app.update(Msg::Imported(Ok(())));
+    assert_eq!(copies(&app), [to]);
+}
+#[test]
+fn closing_while_copying_waits_for_the_clean_up() {
+    let desk = Desk::new();
+    let source = neo_library(desk.root.path());
+    let parent = desk.root.path().join("copies");
+    let mut app = desk.launch();
+    begin(&mut app, &source, &parent);
+    let copying = app.update(Msg::ImportStart);
+    let close = app.update(Msg::Close);
+    assert!(!run(&mut app, close));
+    assert!(run(&mut app, copying));
+    assert!(is_empty(&parent) && copies(&app).is_empty());
+}
+#[test]
+fn a_window_that_cannot_save_the_list_cannot_import() {
+    let desk = Desk::new();
+    let _first = desk.launch();
+    let mut second = App::detached(Some(&desk.settings()));
+    assert!(!labels(&second).contains(&"Import…".to_owned()));
+    second.begin_import(Ok(desk.root.path().to_owned()), || panic!("asked"));
+    assert!(second.ask.is_none());
+}
+#[test]
+fn a_published_copy_survives_a_list_that_cannot_be_saved() {
+    let desk = Desk::new();
+    let source = neo_library(desk.root.path());
+    let parent = desk.root.path().join("copies");
+    let mut app = desk.launch();
+    let blocked = desk.settings().join("bookshelf");
+    fs::create_dir(&blocked).unwrap();
+    import(&mut app, &source, &parent);
+    assert!(app.shelf_problem.is_some() && app.ask.is_none());
+    assert_eq!(focused(&app), "Salt and Cedar");
+    fs::remove_dir(&blocked).unwrap();
+    let _ = app.update(Msg::Retry);
+    assert!(app.shelf_problem.is_none());
+    let app = desk_relaunch(&desk, app);
+    assert_eq!(copies(&app), [parent.join("NEO Library")]);
+    assert_eq!(fs::read_dir(&parent).unwrap().count(), 1);
+}
+#[test]
+fn a_missing_copy_can_be_located_or_removed_without_deleting() {
+    let desk = Desk::new();
+    let source = neo_library(desk.root.path());
+    let parent = desk.root.path().join("copies");
+    let mut app = desk.launch();
+    import(&mut app, &source, &parent);
+    let (old, new) = (parent.join("NEO Library"), parent.join("Moved"));
+    fs::rename(&old, &new).unwrap();
+    let mut app = desk_relaunch(&desk, app);
+    assert_eq!(
+        labels(&app),
+        ["Open…", "Import…", "New book", "NEO Library"]
+    );
+    let _ = app.view();
+    let id = app.library.copies().next().unwrap().0;
+    let _ = app.update(Msg::OpenBook(id));
+    assert!(matches!(app.ask, Some(Ask::Missing(found, None)) if found == id));
+    let _ = app.view();
+    app.locate(id, |_| Some(desk.settings()));
+    assert!(matches!(&app.ask, Some(Ask::Missing(_, Some(why))) if why.contains("NEO library")));
+    assert_eq!(copies(&app), std::slice::from_ref(&old));
+    app.locate(id, |_| Some(new.clone()));
+    assert!(app.ask.is_none() && app.screen == Screen::Shelf);
+    assert_eq!(focused(&app), "Salt and Cedar");
+    let mut app = desk_relaunch(&desk, app);
+    assert_eq!(copies(&app), std::slice::from_ref(&new));
+
+    // A folder that comes back while the shelf is open needs no question.
+    fs::rename(&new, &old).unwrap();
+    app.enter_shelf();
+    fs::rename(&old, &new).unwrap();
+    let _ = app.update(Msg::OpenBook(id));
+    assert!(app.ask.is_none() && focused(&app) == "Salt and Cedar");
+
+    let before = listing(&new);
+    let _ = app.update(Msg::Remove(id));
+    assert!(copies(&desk_relaunch(&desk, app)).is_empty());
+    assert!(listing(&new) == before);
+}
+#[test]
+fn the_import_dialog_works_from_the_keyboard() {
+    let desk = Desk::new();
+    let source = neo_library(desk.root.path());
+    let mut app = desk.launch();
+    begin(&mut app, &source, &desk.root.path().join("copies"));
+    assert_eq!(labels(&app), ["Cancel", "Change…", "Make a copy"]);
+    assert_eq!(focused(&app), "Make a copy");
+    press(&mut app, Named::Tab);
+    assert_eq!(focused(&app), "Cancel");
+    press(&mut app, Named::Enter);
+    assert!(app.ask.is_none());
+    assert_eq!(focused(&app), "Import…");
+    begin(&mut app, &source, &desk.root.path().join("copies"));
+    press(&mut app, Named::Enter);
+    assert_eq!((labels(&app), app.focus), (vec!["Cancel".into()], Some(0)));
+}
+#[test]
+fn books_that_neo_does_not_show_are_mentioned() {
+    let found = |unshelved, missing| Overview {
+        unshelved,
+        missing,
+        ..Overview::default()
+    };
+    assert_eq!(notes(&found(0, 0)), None);
+    assert_eq!(
+        notes(&found(2, 1)).unwrap(),
+        "2 books are not on a shelf in NEO. They were copied too. 1 book was already missing from the original."
+    );
+    assert_eq!(
+        notes(&found(1, 0)).unwrap(),
+        "1 book is not on a shelf in NEO. It was copied too."
+    );
+    assert_eq!(
+        notes(&found(0, 3)).unwrap(),
+        "3 books were already missing from the original."
+    );
 }

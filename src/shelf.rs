@@ -1,8 +1,9 @@
 use super::*;
+use crate::neo::Overview;
 use iced::widget::{center, column, opaque, scrollable, stack};
 use iced::{Border, event, widget::text::Wrapping};
 use keyboard::{Key, key::Named};
-use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use unicode_segmentation::UnicodeSegmentation;
 
 const NIGHT: Color = color!(0x1c1d1b);
@@ -34,6 +35,19 @@ pub enum Ask {
     Leave,
     Missing(BookId, Option<String>),
     Problem(String),
+    Import {
+        source: PathBuf,
+        destination: PathBuf,
+        state: Import,
+    },
+    // The chosen folder is not a NEO library.
+    Refused(String),
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Import {
+    Ready,
+    Copying,
+    Failed(String),
 }
 
 fn explain(error: &io::Error) -> String {
@@ -120,22 +134,32 @@ impl App {
             .filter(|(_, path)| !path.is_file())
             .map(|(id, _)| id)
             .collect();
+        self.copies = self
+            .library
+            .copies()
+            .map(|(id, dir)| (id, neo::overview(dir).ok()))
+            .collect();
         let path = self.doc.path.as_deref();
         let current = self.library.books().find(|(_, known)| Some(*known) == path);
         let current = current.map(|(id, _)| id);
         self.focus_book(current);
     }
-    // The given book, else the first one, else New book.
+    // The given book or copy, else the first book, else New book.
     fn focus_book(&mut self, id: Option<BookId>) {
-        let index = self
-            .library
-            .books()
-            .position(|(known, _)| Some(known) == id)
-            .unwrap_or(0);
-        self.focus = Some(self.first_book() + index);
+        let book = |msg: &Msg| match msg {
+            Msg::OpenBook(id) | Msg::OpenCopied(id, _) => Some(*id),
+            _ => None,
+        };
+        if !self.focus_on(|msg| id.is_some() && book(msg) == id)
+            && !self.focus_on(|msg| book(msg).is_some())
+        {
+            self.focus_on(|msg| matches!(msg, Msg::New));
+        }
     }
-    fn first_book(&self) -> usize {
-        1 + usize::from(self.can_retry())
+    fn focus_on(&mut self, wanted: impl Fn(&Msg) -> bool) -> bool {
+        let found = self.controls().iter().position(|(_, msg)| wanted(msg));
+        self.focus = found.or(self.focus);
+        found.is_some()
     }
     fn can_retry(&self) -> bool {
         self.shelf_problem.is_some() && self.settings_dir.is_some()
@@ -156,6 +180,9 @@ impl App {
             self.focus_book(Some(id));
         } else {
             self.enter_shelf();
+            if matches!(asked, Some(Ask::Import { .. } | Ask::Refused(_))) {
+                self.focus_on(|msg| matches!(msg, Msg::Import));
+            }
         }
     }
     pub fn leave(&mut self, choose: impl FnOnce(bool) -> Option<PathBuf>) -> io::Result<()> {
@@ -175,6 +202,14 @@ impl App {
         let Some(path) = self.library.path(id).map(Path::to_owned) else {
             return;
         };
+        if self.library.is_copy(id) {
+            self.enter_shelf();
+            self.focus_book(Some(id));
+            if neo::recognise(&path).is_err() {
+                self.ask_missing(id, None);
+            }
+            return;
+        }
         match Document::open(&path) {
             Ok(doc) => self.show(doc),
             Err(_) if !path.is_file() => {
@@ -207,6 +242,17 @@ impl App {
         let Some(path) = choose(true) else {
             return;
         };
+        if self.library.is_copy(id) {
+            match neo::recognise(&path).and_then(|()| self.library.rebind(id, &path)) {
+                Ok(()) => {
+                    self.save_list();
+                    self.enter_shelf();
+                    self.focus_book(Some(id));
+                }
+                Err(error) => self.ask_missing(id, Some(error.to_string())),
+            }
+            return;
+        }
         let found = Document::open(&path).and_then(|doc| {
             self.library.rebind(id, &path)?;
             Ok(doc)
@@ -223,6 +269,115 @@ impl App {
         self.library.remove(id);
         self.save_list();
         self.enter_shelf();
+    }
+
+    // Asks for a NEO library, then shows where its copy will go.
+    pub fn begin_import(
+        &mut self,
+        home: io::Result<PathBuf>,
+        choose: impl FnOnce() -> Option<PathBuf>,
+    ) {
+        if self.settings_dir.is_none() || self.copying.is_some() {
+            return;
+        }
+        let Some(source) = choose() else {
+            return;
+        };
+        match neo::recognise(&source).and(home) {
+            Ok(home) => {
+                self.ask = Some(Ask::Import {
+                    destination: import::proposal(&source, &home),
+                    source,
+                    state: Import::Ready,
+                });
+                self.focus = Some(2);
+            }
+            Err(error) => {
+                self.ask = Some(Ask::Refused(error.to_string()));
+                self.focus = Some(0);
+            }
+        }
+    }
+    pub fn change_place(&mut self, choose: impl FnOnce() -> Option<PathBuf>) {
+        if let Some(Ask::Import {
+            source,
+            destination,
+            state,
+        }) = &mut self.ask
+            && *state != Import::Copying
+            && let Some(parent) = choose()
+        {
+            *destination = import::proposal(source, &parent);
+            *state = Import::Ready;
+            self.focus = Some(2);
+        }
+    }
+    pub fn start_import(&mut self) -> Task<Msg> {
+        let Some(Ask::Import {
+            source,
+            destination,
+            state,
+        }) = &mut self.ask
+        else {
+            return Task::none();
+        };
+        if *state == Import::Copying {
+            return Task::none();
+        }
+        *state = Import::Copying;
+        self.focus = Some(0);
+        let (source, destination) = (source.clone(), destination.clone());
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.copying = Some(cancel.clone());
+        Task::perform(
+            async move {
+                let (send, recv) = iced::futures::channel::oneshot::channel();
+                std::thread::spawn(move || {
+                    let result = import::copy(&source, &destination, &cancel);
+                    let _ = send.send(result.map_err(|error| error.to_string()));
+                });
+                recv.await
+                    .unwrap_or_else(|_| Err("The copy stopped unexpectedly.".into()))
+            },
+            Msg::Imported,
+        )
+    }
+    // A running copy cleans up first, then reports back.
+    pub fn cancel_import(&mut self) {
+        match &self.copying {
+            Some(cancel) => cancel.store(true, Ordering::Relaxed),
+            None => self.stay(),
+        }
+    }
+    pub fn finish_import(&mut self, result: &Result<(), String>) {
+        let cancelled = self
+            .copying
+            .take()
+            .is_some_and(|cancel| cancel.load(Ordering::Relaxed));
+        let Some(Ask::Import {
+            destination, state, ..
+        }) = &mut self.ask
+        else {
+            return;
+        };
+        match result {
+            Ok(()) => match self.library.add_copy(destination) {
+                Ok(id) => {
+                    self.save_list();
+                    self.enter_shelf();
+                    self.focus_book(Some(id));
+                }
+                Err(error) => {
+                    self.shelf_problem = Some(format!("Bookshelf not saved. {error}"));
+                    self.enter_shelf();
+                }
+            },
+            Err(_) if cancelled => self.stay(),
+            Err(error) => {
+                *state = Import::Failed(error.clone());
+                self.focus = Some(2);
+            }
+        }
     }
 
     // Everything the keyboard can reach right now, in order.
@@ -242,7 +397,19 @@ impl App {
                 own("Remove from Bookshelf", Msg::Remove(*id)),
                 own("Close", Msg::Stay),
             ],
-            Some(Ask::Problem(_)) => vec![own("Close", Msg::Stay)],
+            Some(Ask::Problem(_) | Ask::Refused(_)) => vec![own("Close", Msg::Stay)],
+            Some(Ask::Import { state, .. }) => {
+                let start = match state {
+                    Import::Ready => "Make a copy",
+                    Import::Copying => return vec![own("Cancel", Msg::ImportCancel)],
+                    Import::Failed(_) => "Retry",
+                };
+                vec![
+                    own("Cancel", Msg::ImportCancel),
+                    own("Change…", Msg::ImportPlace),
+                    own(start, Msg::ImportStart),
+                ]
+            }
         }
     }
     // The controls of the current screen, also while a question waits in front of it.
@@ -251,6 +418,9 @@ impl App {
         let mut add = |label: &str, msg| all.push((label.to_owned(), msg));
         if self.screen == Screen::Shelf {
             add("Open…", Msg::Open);
+            if self.settings_dir.is_some() {
+                add("Import…", Msg::Import);
+            }
             if self.can_retry() {
                 add("Retry", Msg::Retry);
             }
@@ -258,6 +428,15 @@ impl App {
                 add(&self.library.title(id), Msg::OpenBook(id));
             }
             add("New book", Msg::New);
+            for (id, found) in &self.copies {
+                let Some(found) = found else {
+                    add(&self.library.title(*id), Msg::OpenBook(*id));
+                    continue;
+                };
+                for book in found.shelves.iter().flat_map(|shelf| &shelf.books) {
+                    add(&book.title, Msg::OpenCopied(*id, book.folder.clone()));
+                }
+            }
             return all;
         }
         add("← Bookshelf", Msg::Shelf);
@@ -319,13 +498,22 @@ impl App {
                 // A system file window takes the key release with it.
                 self.held = !matches!(
                     msg,
-                    Msg::Open | Msg::Save | Msg::SaveAs | Msg::Leave | Msg::Locate(_)
+                    Msg::Open
+                        | Msg::Save
+                        | Msg::SaveAs
+                        | Msg::Leave
+                        | Msg::Locate(_)
+                        | Msg::Import
+                        | Msg::ImportPlace
                 );
                 return self.update(msg);
             }
             Named::Escape if on_page => {
                 self.focus = None;
                 return self.settle();
+            }
+            Named::Escape if matches!(self.ask, Some(Ask::Import { .. })) => {
+                return self.update(Msg::ImportCancel);
             }
             Named::Escape if self.ask.is_some() => return self.update(Msg::Stay),
             _ => return Task::none(),
@@ -392,50 +580,52 @@ impl App {
         let focus = self.focus.filter(|_| self.ask.is_none());
         let (_, (open, msg)) = choices.next().expect("Open is always there");
         let count = self.library.books().count();
+        let import = self.settings_dir.is_some().then(|| {
+            let (i, (label, msg)) = choices.next().expect("Import follows Open");
+            plain(label, msg, focus == Some(i))
+        });
         let header = row![
             text("Bookshelf").font(Font::with_name("Georgia")).size(36),
             space().width(Fill),
             plain(open, msg, focus == Some(0)),
+            import,
         ]
+        .spacing(10)
         .align_y(iced::Center);
         let problem = self.shelf_problem.as_ref().map(|problem| {
             let retry = self.can_retry().then(|| {
-                let (i, (label, msg)) = choices.next().expect("Retry follows Open");
+                let (i, (label, msg)) = choices.next().expect("Retry comes next");
                 plain(label, msg, focus == Some(i))
             });
             row![text(problem).size(14).color(ALERT).width(Fill), retry]
                 .spacing(16)
                 .align_y(iced::Center)
         });
-        let label = row![
-            text("Works in Progress")
-                .font(Font::with_name("Georgia"))
-                .size(23),
-            text(match count {
-                0 => "No books yet".into(),
-                1 => "1 book".into(),
-                n => format!("{n} books"),
-            })
-            .size(13)
-            .color(SOFT),
+        // New book ends the shelf of linked files.
+        let own = self.rack(choices.by_ref().take(count + 1), focus);
+        let mut body = column![
+            header,
+            problem,
+            shelf_label("Works in Progress", count, None),
+            own
         ]
-        .spacing(13)
-        .align_y(iced::Center);
-        let tiles = choices.map(|(i, (title, msg))| self.tile(title, msg, focus == Some(i)));
-        let rack = column![
-            container(row(tiles).spacing(28).wrap().vertical_spacing(28)).padding([0, 16]),
-            container(space().height(6))
-                .width(Fill)
-                .style(|_| container::background(RAIL)),
-            text(self.caption(focus))
-                .size(13)
-                .color(SOFT)
-                .wrapping(Wrapping::WordOrGlyph),
-        ]
-        .spacing(10);
-        let body = column![header, problem, label, rack]
-            .spacing(24)
-            .max_width(1010);
+        .spacing(24)
+        .max_width(1010);
+        for (id, found) in &self.copies {
+            let origin = Some(self.library.title(*id));
+            let Some(found) = found else {
+                let gone = self.rack(choices.by_ref().take(1), focus);
+                body = body.push(gone);
+                continue;
+            };
+            for shelf in &found.shelves {
+                let books = shelf.books.len();
+                body = body
+                    .push(shelf_label(&shelf.name, books, origin.clone()))
+                    .push(self.rack(choices.by_ref().take(books), focus));
+            }
+            body = body.push(notes(found).map(|note| text(note).size(13).color(SOFT)));
+        }
         container(scrollable(container(body).center_x(Fill).padding([34, 40])).id("books"))
             .width(Fill)
             .height(Fill)
@@ -445,21 +635,57 @@ impl App {
             })
             .into()
     }
-    // The full location of the book the keyboard is on.
-    fn caption(&self, focus: Option<usize>) -> String {
-        focus
-            .and_then(|i| i.checked_sub(self.first_book()))
-            .and_then(|i| self.library.books().nth(i))
-            .map(|(_, path)| path.display().to_string())
+    // One shelf of covers. The full location of the focused book is under them.
+    fn rack(
+        &self,
+        books: impl Iterator<Item = (usize, (String, Msg))>,
+        focus: Option<usize>,
+    ) -> Element<'_, Msg> {
+        let mut caption = String::new();
+        let tiles: Vec<_> = books
+            .map(|(i, (title, msg))| {
+                let focused = focus == Some(i);
+                if focused {
+                    caption = self.location(&msg);
+                }
+                self.tile(title, msg, focused)
+            })
+            .collect();
+        column![
+            container(row(tiles).spacing(28).wrap().vertical_spacing(28)).padding([0, 16]),
+            container(space().height(6))
+                .width(Fill)
+                .style(|_| container::background(RAIL)),
+            text(caption)
+                .size(13)
+                .color(SOFT)
+                .wrapping(Wrapping::WordOrGlyph),
+        ]
+        .spacing(10)
+        .into()
+    }
+    fn location(&self, msg: &Msg) -> String {
+        let path = match msg {
+            Msg::OpenBook(id) => self.library.path(*id).map(Path::to_owned),
+            Msg::OpenCopied(id, folder) => self.library.path(*id).map(|dir| dir.join(folder)),
+            _ => None,
+        };
+        path.map(|path| path.display().to_string())
             .unwrap_or_default()
     }
     fn tile(&self, title: String, msg: Msg, focused: bool) -> Element<'_, Msg> {
-        let id = match msg {
-            Msg::OpenBook(id) => Some(id),
-            _ => None,
+        // The place is written on the cover only where the shelf does not name it.
+        let (id, shade, place) = match &msg {
+            Msg::OpenBook(id) => (Some(*id), id.shade(CLOTH.len()), self.library.place(*id)),
+            Msg::OpenCopied(id, folder) => {
+                let sum: usize = folder.bytes().map(usize::from).sum();
+                (Some(*id), sum % CLOTH.len(), String::new())
+            }
+            _ => (None, 0, String::new()),
         };
-        let missing = id.is_some_and(|id| self.missing.contains(&id));
-        let content: Element<_> = if let Some(id) = id {
+        let missing =
+            id.is_some_and(|id| self.missing.contains(&id) || self.copies.contains(&(id, None)));
+        let content: Element<_> = if id.is_some() {
             let indic = title.chars().any(typography::is_indic);
             let font = if indic { "Rachana" } else { "Georgia" };
             let (title, size) = cover(&title);
@@ -479,7 +705,7 @@ impl App {
                 space().height(Fill),
                 missing.then(|| text("File not found").size(13).color(GOLD)),
                 container(
-                    text(break_words(&self.library.place(id), 12.))
+                    text(break_words(&place, 12.))
                         .size(12)
                         .align_x(iced::Center)
                         .wrapping(Wrapping::Word)
@@ -498,7 +724,7 @@ impl App {
         };
         let cloth = match id {
             Some(_) if missing => GREY,
-            Some(id) => CLOTH[id.shade(CLOTH.len())],
+            Some(_) => CLOTH[shade],
             None => NIGHT,
         };
         button(content)
@@ -547,6 +773,34 @@ impl App {
                 "This book can’t be opened",
                 vec![line(problem.clone()).into()],
             ),
+            Some(Ask::Refused(problem)) => (
+                "Import a NEO library",
+                vec![line(problem.clone()).color(ALERT).into()],
+            ),
+            Some(Ask::Import {
+                source,
+                destination,
+                state,
+            }) => {
+                let name = |s: &'static str| text(s).size(13).color(SOFT);
+                let path = |p: &Path| line(p.display().to_string()).color(GOLD);
+                let mut lines = vec![
+                    line("NeoFlash makes a separate working copy. Your original NEO library stays untouched.".into()).into(),
+                    name("Original").into(),
+                    path(source).into(),
+                    name("Working copy").into(),
+                    path(destination).into(),
+                ];
+                match state {
+                    Import::Ready => {}
+                    Import::Copying => lines.push(line("Making a copy…".into()).into()),
+                    Import::Failed(why) => lines.extend([
+                        line("The copy could not be finished. Nothing was added to your Bookshelf and your original library was not changed.".into()).color(ALERT).into(),
+                        line(why.clone()).size(13).color(SOFT).into(),
+                    ]),
+                }
+                ("Import a NEO library", lines)
+            }
             Some(Ask::Missing(id, problem)) => {
                 let path = self.library.path(*id).unwrap_or(Path::new(""));
                 let mut lines = vec![
@@ -556,12 +810,12 @@ impl App {
                 if let Some(problem) = problem {
                     lines.push(line(problem.clone()).color(ALERT).into());
                 }
-                lines.push(
-                    line("Removing the book never deletes the file.".into())
-                        .size(13)
-                        .color(SOFT)
-                        .into(),
-                );
+                let safe = if self.library.is_copy(*id) {
+                    "Removing the working copy never deletes its folder."
+                } else {
+                    "Removing the book never deletes the file."
+                };
+                lines.push(line(safe.into()).size(13).color(SOFT).into());
                 ("File not found", lines)
             }
         };
@@ -592,6 +846,40 @@ impl App {
         ]
         .into()
     }
+}
+fn shelf_label<'a>(name: &str, books: usize, origin: Option<String>) -> Element<'a, Msg> {
+    let indic = name.chars().any(typography::is_indic);
+    let count = match books {
+        0 => "No books yet".into(),
+        1 => "1 book".into(),
+        n => format!("{n} books"),
+    };
+    let quiet = |s: String| text(s).size(13).color(SOFT);
+    let name = text(name.to_owned())
+        .font(Font::with_name(if indic { "Rachana" } else { "Georgia" }))
+        .size(23);
+    let origin = origin.map(|from| quiet(format!("Working copy · {from}")));
+    row![name, quiet(count), origin]
+        .spacing(13)
+        .align_y(iced::Center)
+        .into()
+}
+// What the original library held that its shelves do not show.
+fn notes(found: &Overview) -> Option<String> {
+    let mut all = Vec::new();
+    match found.unshelved {
+        0 => {}
+        1 => all.push("1 book is not on a shelf in NEO. It was copied too.".into()),
+        n => all.push(format!(
+            "{n} books are not on a shelf in NEO. They were copied too."
+        )),
+    }
+    match found.missing {
+        0 => {}
+        1 => all.push("1 book was already missing from the original.".into()),
+        n => all.push(format!("{n} books were already missing from the original.")),
+    }
+    (!all.is_empty()).then(|| all.join(" "))
 }
 // Shrinks long words to the cover's width, then breaks what is still too long.
 fn cover(title: &str) -> (String, f32) {

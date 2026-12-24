@@ -1,7 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod document;
 mod editor;
-#[allow(dead_code)]
 mod import;
 mod library;
 #[allow(dead_code)]
@@ -21,7 +20,8 @@ use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
 use shelf::{Ask, Screen};
 use std::{
     io,
-    path::Path,
+    path::{Path, PathBuf},
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 use typography::{ENGLISH, INDIC, SIZES};
@@ -86,6 +86,12 @@ enum Msg {
     Locate(BookId),
     Leave,
     Remove(BookId),
+    Import,
+    ImportPlace,
+    ImportStart,
+    ImportCancel,
+    Imported(Result<(), String>),
+    OpenCopied(BookId, String),
     Retry,
     Stay,
     Released,
@@ -98,6 +104,10 @@ struct App {
     held: bool,
     library: Library,
     missing: Vec<BookId>,
+    copies: Vec<(BookId, Option<neo::Overview>)>,
+    // The switch that stops the copy being made now.
+    copying: Option<Arc<AtomicBool>>,
+    closing: bool,
     shelf_problem: Option<String>,
     doc: Document,
     editor: Editor,
@@ -123,6 +133,9 @@ impl Default for App {
             held: false,
             library: Library::default(),
             missing: Vec::new(),
+            copies: Vec::new(),
+            copying: None,
+            closing: false,
             shelf_problem: None,
             doc: Document::default(),
             editor: Editor::default(),
@@ -342,6 +355,11 @@ impl App {
         self.update_with_confirmation(msg, Self::confirm_discard)
     }
     fn update_with_confirmation(&mut self, msg: Msg, confirm: impl FnOnce() -> bool) -> Task<Msg> {
+        if matches!(msg, Msg::Close) && self.copying.is_some() {
+            self.closing = true;
+            self.cancel_import();
+            return Task::none();
+        }
         if matches!(msg, Msg::Close) && self.dirty && self.store.is_some() {
             if self.flush() {
                 return iced::exit();
@@ -401,8 +419,22 @@ impl App {
             Msg::IndicSize(s) => self.indic_size = s,
             Msg::Shelf => self.request_shelf(),
             Msg::OpenBook(id) => self.open_book(id),
+            Msg::Locate(id) if self.library.is_copy(id) => {
+                self.locate(id, |_| Self::pick_folder());
+            }
             Msg::Locate(id) => self.locate(id, Self::pick),
             Msg::Remove(id) => self.remove(id),
+            Msg::Import => self.begin_import(import::home(), Self::pick_folder),
+            Msg::ImportPlace => self.change_place(Self::pick_folder),
+            Msg::ImportStart => return self.start_import(),
+            Msg::ImportCancel => self.cancel_import(),
+            Msg::Imported(ref result) => {
+                self.finish_import(result);
+                if self.closing {
+                    return iced::exit();
+                }
+            }
+            Msg::OpenCopied(..) => {}
             Msg::Retry => self.retry_list(),
             Msg::Stay => self.stay(),
             Msg::Released => self.held = false,
@@ -428,6 +460,9 @@ impl App {
         } else {
             dialog.set_file_name("Untitled.txt").save_file()
         }
+    }
+    fn pick_folder() -> Option<PathBuf> {
+        FileDialog::new().pick_folder()
     }
     fn view(&self) -> Element<'_, Msg> {
         self.ask_view(match self.screen {

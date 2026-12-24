@@ -71,6 +71,9 @@ impl Library {
     pub fn copies(&self) -> impl Iterator<Item = (BookId, &Path)> {
         self.copies.iter().map(|(id, path)| (*id, path.as_path()))
     }
+    pub fn is_copy(&self, id: BookId) -> bool {
+        self.copies.iter().any(|(known, _)| *known == id)
+    }
     pub fn remove(&mut self, id: BookId) {
         self.books.retain(|(known, _)| *known != id);
         self.copies.retain(|(known, _)| *known != id);
@@ -93,7 +96,7 @@ impl Library {
         Ok(())
     }
     pub fn title(&self, id: BookId) -> String {
-        let name = if self.copies.iter().any(|(known, _)| *known == id) {
+        let name = if self.is_copy(id) {
             Path::file_name
         } else {
             Path::file_stem
