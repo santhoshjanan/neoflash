@@ -19,6 +19,7 @@ mod options;
 mod outline;
 mod outline_view;
 mod own;
+#[cfg_attr(not(test), allow(dead_code))]
 mod progress;
 mod recovery;
 mod session;

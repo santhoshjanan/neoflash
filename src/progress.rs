@@ -1,6 +1,7 @@
 // How much was written.
-// Rules follow reference/neo at d01b351, app/core.js (MIT, Hugh Howey).
+// Rules follow reference/neo at d01b351, app/core.js and app/saving.js (MIT, Hugh Howey).
 use crate::marks::BOUNDS;
+use serde_json::{Value, json};
 use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +36,67 @@ pub fn count(text: &str, unit: Unit) -> usize {
             text.chars().filter(seen).count()
         }
     }
+}
+// A writing day in a book, as NEO keeps it: the story's count when it was last
+// seen, and that less the words written that day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Day {
+    pub start: i64,
+    pub end: i64,
+}
+// What changed the story's count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Typed,
+    // The paste's own count. A large one was written at another time or place.
+    Pasted(usize),
+    // Words that only come back, or go again, with the credit they had.
+    Returned(i64),
+    // Another program's words, or nobody's.
+    Elsewhere,
+}
+impl Day {
+    // None for anything that NEO would not have written.
+    pub fn read(value: &Value) -> Option<Self> {
+        // The largest whole number that JavaScript keeps.
+        const MOST: i64 = 1 << 53;
+        let number = |key: &str| value[key].as_i64().filter(|n| (-MOST..=MOST).contains(n));
+        Some(Self {
+            start: number("start")?,
+            end: number("end")?,
+        })
+    }
+    pub fn write(self) -> Value {
+        json!({ "start": self.start, "end": self.end })
+    }
+    pub fn credit(self) -> i64 {
+        (self.end - self.start).max(0)
+    }
+}
+// The day after the story went from one count to another, and the credit that
+// this gained or lost. A day never has less than none.
+pub fn turn(
+    day: Option<Day>,
+    before: usize,
+    after: usize,
+    change: Change,
+    unit: Unit,
+) -> (Day, i64) {
+    let had = day.map_or(0, Day::credit);
+    let end = after as i64;
+    let large = match unit {
+        Unit::Words => 100,
+        Unit::Characters => 400,
+    };
+    let more = match change {
+        Change::Pasted(size) if size >= large => 0,
+        Change::Typed | Change::Pasted(_) => end - before as i64,
+        Change::Returned(credit) => credit,
+        Change::Elsewhere => 0,
+    };
+    let credit = (had + more).max(0);
+    let start = end - credit;
+    (Day { start, end }, credit - had)
 }
 #[cfg(test)]
 #[path = "progress_tests.rs"]

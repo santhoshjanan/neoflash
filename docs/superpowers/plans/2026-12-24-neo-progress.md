@@ -99,8 +99,10 @@ pub fn turn(day: Option<Day>, before: usize, after: usize, change: Change, unit:
 
 **Rules** Credit never goes below zero, and the returned number is what really changed after that floor. A missing day starts at `before`. If `day.end` is not `before`, the start moves first, without credit. `Pasted(n)` below the limit is `Typed`; at or above it, credit stays.
 
-- [ ] Failing tests: `typing_after_a_cut_counts_in_full` (100, +5, −9, +2 gives 2 today and 98), `a_large_paste_earns_nothing` (99 earns 99, 100 earns 0; characters 399 and 400), `what_returns_gives_back_only_what_it_took`, `words_from_elsewhere_move_the_start`, `a_corrupt_day_counts_as_none`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `typing_after_a_cut_counts_in_full` (100, +5, −9, +2 gives 2 today and 98), `a_large_paste_earns_nothing` (99 earns 99, 100 earns 0; characters 399 and 400), `what_returns_gives_back_only_what_it_took`, `words_from_elsewhere_move_the_start`, `a_corrupt_day_counts_as_none`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Built on 24 December 2026. `typing_after_a_cut_counts_in_full` first passed against the stub, so it was made to type once more and then seen failing. 340 tests pass on Windows and 333 in Ubuntu. `Day` also reads and writes NEO's own form.
 
 ### Task 37: Today, in the studio
 
