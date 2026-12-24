@@ -224,9 +224,12 @@ impl Book {
         let html = self.files.get(id).cloned();
         let text = match self.refused(id) {
             Some(Reason::Contents) => {
-                let names = neo::headings(&self.meta).into_iter();
-                let names = names.filter(|(other, _)| other != id);
-                names.map(|(_, name)| name).collect::<Vec<_>>().join("\n")
+                let also = ["Acknowledgments", "About the Author"];
+                let shown = |e: &&Entry| {
+                    e.story || e.name.starts_with("Part ") || also.contains(&&e.name[..])
+                };
+                let names = self.entries.iter().filter(shown).map(Entry::label);
+                names.collect::<Vec<_>>().join("\n")
             }
             Some(_) => html.as_deref().map(shown).unwrap_or_default(),
             None => {
@@ -235,6 +238,10 @@ impl Book {
             }
         };
         Err((self.refused(id).unwrap_or(Reason::Unreadable), text))
+    }
+    // Whether the file held exactly this when it was last read.
+    pub fn holds(&self, id: &str, html: &str) -> bool {
+        self.files.get(id).is_some_and(|known| known == html)
     }
     // What the file held when a recovered draft was begun.
     pub fn expect(&mut self, id: &str, html: &str) {

@@ -234,7 +234,7 @@ impl Book {
 
 ### Task 6: Chapters on the page
 
-**Files:** Modify `src/main.rs`, `src/main_tests.rs`, `src/shelf.rs`, `src/shelf_tests.rs`.
+**Files:** Create `src/studio.rs`, `src/studio_tests.rs`. Modify `src/main.rs`, `src/shelf.rs`, `src/shelf_tests.rs`. `neo::read_book` and `neo::headings` go, because a book is no longer read as one text.
 
 **Interfaces:**
 - Consumes: everything above.
@@ -252,10 +252,10 @@ impl Book {
 - The word count is the whole story: Chapter, Unnumbered Chapter, Prologue and Epilogue. It leaves out names, titles, † and ⚑.
 - Undo belongs to one chapter in Part 1 and is kept while the book is open. Part 2 joins it with moves.
 
-- [ ] **Step 1: Write the failing tests.** `an_imported_book_can_be_written_and_reopened`, `changing_chapter_saves_first_and_keeps_undo`, `a_failed_save_keeps_the_chapter_on_the_page`, `closing_with_an_unsaved_chapter_recovers_it`, `a_draft_that_reached_the_book_is_not_offered_again`, `a_draft_older_than_the_file_keeps_both`, `a_draft_without_its_book_can_still_be_saved`, `an_unmarked_copy_is_read_only_and_says_why`, `both_versions_are_listed_after_a_conflict`, `the_chapter_list_works_from_the_keyboard`, `the_story_count_leaves_out_other_pages`, `text_files_still_behave_as_before`. Extend `every_screen_draws`.
-- [ ] **Step 2: Run them.** Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
-- [ ] **Step 4: Commit** "Write in imported books".
+- [x] **Step 1: Write the failing tests.** `an_imported_book_can_be_written_and_reopened`, `changing_chapter_saves_first_and_keeps_undo`, `a_failed_save_keeps_the_chapter_on_the_page`, `closing_with_an_unsaved_chapter_recovers_it`, `a_draft_that_reached_the_book_is_not_offered_again`, `a_draft_older_than_the_file_keeps_both`, `a_draft_without_its_book_can_still_be_saved`, `an_unmarked_copy_is_read_only_and_says_why`, `both_versions_are_listed_after_a_conflict`, `the_chapter_list_works_from_the_keyboard`, `the_story_count_leaves_out_other_pages`, `text_files_still_behave_as_before`. Extend `every_screen_draws`.
+- [x] **Step 2: Run them.** Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
+- [x] **Step 4: Commit** "Write in imported books".
 
 ### Task 7: Accept Part 1
 

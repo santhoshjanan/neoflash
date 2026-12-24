@@ -4,46 +4,46 @@ use keyboard::{Key, Modifiers, key::Named};
 use std::{fs, path::PathBuf};
 use tempfile::{TempDir, tempdir};
 
-struct Desk {
-    root: TempDir,
+pub struct Desk {
+    pub root: TempDir,
 }
 impl Desk {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let root = tempdir().unwrap();
         fs::create_dir(root.path().join("settings")).unwrap();
         Self { root }
     }
-    fn settings(&self) -> PathBuf {
+    pub fn settings(&self) -> PathBuf {
         self.root.path().join("settings")
     }
-    fn file(&self, name: &str, text: &str) -> PathBuf {
+    pub fn file(&self, name: &str, text: &str) -> PathBuf {
         let path = self.root.path().join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, text).unwrap();
         path
     }
-    fn launch(&self) -> App {
+    pub fn launch(&self) -> App {
         App::resume(&self.settings()).unwrap()
     }
 }
-fn open(app: &mut App, path: &Path) {
+pub fn open(app: &mut App, path: &Path) {
     app.file(Msg::Open, |_| Some(path.to_owned())).unwrap();
 }
 fn listed(app: &App) -> Vec<PathBuf> {
     app.library.books().map(|(_, p)| p.to_owned()).collect()
 }
-fn type_in(app: &mut App, text: &str) {
+pub fn type_in(app: &mut App, text: &str) {
     let _ = app.update(Msg::Edit(text_editor::Action::Edit(
         text_editor::Edit::Paste(text.to_owned().into()),
     )));
 }
-fn press(app: &mut App, key: Named) {
+pub fn press(app: &mut App, key: Named) {
     let _ = app.update(Msg::Key(Key::Named(key), Modifiers::empty(), false));
 }
-fn labels(app: &App) -> Vec<String> {
+pub fn labels(app: &App) -> Vec<String> {
     app.choices().into_iter().map(|(label, _)| label).collect()
 }
-fn focused(app: &App) -> String {
+pub fn focused(app: &App) -> String {
     labels(app)[app.focus.unwrap()].clone()
 }
 
@@ -95,7 +95,7 @@ fn a_list_that_cannot_be_saved_never_blocks_the_file_and_retry_adds_it_once() {
     assert!(app.shelf_problem.is_none());
     assert_eq!(listed(&desk_relaunch(&desk, app)), [path]);
 }
-fn desk_relaunch(desk: &Desk, app: App) -> App {
+pub fn desk_relaunch(desk: &Desk, app: App) -> App {
     drop(app);
     desk.launch()
 }
@@ -394,7 +394,7 @@ fn begin(app: &mut App, source: &Path, parent: &Path) {
     app.begin_import(Ok(parent.to_owned()), || Some(source.to_owned()));
 }
 // Runs a task to its end, with its thread, and sends its messages back to the app.
-fn run(app: &mut App, task: Task<Msg>) -> bool {
+pub fn run(app: &mut App, task: Task<Msg>) -> bool {
     use iced::futures::{StreamExt, executor::block_on};
     let Some(mut stream) = iced_runtime::task::into_stream(task) else {
         return false;
@@ -671,7 +671,7 @@ fn books_that_neo_does_not_show_are_mentioned() {
     );
 }
 // A copy on the shelf, with its folder.
-fn imported(desk: &Desk) -> (App, BookId, PathBuf) {
+pub fn imported(desk: &Desk) -> (App, BookId, PathBuf) {
     let source = neo_library(desk.root.path());
     let parent = desk.root.path().join("copies");
     let mut app = desk.launch();
@@ -679,51 +679,8 @@ fn imported(desk: &Desk) -> (App, BookId, PathBuf) {
     let id = app.library.copies().next().unwrap().0;
     (app, id, parent.join("NEO Library"))
 }
-fn read(app: &mut App, id: BookId, folder: &str) {
+pub fn read(app: &mut App, id: BookId, folder: &str) {
     let _ = app.update(Msg::OpenCopied(id, folder.into()));
-}
-#[test]
-fn an_imported_book_opens_for_reading_and_cannot_be_changed() {
-    let desk = Desk::new();
-    let (mut app, id, dir) = imported(&desk);
-    let before = listing(&dir);
-    read(&mut app, id, "book-rain");
-    assert!(app.screen == Screen::Page && app.reading == Some((id, "book-rain".into())));
-    let shown = app.editor.text();
-    assert!(shown.contains("മഴ പെയ്തു."), "{shown}");
-    assert_eq!(app.page_status(), "Reading only");
-    assert_eq!(app.page_name(), "മഴ");
-    assert_eq!(labels(&app), ["← Bookshelf", "New", "Open", "Hide fonts"]);
-    // The window keeps its own recovery file locked, so only names and the list are read.
-    let settings = |desk: &Desk| {
-        let files = fs::read_dir(desk.settings()).unwrap();
-        let mut names: Vec<_> = files.map(|f| f.unwrap().file_name()).collect();
-        names.sort();
-        (names, fs::read(desk.settings().join("bookshelf")).unwrap())
-    };
-    let kept = settings(&desk);
-    type_in(&mut app, "words");
-    for edit in [
-        text_editor::Edit::Insert('x'),
-        text_editor::Edit::Enter,
-        text_editor::Edit::Backspace,
-        text_editor::Edit::Delete,
-    ] {
-        let _ = app.update(Msg::Edit(text_editor::Action::Edit(edit)));
-    }
-    for msg in [Msg::Undo, Msg::Redo, Msg::Save, Msg::SaveAs, Msg::Wake] {
-        let _ = app.update(msg);
-    }
-    app.file(Msg::Save, |_| panic!("asked")).unwrap();
-    let _ = app.view();
-    assert_eq!(app.editor.text(), shown);
-    assert!(!app.dirty && app.due.is_none());
-    assert!(listing(&dir) == before && settings(&desk) == kept);
-    assert!(!desk.settings().join("draft.nf").exists());
-    let close = app.update(Msg::Close);
-    assert!(run(&mut app, close));
-    let app = desk_relaunch(&desk, app);
-    assert!(app.screen == Screen::Shelf && listing(&dir) == before);
 }
 #[test]
 fn text_from_an_imported_book_can_be_selected() {
@@ -746,7 +703,7 @@ fn leaving_an_imported_book_returns_to_it_on_the_shelf() {
     assert!(app.screen == Screen::Shelf && app.ask.is_none());
     assert_eq!(focused(&app), "The Sea");
     press(&mut app, Named::Enter);
-    assert!(app.reading == Some((id, "book-sea".into())));
+    assert!(app.screen == Screen::Page && app.page_name() == "The Sea");
 }
 #[test]
 fn a_new_page_after_reading_can_be_edited_and_saved() {
@@ -756,7 +713,7 @@ fn a_new_page_after_reading_can_be_edited_and_saved() {
     let file = desk.file("one.txt", "one");
     read(&mut app, id, "book-salt");
     let _ = app.update(Msg::New);
-    assert!(app.reading.is_none() && app.editor.text().is_empty());
+    assert!(app.book.is_none() && app.editor.text().is_empty());
     type_in(&mut app, "mine");
     let new = desk.root.path().join("new.txt");
     app.file(Msg::Save, |_| Some(new.clone())).unwrap();
@@ -766,7 +723,7 @@ fn a_new_page_after_reading_can_be_edited_and_saved() {
     read(&mut app, id, "book-salt");
     assert!(app.doc.path.is_none());
     open(&mut app, &file);
-    assert!(app.reading.is_none() && app.editor.text() == "one");
+    assert!(app.book.is_none() && app.editor.text() == "one");
     type_in(&mut app, "and ");
     assert!(app.dirty && app.page_status() == "Unsaved changes");
     app.file(Msg::Save, |_| None).unwrap();
@@ -779,17 +736,12 @@ fn unreadable_chapters_and_missing_books_are_named() {
     let (mut app, id, dir) = imported(&desk);
     fs::remove_file(dir.join("book-rain/chapters/c1.html")).unwrap();
     read(&mut app, id, "book-rain");
-    assert!(
-        app.editor
-            .text()
-            .contains("This chapter could not be read.")
+    assert_eq!(
+        app.page_status(),
+        "Reading only · This chapter could not be read."
     );
-    assert_eq!(app.page_status(), "Reading only · Could not read Chapter 1");
-    fs::remove_file(dir.join("book-salt/chapters/c1.html")).unwrap();
-    fs::remove_file(dir.join("book-salt/chapters/c3.html")).unwrap();
-    read(&mut app, id, "book-salt");
-    assert!(app.page_status().ends_with(" and 1 more"));
-
+    type_in(&mut app, "x");
+    assert!(app.editor.text().is_empty() && !app.dirty);
     let _ = app.update(Msg::Shelf);
     fs::remove_dir_all(dir.join("book-sea")).unwrap();
     read(&mut app, id, "book-sea");
@@ -802,12 +754,15 @@ fn unreadable_chapters_and_missing_books_are_named() {
 #[test]
 fn the_shelf_scrolls_only_as_far_as_the_focus_needs() {
     // A 700 high view of the shelf, and a cover 210 high at the given place.
-    let moved = |shown, at| scrolled(700., shown, at, at + 210.);
+    let moved = |shown, at| scrolled(700., shown, at - ABOVE, at + 210. + BELOW);
     assert_eq!(moved(0., 200.), None);
     assert_eq!(moved(300., 400.), None);
     assert_eq!(moved(0., 900.), Some(900. + 210. + BELOW - 700.));
     assert_eq!(moved(900., 500.), Some(500. - ABOVE));
     assert_eq!(moved(900., 20.), Some(0.));
     // In a view lower than a cover and its margins, the top of the cover stays in sight.
-    assert_eq!(scrolled(250., 0., 600., 810.), Some(600. - ABOVE));
+    assert_eq!(
+        scrolled(250., 0., 600. - ABOVE, 810. + BELOW),
+        Some(600. - ABOVE)
+    );
 }

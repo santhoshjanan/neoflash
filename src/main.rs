@@ -1,17 +1,14 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
-#[allow(dead_code)]
 mod chapters;
 mod document;
-#[allow(dead_code)]
 mod editor;
 mod import;
 mod library;
-#[allow(dead_code)]
 mod markup;
 mod neo;
 mod recovery;
 mod shelf;
-#[allow(dead_code)]
+mod studio;
 mod typography;
 use document::Document;
 use editor::Editor;
@@ -20,6 +17,7 @@ use iced::widget::{
 };
 use iced::{Background, Color, Element, Fill, Font, Task, Theme, color, keyboard, window};
 use library::{BookId, Library};
+use markup::Style;
 use recovery::{Draft, Recovery};
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
 use shelf::{Ask, Screen};
@@ -29,6 +27,7 @@ use std::{
     sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
+use studio::{Lost, OpenBook};
 use typography::{ENGLISH, INDIC, SIZES};
 
 const SAMPLE: &str = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.\nജനാലയ്ക്കപ്പുറം ഇരുട്ട് പരന്നുകിടന്നു.\n\nShe opened the letter and read, “പ്രിയപ്പെട്ട മേരി,”\n\n“നീ എന്നെ ഓർക്കുന്നുണ്ടോ?”\n\nകേരളം   സ്വാതന്ത്ര്യം   ക്ഷ   ജ്ഞ   ൺ ൻ ർ ൽ ൾ ൿ";
@@ -80,6 +79,7 @@ enum Msg {
     Sample,
     Undo,
     Redo,
+    Style(Style),
     Edit(text_editor::Action),
     Font(&'static str),
     Size(u16),
@@ -97,6 +97,7 @@ enum Msg {
     ImportCancel,
     Imported(Result<(), String>),
     OpenCopied(BookId, String),
+    OpenChapter(String),
     Retry,
     Stay,
     Released,
@@ -113,10 +114,15 @@ struct App {
     // The switch that stops the copy being made now.
     copying: Option<Arc<AtomicBool>>,
     closing: bool,
-    // The copy and book folder on the page. Such a page is never changed or saved.
-    reading: Option<(BookId, String)>,
-    title: String,
-    unreadable: Vec<String>,
+    // The imported book on the page, or a recovered chapter without its book.
+    book: Option<OpenBook>,
+    lost: Option<Lost>,
+    // Why the chapter on the page could not be saved.
+    failed: Option<String>,
+    // The last edit touched something that cannot be changed.
+    refused: bool,
+    // Counts the texts shown on the page.
+    pages: usize,
     shelf_problem: Option<String>,
     doc: Document,
     editor: Editor,
@@ -145,9 +151,11 @@ impl Default for App {
             copies: Vec::new(),
             copying: None,
             closing: false,
-            reading: None,
-            title: String::new(),
-            unreadable: Vec::new(),
+            book: None,
+            lost: None,
+            failed: None,
+            refused: false,
+            pages: 0,
             shelf_problem: None,
             doc: Document::default(),
             editor: Editor::default(),
@@ -177,6 +185,8 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
             "z" if shift => Msg::Redo,
             "z" => Msg::Undo,
             "y" => Msg::Redo,
+            "b" => Msg::Style(Style::Bold),
+            "i" => Msg::Style(Style::Italic),
             "s" if shift => Msg::SaveAs,
             "s" => Msg::Save,
             "n" => Msg::New,
@@ -211,18 +221,21 @@ impl App {
     fn resume(dir: &Path) -> io::Result<Self> {
         let store = Recovery::acquire(dir)?;
         let mut app = Self::default();
-        if let Some(Draft::Text { text, line, column }) = store.read()? {
-            app.editor = Editor::new(&text);
-            let mut cursor = app.editor.content.cursor();
-            cursor.position = text_editor::Position { line, column };
-            app.editor.content.move_to(cursor);
-            app.dirty = true;
-            app.notice = Some("Recovered draft");
-        }
         if let Ok(data) = std::fs::read_to_string(dir.join("typography.cfg")) {
             (app.font, app.indic, app.size, app.indic_size) = typography::decode(&data);
         }
         app.load_list(dir);
+        if let Some(draft) = store.read()? {
+            app.dirty = app.recover(draft);
+            if app.dirty {
+                app.notice = Some("Recovered draft");
+            } else {
+                // The words are in the book. A copy that stays is checked again next time.
+                let _ = store.clear();
+                app.book = None;
+                app.editor = Editor::default();
+            }
+        }
         app.settings_dir = Some(dir.to_owned());
         if !app.dirty {
             app.enter_shelf();
@@ -235,30 +248,27 @@ impl App {
             msg
         } else if self.dirty {
             "Unsaved changes"
-        } else if self.doc.path.is_some() {
+        } else if self.doc.path.is_some() || self.book.is_some() {
             "Saved"
         } else {
             "New draft"
         }
     }
     fn page_status(&self) -> String {
-        if self.reading.is_none() {
-            return self.status().into();
+        if self.refused {
+            return "This part cannot be changed yet".into();
         }
-        match &self.unreadable[..] {
-            [] => "Reading only".into(),
-            [one] => format!("Reading only · Could not read {one}"),
-            [one, more @ ..] => {
-                format!(
-                    "Reading only · Could not read {one} and {} more",
-                    more.len()
-                )
-            }
+        if let Some(why) = self.book.as_ref().and_then(OpenBook::why) {
+            return why.into();
+        }
+        match &self.failed {
+            Some(why) => format!("Not saved · {why}"),
+            None => self.status().into(),
         }
     }
     fn page_name(&self) -> String {
-        if self.reading.is_some() {
-            return self.title.clone();
+        if let Some(open) = &self.book {
+            return open.book.title.clone();
         }
         self.doc
             .path
@@ -300,8 +310,9 @@ impl App {
         Task::none()
     }
     fn changed(&mut self) -> Task<Msg> {
-        self.dirty = self.editor.text() != self.doc.text;
+        self.dirty = self.modified();
         if !self.dirty {
+            self.failed = None;
             self.clear_checkpoint();
             return Task::none();
         }
@@ -331,15 +342,11 @@ impl App {
         let Some(store) = &self.store else {
             return false;
         };
+        let protected = store.write(&self.draft()).is_ok();
+        if self.book.is_some() {
+            return self.save_chapter() || protected;
+        }
         let text = self.editor.text();
-        let p = self.editor.content.cursor().position;
-        let protected = store
-            .write(&Draft::Text {
-                text: text.clone(),
-                line: p.line,
-                column: p.column,
-            })
-            .is_ok();
         if let Some(path) = self.doc.path.clone() {
             if self.doc.save(&path, &text).is_ok() {
                 self.dirty = false;
@@ -381,7 +388,21 @@ impl App {
                 self.show(doc);
                 self.list(&path);
             }
-        } else if self.reading.is_none() {
+        } else if self.book.is_some() {
+            if !self.writing() {
+                return Ok(());
+            }
+            if matches!(msg, Msg::Save) {
+                self.save_book();
+            } else if let Some(path) = choose(false) {
+                Document::default().save(&path, &self.editor.text())?;
+                let note = "Text file saved without formatting";
+                match &mut self.failed {
+                    Some(why) => *why = note.into(),
+                    None => self.notice = Some(note),
+                }
+            }
+        } else {
             let path = if matches!(msg, Msg::Save) {
                 self.doc.path.clone()
             } else {
@@ -391,6 +412,11 @@ impl App {
                 self.doc.save(&path, &self.editor.text())?;
                 self.dirty = false;
                 self.clear_checkpoint();
+                if self.lost.take().is_some() {
+                    let editor = Editor::new(&self.editor.text());
+                    self.turn(editor);
+                    self.notice = Some("Text file saved without formatting");
+                }
                 self.list(&path);
             }
         }
@@ -413,12 +439,16 @@ impl App {
         }
         if matches!(msg, Msg::New | Msg::Sample | Msg::Open | Msg::Close)
             && self.dirty
+            && !(self.book.is_some() && self.save_book())
             && !confirm()
         {
             return self.settle();
         }
-        if self.reading.is_some() && matches!(msg, Msg::Undo | Msg::Redo | Msg::Save | Msg::SaveAs)
-        {
+        let changes = matches!(
+            msg,
+            Msg::Undo | Msg::Redo | Msg::Style(_) | Msg::Save | Msg::SaveAs
+        );
+        if changes && !self.writing() {
             return self.settle();
         }
         match msg {
@@ -426,13 +456,14 @@ impl App {
             Msg::Close => return iced::exit(),
             Msg::New | Msg::Sample => {
                 self.clear_checkpoint();
-                self.reading = None;
+                self.book = None;
+                self.lost = None;
                 self.doc = Document::default();
-                self.editor = Editor::new(if matches!(msg, Msg::Sample) {
+                self.turn(Editor::new(if matches!(msg, Msg::Sample) {
                     SAMPLE
                 } else {
                     ""
-                });
+                }));
                 self.enter_page();
             }
             Msg::Open | Msg::Save | Msg::SaveAs | Msg::Leave => {
@@ -454,17 +485,29 @@ impl App {
                     self.focus = None;
                     self.held = false;
                 }
-                if editing && self.reading.is_some() {
+                if editing && !self.writing() {
                     return Task::none();
                 }
-                self.editor.apply(a);
+                let done = self.editor.apply(a);
                 if editing {
+                    self.refused = !done;
+                }
+                if editing && done {
                     return self.changed();
                 }
                 return Task::none();
             }
             Msg::Undo => self.editor.undo(),
             Msg::Redo => self.editor.redo(),
+            Msg::Style(style) => {
+                self.refused = !self.editor.toggle(style);
+                let armed = if self.refused {
+                    Task::none()
+                } else {
+                    self.changed()
+                };
+                return Task::batch([armed, self.settle()]);
+            }
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::ToggleFonts => self.show_fonts = !self.show_fonts,
@@ -488,7 +531,15 @@ impl App {
                 }
             }
             Msg::OpenCopied(id, ref folder) => self.open_copied(id, folder),
-            Msg::Retry => self.retry_list(),
+            Msg::OpenChapter(ref id) => self.open_chapter(id),
+            Msg::Retry => {
+                self.retry_list();
+                if self.lost.is_some() {
+                    self.find_lost();
+                } else if self.failed.is_some() {
+                    self.save_book();
+                }
+            }
             Msg::Stay => self.stay(),
             Msg::Released => self.held = false,
             Msg::Key(key, modifiers, repeat) => return self.key(key, modifiers, repeat),
@@ -502,6 +553,7 @@ impl App {
             self.notice = Some("Font settings not saved");
         }
         if matches!(msg, Msg::Undo | Msg::Redo | Msg::Sample | Msg::New) {
+            self.refused = false;
             return Task::batch([self.changed(), self.settle()]);
         }
         self.settle()
@@ -526,12 +578,16 @@ impl App {
     fn page_view(&self) -> Element<'_, Msg> {
         let name = self.page_name();
         let status = self.page_status();
-        let writing = self.reading.is_none();
+        let writing = self.writing();
+        let in_book = self.book.is_some();
         let choices = self.controls();
         let focus = self.focus.filter(|_| self.ask.is_none());
         // A label without an available action is drawn disabled.
         let control = |label: &'static str| {
-            let at = choices.iter().position(|(name, _)| name == label);
+            // A chapter may have the same name as a control.
+            let at = choices
+                .iter()
+                .position(|(name, msg)| name == label && !matches!(msg, Msg::OpenChapter(_)));
             let focused = at.is_some() && at == focus;
             let main = label == "Save";
             button(text(label).size(14))
@@ -568,11 +624,13 @@ impl App {
             control("← Bookshelf"),
             control("New"),
             control("Open"),
-            writing.then(|| control("Save as")),
+            (writing && !in_book).then(|| control("Save as")),
             writing.then(|| control("Save")),
             space().width(Fill),
             writing.then(|| control("Undo")),
             writing.then(|| control("Redo")),
+            (writing && in_book).then(|| control("Bold")),
+            (writing && in_book).then(|| control("Italic")),
             control(if self.show_fonts {
                 "Hide fonts"
             } else {
@@ -619,35 +677,54 @@ impl App {
             .padding(0)
             .placeholder(if writing { "Begin writing…" } else { "" })
             .style(draft_style)
-            .highlight_with::<typography::Indic>((self.indic, self.indic_size), typography::format);
-        let paper = container(draft)
+            .highlight_with::<typography::Page>(
+                typography::Look {
+                    english: self.font,
+                    size: self.size,
+                    indic: self.indic,
+                    indic_size: self.indic_size,
+                    styles: self.editor.styles.clone(),
+                    page: self.pages,
+                },
+                typography::format,
+            );
+        // The chapter list needs its width from the margins in a small window.
+        let paper = container(column![self.heading(), draft])
             .width(Fill)
             .max_width(810)
-            .padding([54, 64])
+            .padding(if in_book { [36, 40] } else { [54, 64] })
             .style(|_| container::Style {
                 background: Some(PAPER.into()),
                 border: iced::border::color(color!(0xdedbd2)).width(1).rounded(4),
                 ..Default::default()
             });
-        let words = self.editor.words;
+        let words = self.words();
         let bottom = row![
             text(name).size(14).color(INK),
             text("·").color(MUTED),
-            text(status)
-                .size(13)
-                .color(if self.dirty { WINE } else { MUTED }),
-            space().width(Fill),
+            // A long reason is cut before it pushes the controls away.
+            container(
+                text(status)
+                    .size(13)
+                    .wrapping(text::Wrapping::None)
+                    .color(if self.dirty { WINE } else { MUTED })
+            )
+            .width(Fill)
+            .clip(true),
             self.shelf_problem
                 .as_ref()
                 .map(|_| text("Bookshelf not saved").size(13).color(WINE)),
             choices
                 .iter()
-                .any(|(label, _)| label == "Retry")
+                .any(|(_, msg)| matches!(msg, Msg::Retry))
                 .then(|| control("Retry")),
-            button(text("Try bilingual sample").size(14))
-                .padding([7, 9])
-                .style(button::text)
-                .on_press(Msg::Sample),
+            (in_book && self.failed.is_some()).then(|| control("Save as…")),
+            (!in_book).then(|| {
+                button(text("Try bilingual sample").size(14))
+                    .padding([7, 9])
+                    .style(button::text)
+                    .on_press(Msg::Sample)
+            }),
             text("·").color(MUTED),
             text(format!(
                 "{words} {}",
@@ -655,7 +732,7 @@ impl App {
             ))
             .size(14)
             .color(INK),
-            text("UTF-8").size(12).color(MUTED)
+            (!in_book).then(|| text("UTF-8").size(12).color(MUTED))
         ]
         .spacing(12)
         .align_y(iced::Center)
@@ -663,11 +740,14 @@ impl App {
         column![
             container(top).style(|_| container::background(PAPER)),
             fonts,
-            container(paper)
-                .padding([12, 30])
-                .center_x(Fill)
-                .height(Fill)
-                .style(|_| container::background(DESK)),
+            row![
+                self.chapter_list(),
+                container(paper)
+                    .padding(if in_book { [12, 14] } else { [12, 30] })
+                    .center_x(Fill)
+                    .height(Fill)
+                    .style(|_| container::background(DESK))
+            ],
             container(bottom).style(|_| container::background(PAPER))
         ]
         .into()

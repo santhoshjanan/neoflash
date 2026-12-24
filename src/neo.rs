@@ -19,12 +19,6 @@ pub struct Entry {
     pub folder: String,
     pub title: String,
 }
-#[derive(Debug, Default)]
-pub struct Reading {
-    pub title: String,
-    pub text: String,
-    pub unreadable: Vec<String>,
-}
 
 fn names(dir: &Path) -> io::Result<Vec<String>> {
     let mut names = Vec::new();
@@ -138,31 +132,6 @@ pub fn overview(dir: &Path) -> io::Result<Overview> {
     })
 }
 
-pub fn read_book(dir: &Path, folder: &str) -> io::Result<Reading> {
-    let meta = book(dir, folder)
-        .ok_or_else(|| io::Error::other("This book could not be found in the working copy."))?;
-    let mut parts = Vec::new();
-    let mut unreadable = Vec::new();
-    for (id, name) in headings(&meta) {
-        let file = dir.join(folder).join("chapters").join(format!("{id}.html"));
-        let html = inside(&id).then(|| fs::read_to_string(file).ok()).flatten();
-        parts.push(name.clone());
-        match html.as_deref().map(plain_text) {
-            Some(text) if text.trim().is_empty() => {}
-            Some(text) => parts.push(text),
-            None => {
-                parts.push("This chapter could not be read.".into());
-                unreadable.push(name);
-            }
-        }
-    }
-    Ok(Reading {
-        title: title(&meta),
-        text: parts.join("\n\n"),
-        unreadable,
-    })
-}
-
 fn kind(meta: &Value, order: &[String], id: &str) -> &'static str {
     let name = match meta["chapterKinds"][id].as_str().unwrap_or_default() {
         "copyright" => "Copyright",
@@ -234,19 +203,6 @@ pub fn chapters(meta: &Value) -> Vec<Heading> {
             }
         })
         .collect()
-}
-// Each chapter's ID with its name and title in one line.
-pub fn headings(meta: &Value) -> Vec<(String, String)> {
-    let all = chapters(meta).into_iter();
-    all.map(|h| {
-        let name = if h.title.is_empty() {
-            h.name
-        } else {
-            format!("{} — {}", h.name, h.title)
-        };
-        (h.id, name)
-    })
-    .collect()
 }
 fn roman(mut n: usize) -> String {
     let mut out = String::new();

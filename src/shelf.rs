@@ -144,7 +144,8 @@ impl App {
             .copies()
             .map(|(id, dir)| (id, neo::overview(dir).ok()))
             .collect();
-        if let Some(read) = self.reading.clone()
+        let read = self.book.as_ref().map(|o| (o.owner, o.folder.clone()));
+        if let Some(read) = read
             && self.focus_on(|msg| {
                 matches!(msg, Msg::OpenCopied(id, folder) if *id == read.0 && *folder == read.1)
             })
@@ -174,14 +175,16 @@ impl App {
         found.is_some()
     }
     fn can_retry(&self) -> bool {
-        self.shelf_problem.is_some() && self.settings_dir.is_some()
+        let list = self.shelf_problem.is_some() && self.settings_dir.is_some();
+        list || self.screen == Screen::Page && (self.failed.is_some() || self.lost.is_some())
     }
     pub fn request_shelf(&mut self) {
-        if self.dirty {
+        let kept = !self.dirty || self.book.is_some() && self.save_book();
+        if kept {
+            self.enter_shelf();
+        } else if self.book.is_none() {
             self.ask = Some(Ask::Leave);
             self.focus = Some(1);
-        } else {
-            self.enter_shelf();
         }
     }
     pub fn stay(&mut self) {
@@ -239,10 +242,11 @@ impl App {
     // An unchanged file keeps its undo history and caret.
     pub fn show(&mut self, doc: Document) {
         if self.doc.path != doc.path || self.editor.text() != doc.text {
-            self.editor = Editor::new(&doc.text);
+            self.turn(Editor::new(&doc.text));
         }
         self.doc = doc;
-        self.reading = None;
+        self.book = None;
+        self.lost = None;
         self.dirty = false;
         self.clear_checkpoint();
         self.enter_page();
@@ -254,15 +258,8 @@ impl App {
         let Some(dir) = self.library.path(id).map(Path::to_owned) else {
             return;
         };
-        match neo::read_book(&dir, folder) {
-            Ok(book) => {
-                let mut page = Document::default();
-                page.text = document::canonical(&book.text);
-                self.show(page);
-                self.title = book.title;
-                self.unreadable = book.unreadable;
-                self.reading = Some((id, folder.to_owned()));
-            }
+        match self.read_copied(id, &dir, folder) {
+            Ok(()) => {}
             Err(_) if neo::recognise(&dir).is_err() => self.ask_missing(id, None),
             Err(error) => {
                 self.ask = Some(Ask::Problem(error.to_string()));
@@ -478,9 +475,11 @@ impl App {
         add("← Bookshelf", Msg::Shelf);
         add("New", Msg::New);
         add("Open", Msg::Open);
-        let writing = self.reading.is_none();
-        if writing {
+        let writing = self.writing();
+        if writing && self.book.is_none() {
             add("Save as", Msg::SaveAs);
+        }
+        if writing {
             add("Save", Msg::Save);
         }
         if writing && self.editor.can_undo() {
@@ -488,6 +487,10 @@ impl App {
         }
         if writing && self.editor.can_redo() {
             add("Redo", Msg::Redo);
+        }
+        if writing && self.book.is_some() {
+            add("Bold", Msg::Style(Style::Bold));
+            add("Italic", Msg::Style(Style::Italic));
         }
         let fonts = if self.show_fonts {
             "Hide fonts"
@@ -497,6 +500,14 @@ impl App {
         add(fonts, Msg::ToggleFonts);
         if self.can_retry() {
             add("Retry", Msg::Retry);
+        }
+        if let Some(open) = &self.book {
+            if self.failed.is_some() {
+                add("Save as…", Msg::SaveAs);
+            }
+            for entry in &open.book.entries {
+                add(&entry.label(), Msg::OpenChapter(entry.id.clone()));
+            }
         }
         all
     }
@@ -517,7 +528,7 @@ impl App {
             return Task::none();
         };
         if on_page && key == Named::F6 {
-            self.focus = self.focus.is_none().then_some(0);
+            self.focus = self.next_area(modifiers.shift());
             return self.settle();
         }
         let Some(focus) = self.focus else {
@@ -525,9 +536,17 @@ impl App {
         };
         let mut choices = self.choices();
         let focus = focus.min(choices.len() - 1);
+        // The chapter list and the controls each go round on their own.
+        let in_list = |(_, msg): &(String, Msg)| matches!(msg, Msg::OpenChapter(_));
+        let list = choices.iter().position(in_list).unwrap_or(choices.len());
+        let area = if focus < list {
+            0..list
+        } else {
+            list..choices.len()
+        };
         let step = match key {
-            Named::Tab if modifiers.shift() => choices.len() - 1,
-            Named::ArrowLeft | Named::ArrowUp => choices.len() - 1,
+            Named::Tab if modifiers.shift() => area.len() - 1,
+            Named::ArrowLeft | Named::ArrowUp => area.len() - 1,
             Named::Tab | Named::ArrowRight | Named::ArrowDown => 1,
             Named::Enter | Named::Space if !repeat => {
                 if on_page {
@@ -535,16 +554,18 @@ impl App {
                 }
                 let msg = choices.swap_remove(focus).1;
                 // A system file window takes the key release with it.
-                self.held = !matches!(
-                    msg,
-                    Msg::Open
-                        | Msg::Save
-                        | Msg::SaveAs
-                        | Msg::Leave
-                        | Msg::Locate(_)
-                        | Msg::Import
-                        | Msg::ImportPlace
-                );
+                let writes = matches!(msg, Msg::Save) && self.book.is_some();
+                self.held = writes
+                    || !matches!(
+                        msg,
+                        Msg::Open
+                            | Msg::Save
+                            | Msg::SaveAs
+                            | Msg::Leave
+                            | Msg::Locate(_)
+                            | Msg::Import
+                            | Msg::ImportPlace
+                    );
                 return self.update(msg);
             }
             Named::Escape if on_page => {
@@ -557,12 +578,33 @@ impl App {
             Named::Escape if self.ask.is_some() => return self.update(Msg::Stay),
             _ => return Task::none(),
         };
-        let focus = (focus + step) % choices.len();
+        let focus = area.start + (focus - area.start + step) % area.len();
         self.focus = Some(focus);
-        if self.screen == Screen::Shelf && self.ask.is_none() {
+        if self.ask.is_none() {
             return self.settle();
         }
         Task::none()
+    }
+    // F6 goes from the page to the chapter list, the controls and back.
+    fn next_area(&self, back: bool) -> Option<usize> {
+        let mut areas = vec![None];
+        let choices = self.controls();
+        let list = |msg: &Msg| matches!(msg, Msg::OpenChapter(_));
+        let first = choices.iter().position(|(_, msg)| list(msg));
+        if let (Some(first), Some(open)) = (first, &self.book) {
+            let now = choices
+                .iter()
+                .position(|(_, msg)| matches!(msg, Msg::OpenChapter(id) if *id == open.current));
+            areas.push(now.or(Some(first)));
+        }
+        areas.push(Some(0));
+        let at = match self.focus {
+            None => 0,
+            Some(i) if first.is_some_and(|first| i >= first) => 1,
+            Some(_) => areas.len() - 1,
+        };
+        let step = if back { areas.len() - 1 } else { 1 };
+        areas[(at + step) % areas.len()]
     }
     // Typing goes to the page only when nothing else is waiting for a key.
     pub fn settle(&self) -> Task<Msg> {
@@ -572,7 +614,11 @@ impl App {
                 iced::advanced::widget::operate(Reveal::default()),
             ]);
         }
-        operation::focus(if self.typing() { "draft" } else { "controls" })
+        let focus = operation::focus(if self.typing() { "draft" } else { "controls" });
+        if self.book.is_none() || self.ask.is_some() {
+            return focus;
+        }
+        Task::batch([focus, iced::advanced::widget::operate(Reveal::default())])
     }
     pub fn typing(&self) -> bool {
         self.screen == Screen::Page && self.focus.is_none() && self.ask.is_none() && !self.held
@@ -927,20 +973,22 @@ fn notes(found: &Overview) -> Option<String> {
 // Room for the shelf's name above a cover, and its location below.
 const ABOVE: f32 = 80.;
 const BELOW: f32 = 60.;
+// Part of the next chapter shows that the list goes on.
+const NEXT: f32 = 24.;
 // Where to scroll so that the focus is in view, or None when it already is.
 fn scrolled(height: f32, shown: f32, top: f32, bottom: f32) -> Option<f32> {
-    let highest = (top - ABOVE).max(0.);
-    let lowest = bottom + BELOW - height;
+    let highest = top.max(0.);
+    let lowest = bottom - height;
     if highest < shown || lowest >= highest {
         (highest != shown).then_some(highest)
     } else {
         (lowest > shown).then_some(lowest)
     }
 }
-// Finds the focused control on the Bookshelf, then scrolls to it.
+// Finds the focused control on the Bookshelf or in the chapter list, then scrolls to it.
 #[derive(Default)]
 struct Reveal {
-    view: Option<(Rectangle, f32)>,
+    view: Option<(&'static str, Rectangle, f32)>,
     focus: Option<Rectangle>,
 }
 impl Operation<Msg> for Reveal {
@@ -960,18 +1008,26 @@ impl Operation<Msg> for Reveal {
         translation: Vector,
         _: &mut dyn Scrollable,
     ) {
-        if id == Some(&Id::new("books")) {
-            self.view = Some((bounds, translation.y));
+        for name in ["books", "chapters"] {
+            if id == Some(&Id::new(name)) {
+                self.view = Some((name, bounds, translation.y));
+            }
         }
     }
     fn finish(&self) -> Outcome<Msg> {
-        let (Some((view, shown)), Some(focus)) = (self.view, self.focus) else {
+        let (Some((name, view, shown)), Some(focus)) = (self.view, self.focus) else {
             return Outcome::None;
         };
+        let (above, below) = if name == "books" {
+            (ABOVE, BELOW)
+        } else {
+            (NEXT, NEXT)
+        };
         let top = focus.y - view.y;
-        match scrolled(view.height, shown, top, top + focus.height) {
+        let bottom = top + focus.height + below;
+        match scrolled(view.height, shown, top - above, bottom) {
             Some(y) => Outcome::Chain(Box::new(scroll_to(
-                Id::new("books"),
+                Id::new(name),
                 scrollable::AbsoluteOffset {
                     x: None,
                     y: Some(y),
@@ -1046,4 +1102,4 @@ fn plain<'a>(label: String, msg: Msg, focused: bool) -> Element<'a, Msg> {
 
 #[cfg(test)]
 #[path = "shelf_tests.rs"]
-mod tests;
+pub mod tests;

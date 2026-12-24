@@ -69,7 +69,7 @@ pub fn is_indic(c: char) -> bool {
 }
 
 // Iced applies font spans during shaping. The UTF-8 buffer stays unmodified.
-pub struct Indic {
+struct Indic {
     font: SizedFont,
     next: usize,
 }
@@ -124,10 +124,13 @@ pub struct Look {
     pub indic: &'static str,
     pub indic_size: u16,
     pub styles: Rc<Vec<Vec<Shown>>>,
+    // Changes when another text takes the page, so that it is drawn from its start.
+    pub page: usize,
 }
 impl Look {
-    fn fonts(&self) -> (&str, u16, &str, u16) {
-        (self.english, self.size, self.indic, self.indic_size)
+    fn fonts(&self) -> (&str, u16, &str, u16, usize) {
+        let page = self.page;
+        (self.english, self.size, self.indic, self.indic_size, page)
     }
 }
 impl PartialEq for Look {

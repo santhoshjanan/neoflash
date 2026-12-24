@@ -183,6 +183,7 @@ fn look(english: &'static str, indic: &'static str, html: &str) -> Look {
         indic,
         indic_size: 28,
         styles: std::rc::Rc::new(chapter.all_styles()),
+        page: 0,
     }
 }
 #[test]
@@ -247,6 +248,13 @@ fn only_changed_lines_are_drawn_again() {
         "Nirmala UI",
         "<p>a</p><p><i>b</i></p><p>c</p>",
     ));
+    assert_eq!(page.current_line(), 0);
+    // Another chapter starts from its first line, even when it looks the same.
+    let mut other = look("Georgia", "Nirmala UI", "<p>a</p>");
+    page.update(&other);
+    page.highlight_line("a");
+    other.page = 1;
+    page.update(&other);
     assert_eq!(page.current_line(), 0);
 }
 #[cfg(target_os = "windows")]

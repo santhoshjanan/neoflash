@@ -153,22 +153,30 @@ fn damaged_lists_fall_back_as_neo_does() {
         shelves(&dir),
         [shelf("Works in Progress", &["മഴ", "Untitled", "The Sea"])]
     );
-    let book = read_book(&dir, "book-salt").unwrap();
-    assert_eq!(book.title, "Untitled");
-    assert!(book.text.starts_with("Chapter 1\n\nOne two\n\nChapter 2"));
+    let meta = book(&dir, "book-salt").unwrap();
+    assert_eq!(title(&meta), "Untitled");
+    assert_eq!(chapters(&meta)[0].name, "Chapter 1");
+}
+fn named(meta: &Value) -> Vec<String> {
+    let all = chapters(meta).into_iter();
+    all.map(|c| match &c.title[..] {
+        "" => c.name,
+        title => format!("{} — {title}", c.name),
+    })
+    .collect()
 }
 #[test]
 fn chapters_are_named_and_numbered_as_in_neo() {
     let root = tempdir().unwrap();
     let dir = neo_library(root.path());
-    let book = read_book(&dir, "book-salt").unwrap();
-    assert_eq!(book.title, "Salt and Cedar");
-    assert!(book.unreadable.is_empty());
+    let meta = book(&dir, "book-salt").unwrap();
+    assert_eq!(title(&meta), "Salt and Cedar");
+    let names = named(&meta);
     assert_eq!(
-        book.text,
-        "Prologue\n\nBefore.\n\nPart I\n\nChapter 1\n\nOne two\n\n\
-         Chapter 2 — The Ferry\n\n***\n\nPart II\n\nChapter 1\n\nLast."
+        names[..4],
+        ["Prologue", "Part I", "Chapter 1", "Chapter 2 — The Ferry"]
     );
+    assert_eq!(names[4..], ["Part II", "Chapter 1"]);
     let kinds = [
         ("copyright", "Copyright"),
         ("dedication", "Dedication"),
@@ -182,18 +190,18 @@ fn chapters_are_named_and_numbered_as_in_neo() {
     ];
     for (kind, name) in kinds {
         let meta = serde_json::json!({"chapterOrder": ["a"], "chapterKinds": {"a": kind}});
-        assert_eq!(headings(&meta), [("a".to_owned(), name.to_owned())]);
+        assert_eq!(named(&meta), [name]);
     }
     let meta = serde_json::json!({"chapterOrder": ["a", "b", "c", "d"],
         "prologue": "a", "epilogue": "d", "chapterKinds": {"c": "unnumbered"},
         "chapterTitles": {"c": "Alone"}});
-    let names: Vec<_> = headings(&meta).into_iter().map(|(_, name)| name).collect();
+    let names: Vec<_> = chapters(&meta).into_iter().map(|c| c.name).collect();
     assert_eq!(names, ["Prologue", "Chapter 1", "Alone", "Epilogue"]);
     let order: Vec<_> = (0..14).map(|n| n.to_string()).collect();
     let parts: serde_json::Map<_, _> = order.iter().map(|c| (c.clone(), "part".into())).collect();
     let meta = serde_json::json!({"chapterOrder": order, "chapterKinds": parts});
-    assert_eq!(headings(&meta)[3].1, "Part IV");
-    assert_eq!(headings(&meta)[13].1, "Part XIV");
+    assert_eq!(named(&meta)[3], "Part IV");
+    assert_eq!(named(&meta)[13], "Part XIV");
 }
 #[test]
 fn text_is_read_without_markup_or_hidden_notes() {
@@ -223,31 +231,11 @@ fn text_is_read_without_markup_or_hidden_notes() {
     }
 }
 #[test]
-fn an_unreadable_chapter_is_named_not_blank() {
-    let root = tempdir().unwrap();
-    let dir = neo_library(root.path());
-    fs::remove_file(dir.join("book-salt/chapters/c9.html")).unwrap();
-    put(&dir, "book-salt/chapters/c3.html", [255, 254]);
-    let book = read_book(&dir, "book-salt").unwrap();
-    assert_eq!(book.unreadable, ["Prologue", "Chapter 1"]);
-    assert_eq!(
-        book.text.matches("This chapter could not be read.").count(),
-        2
-    );
-    put(
-        &dir,
-        "book-salt/book.json",
-        r#"{"chapterOrder":["../../library"]}"#,
-    );
-    let book = read_book(&dir, "book-salt").unwrap();
-    assert_eq!(book.unreadable.len(), 1);
-}
-#[test]
 fn a_book_name_cannot_leave_the_library() {
     let root = tempdir().unwrap();
     let dir = neo_library(root.path());
     for name in ["", ".", "..", "a/b", "a\\b", "a\0b", "C:", "book-none"] {
-        assert!(read_book(&dir, name).is_err(), "{name:?}");
+        assert!(book(&dir, name).is_none(), "{name:?}");
     }
 }
 #[test]
@@ -258,8 +246,8 @@ fn reading_changes_nothing() {
     let before = listing(&dir);
     recognise(&dir).unwrap();
     overview(&dir).unwrap();
-    for book in ["book-salt", "book-rain", "book-sea"] {
-        read_book(&dir, book).unwrap();
+    for folder in ["book-salt", "book-rain", "book-sea"] {
+        book(&dir, folder).unwrap();
     }
     assert!(listing(&dir) == before);
 }
