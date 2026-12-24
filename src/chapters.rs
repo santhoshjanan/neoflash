@@ -1,11 +1,12 @@
 // A NEO book inside a marked working copy: its chapter list, and saving one chapter.
 // Rules follow reference/neo at d01b351, main.js and app/saving.js (MIT, Hugh Howey).
 use crate::{
+    clock,
     document::canonical,
     import,
     markup::Chapter,
     neo,
-    progress::{Unit, count},
+    progress::{Day, Unit, count},
     recovery::replace,
 };
 use serde_json::Value;
@@ -110,6 +111,8 @@ pub struct Book {
     files: BTreeMap<String, String>,
     // Versions from elsewhere whose saving was interrupted, with their new IDs.
     waiting: Vec<(String, String)>,
+    // The writing days as this program last read or wrote them.
+    known_days: Value,
 }
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -214,7 +217,9 @@ impl Book {
             closed,
             files: BTreeMap::new(),
             waiting: Vec::new(),
+            known_days: Value::Null,
         };
+        book.known_days = book.meta["dailyCounts"].clone();
         book.refresh();
         Ok(book)
     }
@@ -613,6 +618,43 @@ impl Book {
         let new = serde_json::to_string_pretty(meta)?;
         write(&self.dir.join("book.json.bak"), old, at)?;
         write(&self.dir.join("book.json"), new.as_bytes(), at)
+    }
+    // How much was written on each day. A damaged entry counts as none.
+    pub fn days(&self) -> BTreeMap<i64, Day> {
+        let all = self.meta["dailyCounts"].as_object().into_iter().flatten();
+        all.filter_map(|(name, day)| Some((clock::day(name)?, Day::read(day)?)))
+            .collect()
+    }
+    // Writes one day and the story's count, and nothing else, to a fresh copy of
+    // the list. Where another program saw more written that day, its number stays.
+    // Returns the day as it is kept.
+    pub fn keep_day(&mut self, day: i64, ours: Day, total: usize) -> io::Result<Day> {
+        self.ready()?;
+        let (old, mut meta) = list(&self.dir)?;
+        let before = meta.clone();
+        let name = clock::name(day);
+        let theirs = &meta["dailyCounts"][&name];
+        let mut kept = ours;
+        if *theirs != self.known_days[&name]
+            && let Some(theirs) = Day::read(theirs)
+            && theirs.credit() > ours.credit()
+        {
+            kept.start = ours.end - theirs.credit();
+        }
+        if !meta["dailyCounts"].is_object() {
+            meta["dailyCounts"] = serde_json::json!({});
+        }
+        meta["dailyCounts"][&name] = kept.write();
+        meta["wordCount"] = total.into();
+        if meta != before {
+            self.write_list(&old, &meta, &mut |_| Ok(()))?;
+        }
+        // Only these two are taken over. `catch_up` still has to see the rest.
+        self.known_days = meta["dailyCounts"].clone();
+        for key in ["dailyCounts", "wordCount"] {
+            self.meta[key] = meta[key].clone();
+        }
+        Ok(kept)
     }
     // The entry before this one.
     pub fn above(&self, id: &str) -> Option<String> {

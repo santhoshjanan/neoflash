@@ -261,6 +261,163 @@ fn another_programs_words_are_not_mine() {
     type_in(&mut app, "y ");
     assert_eq!(app.today(), 4);
 }
+fn stored(dir: &Path) -> serde_json::Value {
+    serde_json::from_str(&fs::read_to_string(list(dir)).unwrap()).unwrap()
+}
+fn list(dir: &Path) -> PathBuf {
+    dir.join("book-salt/book.json")
+}
+fn change_list(dir: &Path, change: impl FnOnce(&mut serde_json::Value)) {
+    let mut all = stored(dir);
+    change(&mut all);
+    fs::write(list(dir), all.to_string()).unwrap();
+}
+fn lock(path: &Path, locked: bool) {
+    let mut rights = fs::metadata(path).unwrap().permissions();
+    rights.set_readonly(locked);
+    fs::set_permissions(path, rights).unwrap();
+}
+fn save(app: &mut App) {
+    let _ = app.update(Msg::Save);
+}
+// 20,000 days after 1970-01-01.
+const DAY: &str = "2024-10-04";
+
+#[test]
+fn a_day_survives_a_restart() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = begin(&desk);
+    let total = app.words();
+    type_in(&mut app, " a b c");
+    save(&mut app);
+    let day = serde_json::json!({"start": total, "end": total + 3});
+    assert_eq!(stored(&dir)["dailyCounts"][DAY], day);
+    assert_eq!(stored(&dir)["wordCount"], total + 3);
+    let mut app = desk_relaunch(&desk, app);
+    app.clock = time;
+    read(&mut app, id, "book-salt");
+    assert_eq!(app.today(), 3);
+    end(&mut app);
+    type_in(&mut app, " d");
+    save(&mut app);
+    assert_eq!(
+        (app.today(), stored(&dir)["wordCount"].clone()),
+        (4, (total + 4).into())
+    );
+    // Less than before is kept too, when it is the writer's own doing.
+    undo(&mut app);
+    save(&mut app);
+    assert_eq!(stored(&dir)["dailyCounts"][DAY], day);
+}
+#[test]
+fn only_that_day_and_the_count_change() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = begin(&desk);
+    let _ = app.update(Msg::Shelf);
+    change_list(&dir, |all| {
+        all["later"] = serde_json::json!({"z": 1, "a": [2.50]});
+        all["dailyCounts"] = serde_json::json!({
+            "2024-10-02": {"start": 5, "end": 9, "extra": true},
+            "2024-10-03": "damaged",
+            DAY: {"start": "x"}
+        });
+    });
+    let before = stored(&dir);
+    read(&mut app, id, "book-salt");
+    assert_eq!(app.today(), 0);
+    type_in(&mut app, " a");
+    save(&mut app);
+    let mut after = stored(&dir);
+    assert_eq!(after["dailyCounts"][DAY]["end"], app.words());
+    after["dailyCounts"][DAY] = before["dailyCounts"][DAY].clone();
+    after.as_object_mut().unwrap().shift_remove("wordCount");
+    assert_eq!(after, before);
+}
+#[test]
+fn the_larger_tally_wins() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = begin(&desk);
+    type_in(&mut app, " a b c");
+    save(&mut app);
+    let count = |dir: &Path, words: i64| {
+        change_list(dir, |all| {
+            all["dailyCounts"][DAY] = serde_json::json!({"start": 100, "end": 100 + words});
+        });
+    };
+    // Another device wrote fifty words today. They are not added to these.
+    count(&dir, 50);
+    type_in(&mut app, " d");
+    save(&mut app);
+    assert_eq!(app.today(), 50);
+    let end = app.words() as i64;
+    let day = serde_json::json!({"start": end - 50, "end": end});
+    assert_eq!(stored(&dir)["dailyCounts"][DAY], day);
+    // One that wrote less changes nothing.
+    count(&dir, 2);
+    type_in(&mut app, " e");
+    save(&mut app);
+    assert_eq!(app.today(), 51);
+}
+#[test]
+fn a_change_elsewhere_to_the_list_is_still_noticed() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = begin(&desk);
+    type_in(&mut app, " a");
+    change_list(&dir, |all| {
+        all["chapterOrder"] = serde_json::json!(["c3", "c9"])
+    });
+    save(&mut app);
+    assert!(app.can_undo());
+    assert_eq!(
+        stored(&dir)["chapterOrder"],
+        serde_json::json!(["c3", "c9"])
+    );
+    assert!(app.ready_to_arrange() && !app.can_undo());
+}
+#[test]
+fn a_failed_tally_keeps_the_chapter_saved_and_is_tried_again() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = begin(&desk);
+    type_in(&mut app, " a b c");
+    lock(&list(&dir), true);
+    save(&mut app);
+    assert!(!app.dirty && app.page_status() == "Saved" && app.today() == 3);
+    let page = fs::read_to_string(dir.join("book-salt/chapters/c3.html")).unwrap();
+    assert!(page.contains("a b c") && stored(&dir)["dailyCounts"].is_null());
+    lock(&list(&dir), false);
+    // Leaving is enough. Nothing more has to be typed.
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(
+        Day::read(&stored(&dir)["dailyCounts"][DAY])
+            .unwrap()
+            .credit(),
+        3
+    );
+}
+#[test]
+fn two_days_are_kept_when_midnight_comes_between_saves() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = begin(&desk);
+    type_in(&mut app, " a b");
+    set_time(20_001, 0);
+    type_in(&mut app, " c");
+    save(&mut app);
+    let days = stored(&dir)["dailyCounts"].clone();
+    let credit = |name: &str| Day::read(&days[name]).unwrap().credit();
+    assert_eq!((credit(DAY), credit("2024-10-05")), (2, 1));
+}
+#[test]
+fn reading_a_book_writes_nothing() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = begin(&desk);
+    let before = crate::neo::tests::listing(&dir);
+    go(&mut app, "c9");
+    go(&mut app, "c3");
+    let _ = app.update(Msg::Shelf);
+    read(&mut app, id, "book-salt");
+    let _ = app.update(Msg::Shelf);
+    assert!(crate::neo::tests::listing(&dir) == before);
+}
 #[test]
 fn a_recovered_draft_counts_today() {
     let desk = Desk::new();
@@ -279,7 +436,7 @@ fn a_recovered_draft_counts_today() {
     let mut app = desk_relaunch(&desk, app);
     app.clock = time;
     let _ = app.update(Msg::Save);
-    assert_eq!(app.today(), 1);
+    assert_eq!(app.today(), 4);
     assert_eq!(
         fs::read_dir(dir.join("book-salt/chapters"))
             .unwrap()

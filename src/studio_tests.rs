@@ -83,7 +83,13 @@ fn an_imported_book_can_be_written_and_reopened() {
     assert!(!app.dirty && on_disk(&dir, "c1").starts_with("<p><b>മഴ One"));
     let mut names: Vec<_> = listing(&dir).into_iter().collect();
     names.retain(|(name, file)| before.get(name) != Some(file));
-    assert_eq!(names.len(), 1, "only the chapter itself changed");
+    // The chapter, and the day's words in the list, with its spare.
+    let mut names: Vec<_> = names.into_iter().map(|(name, _)| name).collect();
+    names.sort();
+    let expected = ["book.json", "book.json.bak", "chapters/c1.html"];
+    let expected = expected.map(|name| Path::new("book-salt").join(name));
+    let names = names.iter().map(|name| Path::new(name).to_owned());
+    assert_eq!(names.collect::<Vec<_>>(), expected);
     let close = app.update(Msg::Close);
     assert!(run(&mut app, close));
     let mut app = desk_relaunch(&desk, app);

@@ -136,8 +136,12 @@ Nothing shows the number yet (Task 39), and it is forgotten when the book closes
 
 **Rules** After a chapter is saved, read `book.json` again, change only that day and `wordCount`, and write it the way `write_list` does. If the file now holds a larger credit for that day, keep the larger one; never add the two. Nothing is written when nothing changed.
 
-- [ ] Failing tests: `a_day_survives_a_restart`, `only_that_day_and_the_count_change` (compare every other key), `the_larger_tally_wins`, `a_failed_tally_keeps_the_chapter_saved_and_is_tried_again`, `reading_a_book_writes_nothing`.
-- [ ] Implement, run `./check.ps1`, read a book with NEO's own code (`tools/check-neo-copy.js`), commit.
+- [x] Failing tests: `a_day_survives_a_restart`, `only_that_day_and_the_count_change` (compare every other key), `the_larger_tally_wins`, `a_failed_tally_keeps_the_chapter_saved_and_is_tried_again`, `reading_a_book_writes_nothing`.
+- [x] Implement, run `./check.ps1`, read a book with NEO's own code (`tools/check-neo-copy.js`), commit.
+
+Built on 24 December 2026. Six new tests failed first. 360 tests pass on Windows and 353 in Ubuntu. `keep_day` returns the day as it is kept, so that a larger number from another program shows at once. It tells its own earlier numbers from another program's, because a writer who cuts must be able to go down again. Days are also written on leaving the book, if an earlier try failed. A failed try is not announced, since the chapter itself is saved.
+
+Saving a chapter now also changes `book.json` and `book.json.bak`. `tools/check-neo-copy.js --changed` accepts that only for `dailyCounts` and `wordCount`; it was seen refusing a changed goal and a changed order.
 
 ### Task 39: The Today counter and Goals
 

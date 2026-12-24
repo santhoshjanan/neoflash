@@ -739,6 +739,13 @@ impl App {
         {
             return self.settle();
         }
+        // The book may be left now.
+        if matches!(
+            msg,
+            Msg::New | Msg::Sample | Msg::Open | Msg::Shelf | Msg::Close
+        ) {
+            self.keep_days();
+        }
         let changes = matches!(
             msg,
             Msg::Undo | Msg::Redo | Msg::Style(_) | Msg::Save | Msg::SaveAs

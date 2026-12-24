@@ -155,6 +155,7 @@ impl App {
                     self.notice = Some("Saved · Both versions kept");
                 }
                 self.count(Change::Elsewhere);
+                self.keep_days();
                 true
             }
             Err(error) => {
@@ -171,10 +172,10 @@ impl App {
         let history = std::mem::take(&mut self.history);
         let fits = |o: &OpenBook| book.is_still(&o.book, history.chapters());
         let history = before.as_ref().is_some_and(fits).then_some(history);
-        let (mut visited, mut place, mut tally) = (BTreeMap::new(), None, Tally::default());
+        let (mut visited, mut place, mut tally) = (BTreeMap::new(), None, Tally::of(&book));
         if let Some(mut open) = before {
             visited = std::mem::take(&mut open.visited);
-            tally = std::mem::take(&mut open.tally);
+            tally = std::mem::take(&mut open.tally).reopened(&book);
             if open.why.is_none() {
                 visited.insert(open.current.clone(), std::mem::take(&mut self.editor));
             }
@@ -310,7 +311,7 @@ impl App {
                 let saved = if unsaved { before } else { html.clone() };
                 book.expect(&id, &saved);
                 self.lost = None;
-                let tally = Tally::from(book.words());
+                let tally = Tally::of(&book);
                 self.book = Some(OpenBook {
                     owner,
                     dir,

@@ -3,7 +3,7 @@
 // there, each undo step knows what it earned, so words that return are never new.
 use super::*;
 use progress::{Change, Day, Unit};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use text_editor::{Action, Edit};
 
 #[derive(Default)]
@@ -11,6 +11,8 @@ pub struct Tally {
     // The story's count when it was last looked at.
     total: usize,
     days: BTreeMap<i64, Day>,
+    // Those that the book does not have yet.
+    unsaved: BTreeSet<i64>,
     cut: Option<Cut>,
     // How the edit being made counts, when it is not typing.
     edit: Option<Change>,
@@ -22,11 +24,20 @@ struct Cut {
     lost: i64,
 }
 impl Tally {
-    pub fn from(total: usize) -> Self {
+    pub fn of(book: &chapters::Book) -> Self {
         Self {
-            total,
+            total: book.words(),
+            days: book.days(),
             ..Self::default()
         }
+    }
+    // The same book, opened again. Days that were not saved stay.
+    pub fn reopened(mut self, book: &chapters::Book) -> Self {
+        let mut days = book.days();
+        let unsaved = |(day, _): &(i64, Day)| self.unsaved.contains(day);
+        days.extend(self.days.into_iter().filter(unsaved));
+        self.days = days;
+        self
     }
 }
 // Words are the same whatever stands between them.
@@ -61,7 +72,27 @@ impl App {
         }
         let (now, gained) = progress::turn(known, before, after, change, Unit::Words);
         tally.days.insert(day, now);
+        if change != Change::Elsewhere {
+            tally.unsaved.insert(day);
+        }
         (gained != 0).then_some((day, gained))
+    }
+    // Writes the days into the book. Those that cannot be written wait for the
+    // next time, and never stop a chapter from being saved.
+    pub fn keep_days(&mut self) {
+        let total = self.words();
+        let Some(open) = &mut self.book else {
+            return;
+        };
+        while let Some(day) = open.tally.unsaved.first().copied() {
+            if let Some(known) = open.tally.days.get_mut(&day) {
+                match open.book.keep_day(day, *known, total) {
+                    Ok(kept) => *known = kept,
+                    Err(_) => return,
+                }
+            }
+            open.tally.unsaved.remove(&day);
+        }
     }
     // How an edit will count, once it is made.
     pub fn expect_edit(&mut self, action: &Action) {

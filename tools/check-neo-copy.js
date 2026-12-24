@@ -3,6 +3,8 @@
 // Compares a NEO library with its NeoFlash working copy:
 //   node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...
 // Only the chapters named as changed may differ, and NEO must read them as saved.
+// Saving a chapter also keeps the day's words, so in that book's list the days and the
+// count may differ, and nothing else.
 // A book named as arranged may also have a new chapter list and more chapters. NEO's
 // own names and numbers for it are printed, for NeoFlash to compare with its own.
 // With --created <library>, a library that NeoFlash made is read instead: NEO must list
@@ -172,11 +174,12 @@ function named(args) {
 }
 
 // The chapter list may change, and nothing else that NEO keeps in the same file.
-const LIST = ['chapterOrder', 'chapterTitles', 'chapterKinds', 'removedChapters', 'modified'];
-function listFile(dir, book) {
+const COUNTS = ['dailyCounts', 'wordCount'];
+const LIST = ['chapterOrder', 'chapterTitles', 'chapterKinds', 'removedChapters', 'modified', ...COUNTS];
+const without = (value, keys) => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
+function listFile(dir, book, keys = LIST) {
   const meta = JSON.parse(fs.readFileSync(path.join(dir, book, 'book.json'), 'utf8'));
-  const rest = Object.fromEntries(Object.entries(meta).filter(([key]) => !LIST.includes(key)));
-  return { meta, rest: JSON.stringify(rest) };
+  return { meta, rest: JSON.stringify(without(meta, keys)) };
 }
 
 async function main() {
@@ -187,8 +190,9 @@ async function main() {
   const before = [hashes(original), hashes(copy)];
   const other = differences(before[0], before[1]).filter((name) => name !== MARK || name in before[0]);
   for (const { file } of changed) if (!other.includes(file)) throw new Error(`Not changed: ${file}`);
-  const expected = (name) => changed.some(({ file }) => file === name) || arranged.some((book) =>
-    name === `${book}/book.json` || name === `${book}/book.json.bak` ||
+  const counted = [...new Set(changed.map(({ book }) => book))].filter((book) => !arranged.includes(book));
+  const list = (name, books) => books.some((book) => name === `${book}/book.json` || name === `${book}/book.json.bak`);
+  const expected = (name) => changed.some(({ file }) => file === name) || list(name, [...counted, ...arranged]) || arranged.some((book) =>
     (!(name in before[0]) && name.startsWith(`${book}/chapters/`) && name.endsWith('.html')));
   let wrong = other.filter((name) => !expected(name));
   if (wrong.length) throw new Error(`Different files: ${wrong.join(', ')}`);
@@ -199,6 +203,9 @@ async function main() {
     if (!(read in b.seen) && arranged.some((book) => file.startsWith(`${book}/`))) continue;
     if (b.seen[read] !== fs.readFileSync(path.join(copy, file), 'utf8')) throw new Error(`NEO reads something else: ${file}`);
     console.log(`NEO reads the changed chapter: ${file}`);
+  }
+  for (const book of counted) {
+    if (listFile(original, book, COUNTS).rest !== listFile(copy, book, COUNTS).rest) throw new Error(`More than the day's words changed: ${book}`);
   }
   for (const book of arranged) {
     const [was, now] = [listFile(original, book), listFile(copy, book)];
@@ -218,8 +225,11 @@ async function main() {
     const [, book] = name.split(' ');
     return !changed.some(({ read }) => read === name) && !arranged.includes(book);
   }).map(([name, value]) => {
-    if (name !== 'library:listBooks' || !arranged.length) return [name, JSON.stringify(value)];
-    return [name, JSON.stringify(value.filter((entry) => !arranged.includes(entry.id || entry)))];
+    const plain = (book, meta) => counted.includes(book) && meta && typeof meta === 'object' ? without(meta, COUNTS) : meta;
+    if (name.startsWith('book:readMeta ')) return [name, JSON.stringify(plain(name.split(' ')[1], value))];
+    if (name !== 'library:listBooks') return [name, JSON.stringify(value)];
+    const others = value.filter((entry) => !arranged.includes(entry.id || entry));
+    return [name, JSON.stringify(others.map((entry) => plain(entry.id || entry, entry)))];
   }));
   wrong = differences(text(a.seen), text(b.seen));
   if (wrong.length) throw new Error(`Different in NEO: ${wrong.join(', ')}`);
