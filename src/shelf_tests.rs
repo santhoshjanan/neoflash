@@ -273,12 +273,10 @@ fn the_bookshelf_works_from_the_keyboard() {
 
     press(&mut app, Named::Enter);
     assert!(app.screen == Screen::Page && app.focus.is_none());
+    // A text file has no buttons of its own; its commands are in the menu.
     press(&mut app, Named::F6);
-    assert_eq!(focused(&app), "← Bookshelf");
-    press(&mut app, Named::Escape);
     assert!(app.focus.is_none());
-    press(&mut app, Named::F6);
-    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Shelf);
     assert!(app.screen == Screen::Shelf);
     press(&mut app, Named::Tab);
     press(&mut app, Named::Tab);

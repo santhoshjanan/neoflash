@@ -8,13 +8,13 @@ mod import;
 mod library;
 mod markup;
 mod menu;
+mod native_menu;
 mod neo;
 mod recovery;
 mod session;
 mod shelf;
 mod studio;
 mod theme;
-use menu::Menu;
 use theme::palette;
 mod typography;
 use arrange::{Drag, Naming};
@@ -74,7 +74,9 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
                     .then_some(Msg::Unfocused)
             });
             let closing = window::close_requests().map(|_| Msg::Close);
-            iced::Subscription::batch([closing, blur, app.keys()])
+            let opened = window::open_events().map(Msg::Opened);
+            let menu = iced::Subscription::run(native_menu::chosen).map(Msg::Chosen);
+            iced::Subscription::batch([closing, blur, opened, menu, app.keys()])
         })
 }
 
@@ -130,8 +132,10 @@ enum Msg {
     TitleDone,
     // The keyboard is still putting a word together.
     Composing(bool),
-    // Opens a menu, or closes the one that is open.
-    Menu(Option<Menu>),
+    // The window is there to hold the menu bar.
+    Opened(window::Id),
+    // A command chosen from the menu bar.
+    Chosen(String),
     Cut,
     Copy,
     Paste,
@@ -195,9 +199,9 @@ struct App {
     kept: Option<Spot>,
     // Frames still to draw before the page is scrolled to its caret.
     reveal: u8,
-    menu: Option<Menu>,
-    // The highlighted command of the open menu.
-    menu_at: usize,
+    window: Option<window::Id>,
+    // The menu bar as Windows last had it.
+    shown_menu: Option<menu::Model>,
     prefs: theme::Prefs,
     font: &'static str,
     size: u16,
@@ -242,8 +246,8 @@ impl Default for App {
             settings_dir: None,
             kept: None,
             reveal: 0,
-            menu: None,
-            menu_at: 0,
+            window: None,
+            shown_menu: None,
             prefs: Default::default(),
             size: 22,
             indic_size: 28,
@@ -512,7 +516,8 @@ impl App {
         Ok(())
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
-        self.update_with_confirmation(msg, Self::confirm_discard)
+        let task = self.update_with_confirmation(msg, Self::confirm_discard);
+        Task::batch([task, self.sync_menu()])
     }
     fn update_with_confirmation(&mut self, msg: Msg, confirm: impl FnMut() -> bool) -> Task<Msg> {
         // The place is kept before and after anything that may leave it. Typing
@@ -553,30 +558,9 @@ impl App {
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal => false,
-            Msg::Menu(_) => false,
+            Msg::Opened(_) | Msg::Chosen(_) => false,
             _ => true,
         };
-        // Any command closes the menu it came from.
-        let passes = matches!(
-            msg,
-            Msg::Menu(_)
-                | Msg::Key(..)
-                | Msg::Released
-                | Msg::EnterReleased
-                | Msg::Composing(_)
-                | Msg::Wake
-                | Msg::Unfocused
-                | Msg::Reveal
-                | Msg::Frame
-                | Msg::Edge(_)
-                | Msg::Over(..)
-                | Msg::Out(_)
-                | Msg::Pressed
-                | Msg::Drag(_)
-        );
-        if !passes && !matches!(msg, Msg::Edit(text_editor::Action::Scroll { .. })) {
-            self.menu = None;
-        }
         // A title that cannot be saved is only given up after a clear answer.
         if self.naming.is_some() && waits && !self.end_title() {
             match msg {
@@ -681,7 +665,11 @@ impl App {
                 return Task::batch([armed, self.settle()]);
             }
             Msg::Night(night) => self.set_night(night),
-            Msg::Menu(menu) => self.open_menu(menu),
+            Msg::Opened(id) => {
+                self.window = Some(id);
+                self.shown_menu = None;
+            }
+            Msg::Chosen(ref id) => return self.choose(id, confirm),
             Msg::Cut | Msg::Copy | Msg::Paste | Msg::Pasted(_) | Msg::SelectAll => {
                 return self.edit_command(msg);
             }
@@ -860,22 +848,6 @@ impl App {
                     style
                 })
         };
-        let top = row![
-            container(
-                text("NeoFlash")
-                    .font(Font::with_name("Georgia"))
-                    .size(24)
-                    .color(colours.accent)
-            )
-            .width(menu::NAME),
-            container(control("← Bookshelf")).width(menu::BACK),
-        ]
-        .extend(
-            menu::MENUS.map(|(_, name, _)| container(control(name)).center_x(menu::TITLE).into()),
-        )
-        .align_y(iced::Center)
-        .spacing(menu::GAP)
-        .padding([14.0, menu::EDGE]);
         let draft = text_editor(&self.editor.content)
             .id("draft")
             .on_action(Msg::Edit)
@@ -949,11 +921,7 @@ impl App {
             .spacing(12)
             .align_y(iced::Center)
             .padding([6, 24]);
-        let page = column![
-            container(top)
-                .height(menu::HEIGHT)
-                .width(Fill)
-                .style(move |_| container::background(colours.bar)),
+        column![
             row![
                 self.chapter_list(),
                 container(paper)
@@ -963,8 +931,8 @@ impl App {
                     .style(move |_| container::background(colours.desk))
             ],
             container(bottom).style(move |_| container::background(colours.bar))
-        ];
-        menu::over(page.into(), self.menu_layer())
+        ]
+        .into()
     }
 }
 #[cfg(test)]

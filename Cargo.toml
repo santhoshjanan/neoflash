@@ -11,6 +11,11 @@ unicode-segmentation = "1.12"
 unicode-script = "0.5"
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 
+[target.'cfg(windows)'.dependencies]
+# The menu bar is the one Windows draws.
+muda = { version = "0.22", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
 [profile.release]
 strip = true
 opt-level = "s"

@@ -627,6 +627,18 @@ Keys: F10 or Alt+F, E, O, V, W, H opens a menu. Arrows move, Enter runs, Escape 
 
 **Real app** Release build of 4,885,504 bytes (0.8.0 was 4,827,648) with a made-up book: the menu bar showed correctly. Menus could not be opened in it without taking over the screen, so open menus were checked in images drawn off-screen by the app's own renderer. **Opening a menu by mouse and keyboard in the real window, and Minimize and Maximize, have not been tried.**
 
+### Change after Task 18: native menus
+
+On 24 December 2026 the writer used the drawn menu bar, disliked it and asked for native menus. This replaces choice 1 and the drawing and key handling of Task 17.
+
+- Windows draws the menu bar, through `muda` 0.22 (`src/native_menu.rs`). `src/menu.rs` still decides what each menu lists. Every title and command has a mnemonic, and shortcuts are shown beside the commands. NeoFlash still handles the shortcut keys itself.
+- The row above the page is gone, with **← Bookshelf**, which is under File. The Bookshelf now has File, Window and Help. A question leaves File › Exit and Window.
+- The layer under Iced passes F10 and Alt alone to Windows but not Alt with a letter, so NeoFlash posts that one to Windows.
+- F6 moves between the page, the chapter list and the remaining buttons. It no longer reaches the menus: Alt or F10 does.
+- **Task 20** must keep a blank strip of the menu bar's height when it hides the bar, so the text does not move. Not tested.
+
+234 tests pass. `native_menu.rs` needs a window, so no test runs it. The release build is 5,036,032 bytes (0.8.0 was 4,827,648). **Real app** with a made-up book: the menus showed, commands chosen through Windows' menu worked, the lists followed the screen, and Night gave a dark menu bar. **Not tried:** opening a menu with Alt, F10 or the mouse. After switching Night on or off, the title bar kept its old shade while the window was in the background.
+
 ### Task 18: Typography…
 
 **Files:** Modify `src/main.rs`, `src/shelf.rs`, `src/menu.rs` and tests.

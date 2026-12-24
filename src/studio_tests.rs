@@ -409,7 +409,7 @@ fn the_chapter_list_works_from_the_keyboard() {
     press(&mut app, Named::F6);
     assert_eq!(focused(&app), "2 · The Ferry");
     press(&mut app, Named::F6);
-    assert_eq!(focused(&app), "← Bookshelf");
+    assert_eq!(focused(&app), "Title");
     // The controls and the list each go round on their own.
     let _ = app.update(Msg::Key(Key::Named(Named::Tab), Modifiers::SHIFT, false));
     assert_eq!(focused(&app), "Title");
@@ -418,7 +418,7 @@ fn the_chapter_list_works_from_the_keyboard() {
     back(&mut app);
     assert!(app.focus.is_none());
     back(&mut app);
-    assert_eq!(focused(&app), "← Bookshelf");
+    assert_eq!(focused(&app), "Title");
     press(&mut app, Named::F6);
     assert!(app.focus.is_none());
     press(&mut app, Named::F6);
@@ -476,23 +476,10 @@ fn text_files_still_behave_as_before() {
     act(&mut app, Action::SelectAll);
     let _ = app.update(Msg::Style(Style::Bold));
     assert!(!app.dirty && !app.can_undo());
-    // A text file's commands are in the menus; only they and ← Bookshelf are controls.
-    assert_eq!(
-        labels(&app),
-        [
-            "← Bookshelf",
-            "File",
-            "Edit",
-            "Format",
-            "View",
-            "Window",
-            "Help"
-        ]
-    );
+    // A text file's commands are all in the menu.
+    assert!(labels(&app).is_empty());
     let format = app.items(crate::menu::Menu::Format);
-    assert!(format.iter().all(|item| item.label != "Bold"));
-    press(&mut app, Named::F6);
-    assert_eq!(focused(&app), "← Bookshelf");
+    assert!(format.iter().all(|item| item.label != "&Bold"));
     press(&mut app, Named::F6);
     assert!(app.focus.is_none());
     type_in(&mut app, "two");
@@ -1008,7 +995,7 @@ fn a_second_contents_is_unavailable() {
     // Contents can be undone while it is on the page.
     let _ = app.update(Msg::AddCancel);
     let edit = app.items(crate::menu::Menu::Edit);
-    assert!(edit.iter().any(|item| item.label == "Undo"));
+    assert!(edit.iter().any(|item| item.label == "&Undo"));
     undo(&mut app);
     assert!(ids(&app).len() == 6 && current(&app) == "c9");
 }

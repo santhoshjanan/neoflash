@@ -1,8 +1,8 @@
 use super::*;
-use crate::menu::{self, MENUS};
 use crate::neo::Overview;
 use crate::theme::Palette;
 use crate::typography::{ENGLISH, INDIC, SIZES};
+use crate::{menu, native_menu};
 use iced::advanced::input_method;
 use iced::advanced::widget::operation::{
     Operation, Outcome,
@@ -513,10 +513,6 @@ impl App {
             }
             return all;
         }
-        add("← Bookshelf", Msg::Shelf);
-        for (menu, name, _) in MENUS {
-            add(name, Msg::Menu(Some(menu)));
-        }
         if self.may_title() {
             add("Title", Msg::TitleEdit);
         }
@@ -556,23 +552,15 @@ impl App {
         self.held &= repeat;
         let on_page = self.screen == Screen::Page && self.ask.is_none();
         // While a word is being put together, these keys belong to the keyboard.
-        if on_page
-            && !repeat
+        if !repeat
             && !self.composing
-            && let Some(menu) = menu::opened_by(&key, modifiers)
-            && !(self.menu.is_some() && key == Key::Named(Named::F10))
+            && let Some(letter) = menu::opened_by(&key, modifiers)
         {
-            self.open_menu(Some(menu));
-            return self.settle();
-        }
-        if on_page && self.menu.is_some() {
-            return match self.menu_step(&key) {
-                Some(msg) => {
-                    // The key that chose is still down.
-                    self.held = !matches!(msg, Msg::Open | Msg::Save | Msg::SaveAs);
-                    self.update(msg)
+            return match self.window {
+                Some(id) => {
+                    window::run(id, move |window| native_menu::open(window, letter)).discard()
                 }
-                None => self.settle(),
+                None => Task::none(),
             };
         }
         if let Key::Character(c) = &key {
@@ -604,6 +592,9 @@ impl App {
             return self.settle();
         };
         let mut choices = self.choices();
+        if choices.is_empty() {
+            return self.settle();
+        }
         let focus = focus.min(choices.len() - 1);
         // The chapter list and the controls each go round on their own.
         let first = choices.iter().position(|(_, msg)| in_list(msg));
@@ -689,7 +680,10 @@ impl App {
                 .position(|(_, msg)| matches!(msg, Msg::OpenChapter(id) if *id == open.current));
             areas.push(now.or(Some(first)));
         }
-        areas.push(Some(0));
+        // The buttons that are not in the chapter list, if there are any.
+        if first.unwrap_or(choices.len()) > 0 {
+            areas.push(Some(0));
+        }
         let at = match self.focus {
             None => 0,
             Some(i) if first.is_some_and(|first| i >= first) => 1,
@@ -721,11 +715,7 @@ impl App {
         })
     }
     pub fn typing(&self) -> bool {
-        self.screen == Screen::Page
-            && self.focus.is_none()
-            && self.ask.is_none()
-            && self.menu.is_none()
-            && !self.held
+        self.screen == Screen::Page && self.focus.is_none() && self.ask.is_none() && !self.held
     }
     pub fn keys(&self) -> iced::Subscription<Msg> {
         use iced::Event::{InputMethod, Keyboard, Mouse};
@@ -770,11 +760,7 @@ impl App {
                 }) => Some(Msg::Key(key, modifiers, false)),
                 _ => None,
             })
-        } else if self.screen == Screen::Page
-            && self.ask.is_none()
-            && self.focus.is_none()
-            && self.menu.is_none()
-        {
+        } else if self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none() {
             event::listen_with(|event, _, _| match event {
                 Keyboard(KeyPressed {
                     key,

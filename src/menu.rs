@@ -1,8 +1,7 @@
-// The menu bar, the commands in each menu and the keys that work them.
+// The commands in each menu, and what Windows is asked to show for them.
 use super::*;
 use iced::widget::text_editor::{Action, Edit};
-use iced::widget::{button, column, container, mouse_area, opaque, row, space, stack, text};
-use iced::{clipboard, keyboard::key::Named};
+use iced::{clipboard, keyboard};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,28 +13,21 @@ pub enum Menu {
     Window,
     Help,
 }
+// The letter after & opens the menu with Alt, and picks a command in it.
 pub const MENUS: [(Menu, &str, char); 6] = [
-    (Menu::File, "File", 'f'),
-    (Menu::Edit, "Edit", 'e'),
-    (Menu::Format, "Format", 'o'),
-    (Menu::View, "View", 'v'),
-    (Menu::Window, "Window", 'w'),
-    (Menu::Help, "Help", 'h'),
+    (Menu::File, "&File", 'f'),
+    (Menu::Edit, "&Edit", 'e'),
+    (Menu::Format, "F&ormat", 'o'),
+    (Menu::View, "&View", 'v'),
+    (Menu::Window, "&Window", 'w'),
+    (Menu::Help, "&Help", 'h'),
 ];
-// The widths that place a menu under its title.
-pub const HEIGHT: f32 = 60.;
-pub const EDGE: f32 = 22.;
-pub const NAME: f32 = 110.;
-pub const BACK: f32 = 116.;
-pub const TITLE: f32 = 70.;
-pub const GAP: f32 = 4.;
-const LIST: f32 = 280.;
 
 pub const KEYS: &[(&str, &str)] = &[
     ("F10, or Alt and F, E, O, V, W or H", "Open a menu"),
     (
         "F6",
-        "Move between the page, the chapter list and the menus",
+        "Move between the page, the chapter list and other buttons",
     ),
     ("Escape", "Go back to the page"),
     ("Ctrl+N, Ctrl+O", "New draft, open a file"),
@@ -54,131 +46,178 @@ pub struct Item {
     pub label: &'static str,
     pub keys: &'static str,
     pub msg: Msg,
-    pub checked: bool,
+    pub checked: Option<bool>,
 }
 fn item(label: &'static str, keys: &'static str, msg: Msg) -> Item {
     Item {
         label,
         keys,
         msg,
-        checked: false,
+        checked: None,
     }
 }
 
-// The menu that Alt and this letter opens. AltGr also holds Ctrl, and is left alone.
-pub fn opened_by(key: &keyboard::Key, modifiers: keyboard::Modifiers) -> Option<Menu> {
-    match key {
-        keyboard::Key::Named(Named::F10) if modifiers.is_empty() => Some(Menu::File),
-        keyboard::Key::Character(c) if modifiers == keyboard::Modifiers::ALT => {
-            let letter = c.to_lowercase().chars().next()?;
-            let found = MENUS.iter().find(|(_, _, key)| *key == letter);
-            found.map(|(menu, ..)| *menu)
-        }
-        _ => None,
+// The menu bar as Windows is given it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Model {
+    pub night: bool,
+    pub menus: Vec<(&'static str, Vec<Row>)>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    // Sent back when the command is chosen.
+    pub id: &'static str,
+    pub text: String,
+    pub checked: Option<bool>,
+}
+
+// The letter of the menu that Alt and this key open. AltGr also holds Ctrl, and
+// is left alone. Windows itself answers F10 and Alt alone.
+pub fn opened_by(key: &keyboard::Key, modifiers: keyboard::Modifiers) -> Option<char> {
+    let keyboard::Key::Character(c) = key else {
+        return None;
+    };
+    if modifiers != keyboard::Modifiers::ALT {
+        return None;
     }
+    let letter = c.to_lowercase().chars().next()?;
+    MENUS
+        .iter()
+        .any(|(_, _, key)| *key == letter)
+        .then_some(letter)
 }
 
 impl App {
     // Only what can be done now is listed.
     pub fn items(&self, menu: Menu) -> Vec<Item> {
         let mut all = Vec::new();
-        let writing = self.writing();
-        let selected = self.editor.content.selection().is_some();
+        let page = self.screen == Screen::Page;
+        let writing = page && self.writing();
+        let selected = page && self.editor.content.selection().is_some();
+        // A question waits for its answer before anything else is done.
+        if self.ask.is_some() && !matches!(menu, Menu::File | Menu::Window) {
+            return all;
+        }
         match menu {
+            Menu::File if self.ask.is_some() => all.push(item("E&xit", "", Msg::Close)),
             Menu::File => {
-                all.push(item("New", "Ctrl+N", Msg::New));
-                all.push(item("Open…", "Ctrl+O", Msg::Open));
+                all.push(item("&New", "Ctrl+N", Msg::New));
+                all.push(item("&Open…", "Ctrl+O", Msg::Open));
                 if writing {
-                    all.push(item("Save", "Ctrl+S", Msg::Save));
+                    all.push(item("&Save", "Ctrl+S", Msg::Save));
                 }
                 if writing && (self.book.is_none() || self.failed.is_some()) {
-                    all.push(item("Save as…", "Ctrl+Shift+S", Msg::SaveAs));
+                    all.push(item("Save &as…", "Ctrl+Shift+S", Msg::SaveAs));
                 }
-                all.push(item("← Bookshelf", "", Msg::Shelf));
-                all.push(item("Exit", "", Msg::Close));
+                if page {
+                    all.push(item("← &Bookshelf", "", Msg::Shelf));
+                } else if self.settings_dir.is_some() {
+                    all.push(item("&Import…", "", Msg::Import));
+                }
+                all.push(item("E&xit", "Alt+F4", Msg::Close));
             }
-            Menu::Edit => {
+            Menu::Edit if page => {
                 if self.can_undo() {
-                    all.push(item("Undo", "Ctrl+Z", Msg::Undo));
+                    all.push(item("&Undo", "Ctrl+Z", Msg::Undo));
                 }
                 if self.can_redo() {
-                    all.push(item("Redo", "Ctrl+Y", Msg::Redo));
+                    all.push(item("&Redo", "Ctrl+Y", Msg::Redo));
                 }
                 if writing && selected {
-                    all.push(item("Cut", "Ctrl+X", Msg::Cut));
+                    all.push(item("Cu&t", "Ctrl+X", Msg::Cut));
                 }
                 if selected {
-                    all.push(item("Copy", "Ctrl+C", Msg::Copy));
+                    all.push(item("&Copy", "Ctrl+C", Msg::Copy));
                 }
                 if writing {
-                    all.push(item("Paste", "Ctrl+V", Msg::Paste));
+                    all.push(item("&Paste", "Ctrl+V", Msg::Paste));
                 }
                 if !self.editor.content.is_empty() {
-                    all.push(item("Select all", "Ctrl+A", Msg::SelectAll));
+                    all.push(item("Select &all", "Ctrl+A", Msg::SelectAll));
                 }
             }
-            Menu::Format => {
+            Menu::Format if page => {
                 if writing && self.book.is_some() {
-                    all.push(item("Bold", "Ctrl+B", Msg::Style(Style::Bold)));
-                    all.push(item("Italic", "Ctrl+I", Msg::Style(Style::Italic)));
+                    all.push(item("&Bold", "Ctrl+B", Msg::Style(Style::Bold)));
+                    all.push(item("&Italic", "Ctrl+I", Msg::Style(Style::Italic)));
                 }
-                all.push(item("Typography…", "", Msg::Typography));
+                all.push(item("&Typography…", "", Msg::Typography));
             }
-            Menu::View => {
-                for (label, night) in [("Page: Paper", false), ("Page: Night", true)] {
+            Menu::View if page => {
+                for (label, night) in [("Page: &Paper", false), ("Page: &Night", true)] {
                     let mut choice = item(label, "", Msg::Night(night));
-                    choice.checked = self.prefs.night == night;
+                    choice.checked = Some(self.prefs.night == night);
                     all.push(choice);
                 }
             }
             Menu::Window => {
-                all.push(item("Minimize", "", Msg::Minimize));
-                all.push(item("Maximize or restore", "", Msg::Maximize));
+                all.push(item("Mi&nimize", "", Msg::Minimize));
+                all.push(item("Ma&ximize or restore", "", Msg::Maximize));
             }
             Menu::Help => {
-                all.push(item("Keyboard shortcuts", "", Msg::Shortcuts));
-                all.push(item("About NeoFlash", "", Msg::About));
+                all.push(item("&Keyboard shortcuts", "", Msg::Shortcuts));
+                all.push(item("&About NeoFlash", "", Msg::About));
             }
+            _ => {}
         }
         all
     }
 
-    pub fn open_menu(&mut self, menu: Option<Menu>) {
-        self.menu = menu;
-        self.menu_at = 0;
-    }
-
-    // What a key does while a menu is open. Gives back the command chosen.
-    pub fn menu_step(&mut self, key: &keyboard::Key) -> Option<Msg> {
-        let menu = self.menu?;
-        let keyboard::Key::Named(key) = key else {
-            return None;
+    // A menu with nothing to offer is left out.
+    pub fn menu_model(&self) -> Model {
+        let rows = |menu| {
+            let row = |item: Item| Row {
+                id: item.label,
+                text: match item.keys {
+                    "" => item.label.to_owned(),
+                    keys => format!("{}\t{keys}", item.label),
+                },
+                checked: item.checked,
+            };
+            self.items(menu).into_iter().map(row).collect::<Vec<_>>()
         };
-        let items = self.items(menu);
-        let count = items.len().max(1);
-        let at = MENUS.iter().position(|(m, ..)| *m == menu).unwrap_or(0);
-        match key {
-            Named::ArrowDown | Named::Tab => self.menu_at = (self.menu_at + 1) % count,
-            Named::ArrowUp => self.menu_at = (self.menu_at + count - 1) % count,
-            Named::ArrowRight => self.open_menu(Some(MENUS[(at + 1) % MENUS.len()].0)),
-            Named::ArrowLeft => {
-                self.open_menu(Some(MENUS[(at + MENUS.len() - 1) % MENUS.len()].0));
-            }
-            Named::Escape | Named::F10 => {
-                self.open_menu(None);
-                self.focus = None;
-            }
-            Named::Enter | Named::Space => {
-                let chosen = items.get(self.menu_at).map(|item| item.msg.clone());
-                self.open_menu(None);
-                self.focus = None;
-                return chosen;
-            }
-            _ => {}
+        Model {
+            night: self.prefs.night && self.screen == Screen::Page,
+            menus: MENUS
+                .iter()
+                .map(|(menu, title, _)| (*title, rows(*menu)))
+                .filter(|(_, rows)| !rows.is_empty())
+                .collect(),
         }
-        None
     }
-
+    // The menu to send to Windows, if it differs from the one it has.
+    pub fn menu_changed(&mut self) -> Option<Model> {
+        let model = self.menu_model();
+        if self.shown_menu.as_ref() == Some(&model) {
+            return None;
+        }
+        self.shown_menu = Some(model.clone());
+        Some(model)
+    }
+    // Sends it, once there is a window to hold it.
+    pub fn sync_menu(&mut self) -> Task<Msg> {
+        let Some(id) = self.window else {
+            return Task::none();
+        };
+        match self.menu_changed() {
+            Some(model) => {
+                window::run(id, move |window| native_menu::show(window, &model)).discard()
+            }
+            None => Task::none(),
+        }
+    }
+    pub fn choose(&mut self, id: &str, confirm: impl FnMut() -> bool) -> Task<Msg> {
+        // Windows may have ticked what was clicked.
+        self.shown_menu = None;
+        let found = MENUS
+            .iter()
+            .flat_map(|(menu, ..)| self.items(*menu))
+            .find(|item| item.label == id);
+        match found {
+            Some(item) => self.update_with_confirmation(item.msg, confirm),
+            None => self.settle(),
+        }
+    }
     // Cut, copy, paste and select all, by the same rules as their keys.
     pub fn edit_command(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
@@ -207,63 +246,6 @@ impl App {
             _ => self.settle(),
         }
     }
-
-    // The open menu, drawn over the page so that the text stays where it is.
-    pub fn menu_layer(&self) -> Element<'_, Msg> {
-        let Some(open) = self.menu else {
-            return space().into();
-        };
-        let colours = self.paint();
-        let at = MENUS.iter().position(|(m, ..)| *m == open).unwrap_or(0);
-        let rows = self.items(open).into_iter().enumerate().map(|(i, item)| {
-            let focused = i == self.menu_at;
-            let mark = if item.checked { "• " } else { "" };
-            let line = row![
-                text(format!("{mark}{}", item.label)).size(14),
-                space().width(Fill),
-                text(item.keys).size(12).color(colours.soft)
-            ]
-            .spacing(16)
-            .align_y(iced::Center);
-            button(line)
-                .width(Fill)
-                .padding([6, 12])
-                .on_press(item.msg)
-                .style(move |_, status| button::Style {
-                    background: (focused || status == button::Status::Hovered)
-                        .then(|| colours.now.into()),
-                    text_color: colours.ink,
-                    border: iced::border::rounded(4),
-                    ..Default::default()
-                })
-                .into()
-        });
-        let list = container(column(rows))
-            .width(LIST)
-            .padding(6)
-            .style(move |_| container::Style {
-                background: Some(colours.page.into()),
-                border: iced::border::color(colours.rule).width(1).rounded(6),
-                ..Default::default()
-            });
-        // The last menus open leftwards, so that they stay in a small window.
-        let title = EDGE + NAME + BACK + 2. * GAP + at as f32 * (TITLE + GAP);
-        let left = if at >= 3 { title + TITLE - LIST } else { title };
-        let outside = mouse_area(
-            container(opaque(list))
-                .padding(iced::padding::left(left.max(0.)))
-                .width(Fill)
-                .height(Fill),
-        )
-        .on_press(Msg::Menu(None));
-        column![space().height(HEIGHT), opaque(outside)].into()
-    }
-}
-
-// The page with its open menu in front. Both are always there, so that opening a
-// menu does not rebuild the page below it.
-pub fn over<'a>(page: Element<'a, Msg>, menu: Element<'a, Msg>) -> Element<'a, Msg> {
-    stack![page, menu].into()
 }
 
 #[cfg(test)]

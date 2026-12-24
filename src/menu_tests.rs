@@ -2,13 +2,9 @@ use super::*;
 use crate::{
     App, Ask, Msg, Screen,
     shelf::tests::{Desk, imported, open, press, read},
-    theme::tests::page_bounds,
     typography::{ENGLISH, INDIC, SIZES},
 };
-use iced::{
-    Size,
-    widget::text_editor::{Action, Edit, Motion},
-};
+use iced::widget::text_editor::{Action, Edit, Motion};
 use keyboard::{Key, Modifiers, key::Named};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,8 +60,12 @@ fn page(kind: Kind, state: State) -> (Desk, App) {
     }
     (desk, app)
 }
-fn names(app: &App, menu: Menu) -> Vec<&'static str> {
-    app.items(menu).iter().map(|item| item.label).collect()
+fn names(app: &App, menu: Menu) -> Vec<String> {
+    let items = app.items(menu);
+    items
+        .iter()
+        .map(|item| item.label.replace('&', ""))
+        .collect()
 }
 // Everything a command can change.
 fn seen(app: &App) -> String {
@@ -90,11 +90,6 @@ fn asks_the_computer(app: &App, msg: &Msg) -> bool {
     let unnamed = app.book.is_none() && app.doc.path.is_none();
     matches!(msg, Msg::Open | Msg::SaveAs) || matches!(msg, Msg::Save) && unnamed
 }
-fn alt(app: &mut App, letter: &str) {
-    let key = Key::Character(letter.into());
-    let _ = app.update(Msg::Key(key, Modifiers::ALT, false));
-}
-
 #[test]
 fn every_menu_command_works_or_is_absent() {
     use Menu::*;
@@ -125,27 +120,20 @@ fn every_menu_command_works_or_is_absent() {
 
     for kind in [Kind::Draft, Kind::Text, Kind::Book, Kind::Locked] {
         for state in [State::Typed, State::Selected, State::Undone] {
-            for (menu, _, letter) in MENUS {
+            for (menu, ..) in MENUS {
                 let count = page(kind, state).1.items(menu).len();
                 for at in 0..count {
                     let (_desk, mut app) = page(kind, state);
-                    alt(&mut app, &letter.to_string());
-                    assert_eq!(app.menu, Some(menu));
-                    for _ in 0..at {
-                        press(&mut app, Named::ArrowDown);
-                    }
                     let item = app.items(menu)[at].clone();
                     let case = format!("{kind:?} {state:?} {}", item.label);
-                    let chosen = app.menu_step(&Key::Named(Named::Enter)).expect(&case);
-                    assert_eq!(format!("{chosen:?}"), format!("{:?}", item.msg), "{case}");
-                    assert!(app.menu.is_none(), "{case}");
+                    let chosen = item.msg.clone();
                     // Some show no change: a saved page, all selected, an empty draft, or
                     // Bold and Italic waiting for the next letters.
-                    let done = item.checked
+                    let done = item.checked == Some(true)
                         || matches!(item.msg, Msg::Style(_)) && state != State::Selected
-                        || item.label == "Save" && !app.dirty
-                        || state == State::Selected && item.label == "Select all"
-                        || item.label == "New"
+                        || item.label == "&Save" && !app.dirty
+                        || state == State::Selected && item.label == "Select &all"
+                        || item.label == "&New"
                             && kind == Kind::Draft
                             && app.editor.text().is_empty();
                     if asks_the_computer(&app, &chosen) || done {
@@ -154,7 +142,8 @@ fn every_menu_command_works_or_is_absent() {
                     let before = seen(&app);
                     // Every message ends by settling the keyboard.
                     let settled = app.settle().units();
-                    let task = app.update_with_confirmation(item.msg, || true);
+                    let choice = Msg::Chosen(item.label.to_owned());
+                    let task = app.update_with_confirmation(choice, || true);
                     let produced = task.units() > settled || matches!(chosen, Msg::Close);
                     assert!(produced || seen(&app) != before, "{case} did nothing");
                 }
@@ -164,46 +153,77 @@ fn every_menu_command_works_or_is_absent() {
 }
 
 #[test]
-fn the_menus_work_from_the_keyboard_and_the_pointer() {
-    let (_desk, mut app) = page(Kind::Text, State::Typed);
-    press(&mut app, Named::F10);
-    assert_eq!(app.menu, Some(Menu::File));
-    assert!(!app.typing());
-    press(&mut app, Named::ArrowRight);
-    assert_eq!(app.menu, Some(Menu::Edit));
-    press(&mut app, Named::ArrowLeft);
-    press(&mut app, Named::ArrowLeft);
-    assert_eq!(app.menu, Some(Menu::Help));
-    press(&mut app, Named::ArrowUp);
-    assert_eq!(app.menu_at, 1);
-    press(&mut app, Named::Enter);
+fn the_bookshelf_and_a_question_offer_only_what_works() {
+    let desk = Desk::new();
+    let mut app = desk.launch();
+    let titles = |app: &App| {
+        let model = app.menu_model();
+        model
+            .menus
+            .iter()
+            .map(|(title, _)| *title)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(titles(&app), ["&File", "&Window", "&Help"]);
+    assert_eq!(names(&app, Menu::File), ["New", "Open…", "Import…", "Exit"]);
+    let _ = app.update(Msg::Chosen("&About NeoFlash".into()));
     assert!(matches!(app.ask, Some(Ask::About)));
     let _ = app.view();
-    press(&mut app, Named::Escape);
-    assert!(app.ask.is_none() && app.menu.is_none());
-    alt(&mut app, "H");
-    press(&mut app, Named::Enter);
+    assert_eq!(titles(&app), ["&File", "&Window"]);
+    assert_eq!(names(&app, Menu::File), ["Exit"]);
+    let _ = app.update(Msg::Stay);
+    let _ = app.update(Msg::Chosen("&Keyboard shortcuts".into()));
     assert!(matches!(app.ask, Some(Ask::Shortcuts)));
     let _ = app.view();
-    let _ = app.update(Msg::Stay);
-    alt(&mut app, "v");
-    press(&mut app, Named::Escape);
-    assert!(app.menu.is_none() && app.focus.is_none());
-    let _ = app.update(Msg::Released);
-    assert!(app.typing());
-    // A click on a title opens it, and any command closes it.
-    let _ = app.update(Msg::Menu(Some(Menu::View)));
-    assert_eq!(app.menu, Some(Menu::View));
-    let _ = app.view();
-    let _ = app.update(Msg::Night(true));
-    assert!(app.menu.is_none() && app.prefs.night);
-    assert!(app.items(Menu::View)[1].checked);
-    // F6 reaches the menu titles, and Enter opens one.
-    press(&mut app, Named::F6);
-    assert_eq!(crate::shelf::tests::focused(&app), "← Bookshelf");
-    press(&mut app, Named::ArrowRight);
-    press(&mut app, Named::Enter);
-    assert_eq!(app.menu, Some(Menu::File));
+}
+
+#[test]
+fn each_command_has_its_own_mnemonic_and_shows_its_shortcut() {
+    let (_desk, app) = page(Kind::Book, State::Selected);
+    let model = app.menu_model();
+    let letter = |label: &str| {
+        let at = label.find('&').expect(label);
+        label[at + 1..].chars().next().unwrap().to_ascii_lowercase()
+    };
+    let distinct = |all: Vec<char>| {
+        let count = all.len();
+        let mut all = all;
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), count, "{all:?}");
+    };
+    distinct(model.menus.iter().map(|(title, _)| letter(title)).collect());
+    for (title, rows) in &model.menus {
+        distinct(rows.iter().map(|row| letter(&row.text)).collect());
+        assert!(!rows.is_empty(), "{title}");
+    }
+    let file = &model.menus[0].1;
+    assert_eq!(file[0].text, "&New\tCtrl+N");
+    assert_eq!(file[0].id, "&New");
+    let view = &model.menus[3].1;
+    assert_eq!(
+        (view[0].checked, view[1].checked),
+        (Some(true), Some(false))
+    );
+}
+
+#[test]
+fn the_menu_is_sent_again_only_when_it_changes() {
+    let (_desk, mut app) = page(Kind::Text, State::Typed);
+    assert!(app.menu_changed().is_some());
+    assert!(app.menu_changed().is_none());
+    act(&mut app, Action::SelectAll);
+    assert!(app.menu_changed().is_some());
+    // A command that is no longer offered does nothing.
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    let before = seen(&app);
+    let _ = app.update(Msg::Chosen("Cu&t".into()));
+    let _ = app.update(Msg::Chosen("nonsense".into()));
+    assert_eq!(seen(&app), before);
+    // Windows ticks what was clicked, so the menu is sent again after a choice.
+    let _ = app.menu_changed();
+    let _ = app.update(Msg::Chosen("Page: &Paper".into()));
+    assert!(app.menu_changed().is_some());
 }
 
 #[test]
@@ -234,37 +254,20 @@ fn cut_copy_and_paste_follow_the_typing_rules() {
 }
 
 #[test]
-fn alt_gr_and_composition_never_open_a_menu() {
-    let (_desk, mut app) = page(Kind::Text, State::Typed);
+fn alt_gr_never_opens_a_menu() {
+    let letter = |c: &str| Key::Character(c.into());
+    assert_eq!(opened_by(&letter("f"), Modifiers::ALT), Some('f'));
+    assert_eq!(opened_by(&letter("O"), Modifiers::ALT), Some('o'));
     for modifiers in [
         Modifiers::ALT | Modifiers::CTRL,
         Modifiers::ALT | Modifiers::SHIFT,
         Modifiers::empty(),
     ] {
-        let _ = app.update(Msg::Key(Key::Character("f".into()), modifiers, false));
-        assert_eq!(app.menu, None, "{modifiers:?}");
+        assert_eq!(opened_by(&letter("f"), modifiers), None, "{modifiers:?}");
     }
-    let _ = app.update(Msg::Composing(true));
-    alt(&mut app, "f");
-    press(&mut app, Named::F10);
-    assert_eq!(app.menu, None);
-    let _ = app.update(Msg::Composing(false));
-    alt(&mut app, "f");
-    assert_eq!(app.menu, Some(Menu::File));
+    assert_eq!(opened_by(&letter("z"), Modifiers::ALT), None);
 }
 
-#[test]
-fn an_open_menu_does_not_move_the_text() {
-    let (_desk, mut app) = page(Kind::Book, State::Typed);
-    for size in [Size::new(780., 480.), Size::new(1050., 780.)] {
-        let closed = page_bounds(&app, size);
-        for (menu, ..) in MENUS {
-            let _ = app.update(Msg::Menu(Some(menu)));
-            assert_eq!(page_bounds(&app, size), closed, "{menu:?}");
-            let _ = app.update(Msg::Menu(None));
-        }
-    }
-}
 // Moves to a button of the dialog with Tab, and presses it.
 fn choose(app: &mut App, at: usize) {
     while app.focus != Some(at) {
@@ -284,16 +287,7 @@ fn fonts_change_from_the_format_menu() {
         app.editor.content.cursor(),
         app.can_undo(),
     );
-    alt(&mut app, "o");
-    let at = names(&app, Menu::Format)
-        .iter()
-        .position(|name| *name == "Typography…")
-        .unwrap();
-    for _ in 0..at {
-        press(&mut app, Named::ArrowDown);
-    }
-    press(&mut app, Named::Enter);
-    let _ = app.update(Msg::Released);
+    let _ = app.update(Msg::Chosen("&Typography…".into()));
     assert!(matches!(app.ask, Some(Ask::Typography)));
     assert_eq!(
         crate::shelf::tests::labels(&app),
