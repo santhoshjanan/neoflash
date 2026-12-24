@@ -77,7 +77,7 @@ function importNeo(){
 }
 
 // Setup is complete everywhere except a new library, a retry and the recovery case.
-let setupDone=!['','#looks','#setup-retry','#recovery'].includes(location.hash);
+let setupDone=!['','#looks','#setup-retry','#recovery','#new-writer'].includes(location.hash);
 let setupFails=location.hash==='#setup-retry';
 function completeSetup(skip){
  const problem=$(skip?'skipProblem':'startProblem');
@@ -90,7 +90,7 @@ function completeSetup(skip){
  const replay=setupDone;setupDone=true;
  if(replay&&current)return go('studio');
  if(everyBook().length)return go('shelf');
- const b=draft('Untitled',illustrations[0]);library[0].books.push(b);openDraft(b)
+ const b=draft('Untitled',illustrations[0]);library[0].books.push(b);['#new-writer','#return','#my-shelf'].includes(location.hash)?Journey.begin(b):openDraft(b)
 }
 
 function status(message,ok){$('state').textContent=message;$('mark').textContent=ok?'✓':'!';$('saveAs').hidden=!current?.unsaved}
@@ -115,7 +115,7 @@ function showMissingLast(b){
 
 // Launch order: recovery, then the last book, then setup or the Bookshelf.
 function launch(){
- const h=location.hash;
+ const h=location.hash;if(Journey.launch(h))return;
  if(['#missing','#recovery'].includes(h)){ferry.path='D:\\Writing\\Novel\\The Last Ferry.txt';ferry.missing=true}
  if(h==='#links'){
   const gone=linked('F:\\Drafts\\Harbour Notes.txt','atlas');gone.missing=true;

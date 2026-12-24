@@ -370,3 +370,26 @@ Mockup only. Built-in browser at 780 × 600, with captures from headless Edge at
 Found and fixed while rehearsing: Options read old sprint and save values, and the counter pushed Darlings onto a second line at 150%.
 
 Not tested: the real clipboard and drag and drop (cuts were sent as edit events), daylight saving, real Malayalam input, Windows display scaling, a screen reader, a physical keyboard and native behavior. The Goals image the writer supplied is not in the repository, so the comparison with it is still open. Saving is simulated.
+
+## T6 review results · 24 December 2026
+
+Mockup only. Built-in browser at 780 × 600. Text and keys were sent by the browser tool. Some buttons and starting caret positions were set by script.
+
+**Found** Setup and the studio were separate pages with separate sample books, so no session could run from start to return. `journey.js` now joins them for `#new-writer`, `#my-shelf` and `#return`.
+
+| Check | Result |
+|---|---|
+| Local links and heading anchors in all Markdown files | Pass. 153 links before this entry, none broken. |
+| 41 walkthrough routes and the 3 new ones | Pass. Each opened its state. Every file came from this computer. |
+| Explorer: setup, 9 words, Ctrl+S, Bookshelf, reopen, one more word, open NeoFlash again | Pass. 10 words and 10 today, one snapshot, English at the chosen 24 px, and the caret in place. |
+| Architect: setup, two chapters and a section in Outline | Pass. Summaries leave the story at 0 words. |
+| Architect: 9 words, Ctrl+S, 3 words to Darlings, a book note, goals of 20 and 100, Bookshelf, return | Pass. 6 words, "6 / 100" on the Bookshelf, "6 / 20 today" on return. The note, snapshot and Darling were kept. |
+| Restore that Darling after returning | Pass. The text matches and today is 9 again. |
+| Rename the book on the Bookshelf (title set by script), then return | Pass. The studio shows the new name. |
+| Caret in the middle of a line, then return | Pass in Manuscript. Failed in Outline, then passed after the fix below. |
+
+**Fixed** In Outline and chapter titles, the caret went to the start of the line after changing views, returning or a redraw. This was in the T2 mockup and its checks missed it. Reproduced on `#outline` (position 34 became 0), then passed there, in a chapter title, after undo and in the Architect session.
+
+**Differences between screens** Fonts cannot be changed from the studio, and chapter numbers are written two ways. Both are in [the outstanding choices](walkthrough.md#outstanding-choices).
+
+Not tested: closing a real app, real files, the real clipboard, daylight saving, real Malayalam input, Windows display scaling, a screen reader, a physical keyboard and native behavior. The sample book lives in one browser tab. After the caret fix, all 31 studio routes reopened in their expected state and a Darling was moved and restored again. The other earlier T2–T5 checks were not repeated. No Rust code changed, so native checks were not rerun.

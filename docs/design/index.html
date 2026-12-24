@@ -84,7 +84,7 @@ document.onchange=format;format();
 $('bodytext').oninput=()=>{if(current)current.content=$('bodytext').innerHTML;$('studio').classList.add('writing');if(!current?.unsaved)status('Preview only',true);count()};
 document.onmousemove=()=>{$('studio').classList.remove('writing')};
 document.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)$('studio').classList.remove('writing')};
-</script><script src="shelf.js"></script><script src="launch.js"></script><script src="goals.js"></script><script>
+</script><script src="shelf.js"></script><script src="launch.js"></script><script src="goals.js"></script><script src="journey.js"></script><script>
 function editAuthor(){promptName('Writing as',author(),name=>{$('pen').value=name;renderShelf()},'Apply')}
 addEventListener('load',launch);
 </script></html>

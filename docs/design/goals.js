@@ -244,7 +244,10 @@ const Goals=(()=>{
  }
  if(inBook){$('today').onclick=open;setInterval(paint,3e4)}
  // Descriptors keep the getters live; Object.assign would copy today's values once.
- return Object.defineProperties(G,Object.getOwnPropertyDescriptors({set,open,save,wrote,paste,before,take,putBack,capture,undo,sync,paint,leave,fixture,wrapTab,writingDay,startSprint,
+ // One book's goals and days, kept between visits in the T6 session.
+ const state=()=>({days,set:{...set}});
+ function load(s){days=s?.days||{};sprint=lastCut=null;key='';Object.assign(set,s?.set||{daily:0,book:0,endsAt:0});seen=storyTotal()}
+ return Object.defineProperties(G,Object.getOwnPropertyDescriptors({set,state,load,open,save,wrote,paste,before,take,putBack,capture,undo,sync,paint,leave,fixture,wrapTab,writingDay,startSprint,
   endForCount(){if(sprint)sprint=null;lastCut=null;typing=null},
   get days(){return days},get key(){return key},get today(){return today()},get sprint(){return sprint},get unsaved(){return unsaved},
   get hasPast(){today();return Object.entries(days).some(([k,e])=>k!==key&&(e.w||e.c))}}))

@@ -1,6 +1,6 @@
 # NeoFlash desktop design · 23 December 2026
 
-**Review draft.** The approved direction comes from [PRODUCT](../../../PRODUCT.md) and the writer decisions below. The first milestone and data ownership decisions below are settled. Detailed interactions remain open for review. The [plan](../plans/2026-12-23-neoflash.md) starts with visual walkthroughs. No application changes are implied by this document.
+**Screen behavior reviewed.** The writer approved R1–R3, B1–B3, W1–W6, O1–O4 and G1–G8 as walkthroughs. [Verdicts](../../design/walkthrough.md#verdict-for-each-route) list what is open. The approved direction comes from [PRODUCT](../../../PRODUCT.md) and the writer decisions below. The first milestone and data ownership decisions below are settled. Painted covers and the N1 behavior remain open. The [plan](../plans/2026-12-23-neoflash.md) starts with visual walkthroughs. No application changes are implied by this document.
 
 ## Scope and evidence
 
@@ -38,13 +38,13 @@ Reference the supplied 39-word example, `main.js`, `app/spellcheck.js` (openStat
 | Case | Acceptance |
 |---|---|
 | G1 Entry | File → Goals… (Ctrl+, on Windows) and the resting Today counter open the same dialog. With a book, show “{title} — progress”, total, today and percent of book goal. With no book, show only Daily goal, Day ends at and Done. |
-| G2 History | Show 30 writing days through today, daily bars and a total line with labels, legend and an accessible text equivalent. Missing days have zero new writing and carry the prior total, seeded from the first known start. An empty history stays flat. Test 39 total, 39 today, — of book goal. |
+| G2 History | Show 30 writing days through today, daily bars and, in a second chart, a total line, with labels, legend and an accessible text equivalent. Missing days have zero new writing and carry the prior total, seeded from the first known start. An empty history stays flat. Test 39 total, 39 today, — of book goal. |
 | G3 Targets | Daily goal and Day ends at belong to the library. Each book has its own target and daily history. Blank or zero disables a goal. 500 and 80,000 words or 2,000 and 100,000 characters are hints. Round percent and cap at 100, including shelf fill. Keep the true total. Done, Escape and outside click retain valid changes. Reject negative or invalid inputs inline and preserve edits on write failure. |
 | G4 Days | Use local calendar dates, midnight by default and any whole hour 0–23. At a 03:00 boundary, 02:59 belongs to yesterday and 03:00 to today. Seed each day from the pre-edit total. Preserve existing dated entries when the boundary changes. Test a year boundary and daylight saving. |
 | G5 Credit | Per book and day, credit = max(0, end − start). Start at 100, type 5, cut 9, type 2 gives 2 today and 98 total. Loading, import and sync adjust the baseline without earning credit. Approved with T5: words that only come back never earn credit. Undo and redo return today to its earlier value, restoring a Darling gives back only what moving it took, and restoring a snapshot leaves today alone. Merge the larger valid daily tally, never sum duplicates. Ignore corrupt numeric entries safely. |
 | G6 Paste | Exclude pastes of at least 100 words or 400 characters from today and sprint progress while updating the manuscript total. Test both sides, undo and redo. A matching same-book, same-day cut and paste restores only lost credit. After the day ends, the same words pasted back earn nothing. |
 | G7 Sprint | With a book, offer a target in the selected unit, initially 500, UI minimum 50. Start from current total and track elapsed time. Show progress in the count area. Rebase after cuts below start. End manually with amount and elapsed minutes or finish once at target with quiet feedback. Clear on book change. No timer deadline or persistent session. |
-| G8 Units | Options controls words or characters. Recount story, refresh visible counters and clear pending cut/paste state without crediting the conversion. Preserve stored targets and past entries as numbers per NEO. Proposed safeguard before switching during a sprint or with existing history is to explain the unit change and allow cancellation. End an active sprint on confirmation. |
+| G8 Units | Options controls words or characters. Recount story, refresh visible counters and clear pending cut/paste state without crediting the conversion. Approved with T5: recount today in the new unit, and show days counted in the other unit in the table but not in the chart. Preserve stored targets and past entries as numbers per NEO. Proposed safeguard before switching during a sprint or with existing history is to explain the unit change and allow cancellation. End an active sprint on confirmation. |
 
 Use `scripts/words.e2e.js`, `char-count.test.js` and `daily-words.test.js` as fixture leads. Character totals count Unicode scalars excluding whitespace, combining marks and the invisible characters listed in `app/core.js countChars`. For example മലയാളം contributes four base letters. Editing boundaries still follow shaped text. Never use the counting algorithm to move the caret.
 
@@ -101,6 +101,19 @@ Start with shelf use. Review export of the composed front cover to an image, EPU
 **Writer decisions, 23 December 2026** After the walkthroughs, build the working Bookshelf and library model first. Automatically add opened text files. Import NEO libraries as separate working copies and leave originals untouched.
 
 **Proposed first native slice (0.5 candidate)** Start with a persistent local catalogue and a working shelf for text files. Show Open, New and a route back to the editor. A new unsaved document remains protected by recovery. Add a link on successful Open or first Save. Save As creates a separate link while keeping the original. Use the file stem for display and expose the location for disambiguation. A link stores identity, path and shelf metadata locally. Save writes through the existing guarded text path. Removing a link never deletes the file. Locate repairs a missing link by explicit selection. A catalogue error must leave the document usable and offer Retry. No directory scanning.
+
+### N1 behavior to agree
+
+Proposed on 24 December 2026, awaiting the writer. It restates the slice above as the writer would meet it.
+
+- NeoFlash opens a recovered draft first. Otherwise it opens on the Bookshelf. Returning straight to the last page comes with N3.
+- Opening a text file, or saving a new one, adds it to Works in Progress. The same file is never listed twice. Same-titled files show their folder.
+- An unsaved new book is not listed until its first save. It stays protected by recovery.
+- Save As adds the new file and keeps the old one.
+- A missing file keeps its place and offers Locate… or Remove from Bookshelf. Removing never deletes the file.
+- Leaving a page with unsaved changes asks first.
+- If the list itself cannot be saved, writing continues and Retry is offered. A damaged list is never overwritten.
+- Covers are plain, with title and location. Import, New shelf, search, goals and cover art do not appear yet.
 
 **Next** Add managed book storage and explicit NEO import into a fresh destination outside the source tree. Stage, validate and publish a complete copy before listing it. Leave failed copies out of the active shelf. Unsupported content stays read-only. No sync back to Hugh’s library. A separate review would be required for in-place editing. Distinguish linked text and managed books visually. Initially keep structural editing, per-book progress history and snapshots exclusive to managed books. Plain text retains Ctrl+S for Save. Managed books use Ctrl+S to save and take a snapshot, as approved with T3 on 23 December 2026. Surface the command for the active type.
 

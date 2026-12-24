@@ -1,5 +1,5 @@
 // Design study. All edits live only in this tab.
-const empty=['','#looks','#empty','#setup-retry'].includes(location.hash);
+const empty=['','#looks','#empty','#setup-retry','#new-writer','#my-shelf','#return'].includes(location.hash);
 const sampleText=$('bodytext').innerHTML, sampleOutline=$('outline').innerHTML;
 const illustrations=['ferry','rain','atlas','bird','house','leaves','moon'];
 function draft(title,art,words=0,goal=0,chapter='Chapter One',opening=''){
@@ -20,7 +20,7 @@ if(!empty)library.push({name:'Short Stories',books:[
 ]});
 function el(tag,cls,value){const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;return n}
 function action(label,cls,fn){const n=el('button',cls,label);n.type='button';n.onclick=fn;return n}
-function author(){return $('pen').value.trim()||$('author').value.trim()||(['','#looks','#setup-retry'].includes(location.hash)?'Anonymous':'Mira Joseph')}
+function author(){return $('pen').value.trim()||$('author').value.trim()||(['','#looks','#setup-retry','#new-writer','#my-shelf','#return'].includes(location.hash)?'Anonymous':'Mira Joseph')}
 function promptName(title,initial,done,accept){
  const d=$('editItem');d.replaceChildren();
  const heading=el('h2','',title),form=el('form',''),field=el('input','');
@@ -33,6 +33,7 @@ function promptName(title,initial,done,accept){
 function createShelf(){promptName('New shelf','',name=>{library.push({name,books:[]});$('query').value='';renderShelf();$('racks').lastChild.scrollIntoView({block:'nearest'})},'Add shelf')}
 function createBook(r){promptName('Book title','',title=>{let b=draft(title,illustrations[library.flatMap(x=>x.books).length%illustrations.length]);r.books.push(b);$('query').value='';openDraft(b)},'Create book')}
 function openDraft(b){
+ if(b.journey)return void(location.href='studio.html#book');
  if(b.missing)return missingBook(library.find(r=>r.books.includes(b)),b);
  current=b;
  document.querySelector('#studio header .center').textContent=b.title;

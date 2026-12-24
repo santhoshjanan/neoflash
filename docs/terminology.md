@@ -45,7 +45,9 @@ Approved with T3 on 23 December 2026: Move to Darlings, Where should this go?, P
 
 Approved with T4 on 23 December 2026: Explorer: blank page, Architect: outline first, Count characters instead?, Count words instead?, Add a dictionary, Options not saved, and “Turning this on sends nothing” under Painted covers.
 
-Proposed with T5, awaiting approval: Each day, Show as a table, Written and Goals not saved.
+Approved with T5 on 24 December 2026: Each day, Show as a table, Written, Goals not saved, “Enter a whole number, or leave it blank.” and “Choose a target of at least 50.”
+
+Proposed with T6, awaiting approval: Typography… in the Format menu, and “Chapter 1” rather than “Chapter One”.
 
 ## Compatibility rule
 

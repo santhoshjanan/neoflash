@@ -66,7 +66,8 @@ function readPoint(){
  return {key:f.dataset.key,a:spot(f,s.anchorNode,s.anchorOffset),b:spot(f,s.focusNode,s.focusOffset)}
 }
 function place(f,[para,offset]){
- const base=para<0?f:f.childNodes[para]||f,walk=document.createTreeWalker(base,NodeFilter.SHOW_TEXT);let n,last=null;
+ const base=para<0?f:f.childNodes[para]||f;if(base.nodeType===3)return [base,Math.min(offset,base.length)];
+ const walk=document.createTreeWalker(base,NodeFilter.SHOW_TEXT);let n,last=null;
  while(n=walk.nextNode()){last=n;if(offset<=n.length)return [n,offset];offset-=n.length}
  return last?[last,last.length]:[base,0]
 }
@@ -231,7 +232,7 @@ let failures=location.hash==='#save-error'?2:0,saving;
 function saveState(text,failed){
  $('state').textContent=text;$('saveState').classList.toggle('failed',!!failed);$('retry').hidden=$('saveAs').hidden=!failed
 }
-function save(){clearTimeout(saving);if(failures){failures--;saveState('! Not saved',true);return false}saveState('✓ Saved');return true}
+function save(){clearTimeout(saving);if(failures){failures--;saveState('! Not saved',true);return false}saveState('✓ Saved');Journey.keep();return true}
 function changed(){
  total();clearTimeout(saving);if($('saveState').classList.contains('failed'))return;
  saveState('Saving…');saving=setTimeout(save,600)
@@ -314,8 +315,8 @@ $('popup').onkeydown=e=>{
  e.preventDefault();e.stopPropagation()
 };
 document.addEventListener('pointerdown',e=>{if(!$('popup').hidden&&!$('popup').contains(e.target)&&!e.target.closest('#menubar'))closePopup()});
-let zoom=1;
-function size(to){zoom=Math.min(1.6,Math.max(.7,to));const s=document.documentElement.style;s.setProperty('--en',21*zoom+'px');s.setProperty('--ml',28*zoom+'px')}
+let zoom=1;const base={en:21,ml:28};
+function size(to){zoom=Math.min(1.6,Math.max(.7,to));const s=document.documentElement.style;s.setProperty('--en',base.en*zoom+'px');s.setProperty('--ml',base.ml*zoom+'px')}
 function show(t){
  const c=owner(selected);leaveView();if(t==='notes'&&tab!=='notes')notePage=isStory(c)&&(featureOn('notesPages')||hasNotes(c.id))?c.id:'book';
  if(t==='darlings')shown=null;tab=t;if(t==='outline'&&!isStory(c))selected=book.find(isStory).id;
@@ -330,7 +331,7 @@ function shortcuts(){
  d.className='';d.replaceChildren(el('h2','','Keyboard shortcuts'),list,row);d.onclose=backToPage;d.showModal()
 }
 const MENUS=[
- ['File',()=>[{label:'Bookshelf',run:()=>{Goals.leave();location.href='index.html#shelf'}},null,{label:'Save and take snapshot',key:'Ctrl+S',run:saveNow},{label:'Save as…',key:'Ctrl+Shift+S',run:saveAs},null,{label:'Goals…',key:'Ctrl+,',run:Goals.open},{label:'Options…',run:openOptions}]],
+ ['File',()=>[{label:'Bookshelf',run:()=>{Goals.leave();location.href=document.querySelector('header a').href}},null,{label:'Save and take snapshot',key:'Ctrl+S',run:saveNow},{label:'Save as…',key:'Ctrl+Shift+S',run:saveAs},null,{label:'Goals…',key:'Ctrl+,',run:Goals.open},{label:'Options…',run:openOptions}]],
  ['Edit',()=>[{label:'Undo',key:'Ctrl+Z',off:!H().past.length,run:undo},{label:'Redo',key:'Ctrl+Y',off:!H().future.length,run:redo},null,{label:'Move to Darlings',key:'Ctrl+Shift+D',off:tab!=='manuscript',run:()=>setAside()},null,{label:'Move chapter up',off:book.indexOf(owner(selected))<1,run:()=>move(selected,-1)},{label:'Move chapter down',off:book.indexOf(owner(selected))===book.length-1,run:()=>move(selected,1)}]],
  ['Format',()=>[{label:'Larger text',run:()=>size(zoom+.1)},{label:'Smaller text',run:()=>size(zoom-.1)},{label:'Reset text size',run:()=>size(1)},null,{label:'Drop caps',on:root.classList.contains('cap'),run:()=>root.classList.toggle('cap')}]],
  ['View',()=>[{label:'Manuscript',radio:1,on:tab==='manuscript',run:()=>show('manuscript')},{label:'Notes',radio:1,on:tab==='notes',run:()=>show('notes')},{label:'Outline',radio:1,on:tab==='outline',run:()=>show('outline')},{label:'Darlings',radio:1,on:tab==='darlings',run:()=>show('darlings')},null,{label:'Snapshots',run:()=>{show('darlings');focusSnaps()}},{label:tab==='notes'?'Notes list':'Chapters',run:focusList},{label:'Keep chapters open',on:root.classList.contains('pinned'),run:()=>pin()},null,{label:'Page: Paper',radio:1,on:!root.classList.contains('night'),run:()=>night(false)},{label:'Page: Night',radio:1,on:root.classList.contains('night'),run:()=>night(true)},...(featureOn('focus')?[null,{label:'Focus mode',on:root.classList.contains('focusMode'),run:()=>{root.classList.toggle('focusMode');backToPage();markParagraph()}}]:[])]],
@@ -655,7 +656,7 @@ addEventListener('hashchange',()=>location.reload());
 addEventListener('load',()=>{
  // An -ask route opens on the question itself.
  const asks=location.hash.endsWith('-ask'),h=location.hash.replace('-ask','');root.classList.add('cap');saveState('✓ Saved');
- sampleData(h);optionsFixture(h);Goals.fixture(h);wireOptions();if(h==='#options-notes'){tab='notes';notePage='e4'}
+ sampleData(h);optionsFixture(h);Goals.fixture(h);Journey.load(h);wireOptions();if(h==='#options-notes'){tab='notes';notePage='e4'}
 if(h==='#outline')tab='outline';
  if(h==='#notes'){tab='notes';notePage='e4'}
  if(['#darlings','#darlings-empty','#origin-gone','#snapshots','#restore-error'].includes(h))tab='darlings';

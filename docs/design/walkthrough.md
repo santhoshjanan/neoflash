@@ -134,19 +134,58 @@ Evidence: [progress](t5-goals.png), [wide](t5-goals-wide.png), [first day](t5-go
 
 ### Choices made while building T5
 
-These fill gaps in the approved description. They await approval.
+These fill gaps in the approved description. The writer approved them on 24 December 2026.
 
 - The chart is two charts over the same 30 days, one for each day and one for the total, so each has its own readable scale.
 - Changing Count recounts today in the new unit. Earlier days keep their numbers and appear in the table, but not in the chart, because words and characters cannot share a scale.
 - Words cut before the day ends and pasted back after it do not count as new.
 - Closing with an entry that was not accepted keeps the last valid goal and says so.
 
-Labels awaiting approval: Each day, Show as a table, Written, Goals not saved, "Enter a whole number, or leave it blank." and "Choose a target of at least 50."
+Labels approved on 24 December 2026: Each day, Show as a table, Written, Goals not saved, "Enter a whole number, or leave it blank." and "Choose a target of at least 50."
 
 ### Not covered by T5
 
 - Counts merged from two devices and goal bars on the Bookshelf. The Bookshelf has no menus in this walkthrough, so only Ctrl+, opens Goals there. The app will have File → Goals… too.
-- A goal set on the Bookshelf page does not carry over to the studio page.
+- A goal set on the Bookshelf page does not carry over to the studio page, except in the T6 session.
+
+## T6 · Whole journey and verdicts
+
+| Route | Case | Try this | Expected |
+|---|---|---|---|
+| [`index.html#new-writer`](index.html#new-writer) | R3, W1, W3. A new writer's first book | Choose Explorer or Architect, write, press Ctrl+S, then go to the Bookshelf | The book opens on the page or in Outline. The Bookshelf shows it with its word count. |
+| [`index.html#my-shelf`](index.html#my-shelf) | B1. The Bookshelf after that session | Press Enter on the book | It opens where writing stopped. |
+| [`index.html#return`](index.html#return) | R2. Opening NeoFlash again | Open it after the session above | Text, notes, Darlings, snapshots, goals, fonts and caret are back. |
+
+These three share one sample book, kept in this browser tab only. Without a book, the last two show setup.
+
+### Verdict for each route
+
+Expected results are in the tables above. "Approved" means the writer approved the screen behavior. Every native parity row stays pending.
+
+| Routes | Cases | Parity | Verdict | Date | Evidence |
+|---|---|---|---|---|---|
+| `#recovery` | R1 | S01–02 | Approved | 23 December 2026 | [T1](review.md#t1-walkthrough-results--23-december-2026) |
+| `#missing`, `#returning` | R2 | L01, L04 | Approved | 23 December 2026 | T1 |
+| `index.html` without a route, `#setup-retry` | R3 | A01, M02 | Approved | 23 December 2026 | T1 |
+| `#shelf`, `#links`, `#empty` | B1–B2 | L01, S01 | Approved | 23 December 2026 | T1 |
+| `#import` | B3 | L04–05, S02 | Approved | 23 December 2026 | T1 |
+| `#manuscript`, `#save-error`, `#night`, `#quiet`, `#night-quiet` | W1 | V02–03, S01 | Approved. Revise: no way to change fonts. | 23 December 2026 | [T2](review.md#t2-walkthrough-results--23-december-2026) |
+| `#chapters` | W2 | E05–06 | Approved | 23 December 2026 | T2 |
+| `#outline` | W3 | N04 | Approved, caret fixed in T6 | 23 December 2026 | T2, [T6](review.md#t6-review-results--24-december-2026) |
+| `#notes` | W4 | N03 | Approved | 23 December 2026 | [T3](review.md#t3-walkthrough-results--23-december-2026) |
+| `#darlings`, `#darlings-empty`, `#darling-error`, `#origin-gone`, `#origin-gone-ask` | W5 | N01 | Approved | 23 December 2026 | T3 |
+| `#snapshots`, `#restore-error`, `#restore-error-ask` | W6 | S03 | Approved | 23 December 2026 | T3 |
+| `#options-fresh`, `#options-legacy`, `#options-notes`, `#options-notes-ask`, `#options-error`, `#options-error-ask`, `#options-mac` | O1–O4 | V01 | Approved | 23 December 2026 | [T4](review.md#t4-walkthrough-results--23-december-2026) |
+| `#goals`, `#goals-39`, `#goals-empty`, `#goals-over`, `#goals-sprint`, `#goals-characters`, `#goals-error`, `#goals-ask`, `#goals-library` | G1–G8 | V06 | Approved. Comparison with the writer's image is open. | 24 December 2026 | [T5](review.md#t5-walkthrough-results--24-december-2026) |
+| `#new-writer`, `#my-shelf`, `#return` | R2–R3, B1 | L01, A01 | Awaiting the writer | 24 December 2026 | T6 |
+| No route | C1–C5 Painted covers | L03 | Deferred to its own review | 24 December 2026 | None |
+
+### Outstanding choices
+
+1. **Fonts from the studio.** The studio menus have text size but no fonts, so a writer cannot change them after setup. Proposed: Format → Typography…, with the same English and Indic choices as setup. NEO has Format → Body Font. Needed by N3, not N1.
+2. **Chapter numbers.** The first screens say "Chapter One" and the studio says "Chapter 1". Proposed: "Chapter 1" everywhere, as in NEO.
+3. **N1, the first native Bookshelf.** See [the behavior to agree](../superpowers/specs/2026-12-23-neoflash-design.md#n1-behavior-to-agree).
+4. **Goals image.** Compare it once the writer supplies it.
 
 ## Choices made while building T1
 
