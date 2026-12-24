@@ -117,6 +117,7 @@ impl App {
         self.adding = None;
         self.drag = None;
         self.failed = None;
+        self.reveal = 2;
         std::mem::replace(&mut self.editor, editor)
     }
     // Recovery first, then the chapter itself.

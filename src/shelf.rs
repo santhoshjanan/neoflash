@@ -724,6 +724,11 @@ impl App {
             iced::Subscription::none()
         };
         let edge = self.drag.as_ref().is_some_and(|d| d.moving && d.edge != 0);
+        let drawn = if self.reveal > 0 && self.screen == Screen::Page {
+            window::frames().map(|_| Msg::Reveal)
+        } else {
+            iced::Subscription::none()
+        };
         let frames = if edge {
             window::frames().map(|_| Msg::Frame)
         } else {
@@ -770,7 +775,7 @@ impl App {
                 _ => None,
             })
         };
-        iced::Subscription::batch([pointer, frames, keys])
+        iced::Subscription::batch([pointer, frames, drawn, keys])
     }
 
     pub fn shelf_view(&self) -> Element<'_, Msg> {

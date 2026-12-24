@@ -498,7 +498,7 @@ impl History {
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 
-**Status** Approved with its six recommended choices on 24 December 2026. Task 14 is built. Tasks 15 to 21 are not.
+**Status** Approved with its six recommended choices on 24 December 2026. Tasks 14 and 15 are built. Tasks 16 to 21 are not.
 
 **Goal:** Reopen where the writer stopped, and keep the controls out of the way while they write, without moving the text.
 
@@ -579,8 +579,12 @@ The file is `places.nf`, written with `recovery::replace`, with paths escaped by
 
 **Files:** Modify `src/main.rs`, `src/studio.rs` and tests.
 
-- [ ] `the_returned_caret_is_on_screen`: a 300-line chapter, place at line 250, laid out at 780 × 480. The caret's line is inside the page's bounds. First find out whether `Content::move_to` already scrolls. If not, send `text_editor::Action::Scroll` once after the first layout.
-- [ ] Repeat with 36 px Malayalam lines that wrap, and for a text file.
+- [x] `the_returned_caret_is_on_screen`: a 300-line chapter, place at line 250, laid out at 780 × 480. The caret's line is inside the page's bounds. First find out whether `Content::move_to` already scrolls. If not, send `text_editor::Action::Scroll` once after the first layout.
+- [x] Repeat with 36 px Malayalam lines that wrap, and for a text file.
+
+**Built** 24 December 2026. The library scrolls to the caret when a page is first laid out, but fonts are applied later, while drawing. With 16 px English and 36 px Malayalam the caret ended up 59 px below a 200 px page. `Content::move_to` scrolls only when the caret changes, and `Action::Scroll` cannot say how far, so after the second frame of a new page `nudge` moves the caret away and back. Tests: `the_returned_caret_is_on_screen` and `a_new_page_shows_its_caret_once_it_is_drawn` in `src/session_tests.rs`. 224 tests pass.
+
+**Real app** Release build, made-up chapter of 150 paragraphs, 36 px Malayalam, saved place at paragraph 101: it opened with that paragraph and the caret on screen. Closing it wrote the same place back. The second start was not seen, because computer control stopped when the app came to the front.
 
 ### Task 16: Paper and Night
 

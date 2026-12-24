@@ -4,6 +4,7 @@ use crate::{
     library::{escape, unescape},
     recovery::replace,
 };
+use iced::advanced::text::editor::{Cursor, Position};
 use std::{fs, io::Write};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -118,6 +119,20 @@ pub fn nearest(text: &str, line: usize, column: usize) -> (usize, usize) {
     (line, column)
 }
 
+// Makes the page scroll to the caret again. The editor only scrolls when the
+// caret changes, so it is moved away and straight back.
+pub fn nudge(cursor: Cursor, mut move_to: impl FnMut(Cursor)) {
+    let top = Position { line: 0, column: 0 };
+    // The top is always on screen when the page is new.
+    if cursor.position != top {
+        move_to(Cursor {
+            position: top,
+            selection: None,
+        });
+        move_to(cursor);
+    }
+}
+
 impl App {
     fn spot(&self) -> Option<Spot> {
         let at = self.editor.content.cursor().position;
@@ -143,6 +158,15 @@ impl App {
         // A place that cannot be kept is no reason to interrupt the writer.
         if self.kept.as_ref() != Some(&spot) && keep(dir, spot.clone()).is_ok() {
             self.kept = Some(spot);
+        }
+    }
+    // Fonts are given while a page is drawn, and can push its lines down after
+    // the editor has scrolled. A second frame is waited for to be sure of it.
+    pub fn reveal_caret(&mut self) {
+        self.reveal = self.reveal.saturating_sub(1);
+        if self.reveal == 0 {
+            let cursor = self.editor.content.cursor();
+            nudge(cursor, |cursor| self.editor.content.move_to(cursor));
         }
     }
     pub fn stored(&self, wanted: impl Fn(&Spot) -> bool) -> Option<Spot> {

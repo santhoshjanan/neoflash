@@ -228,3 +228,109 @@ fn each_book_returns_to_its_own_place() {
     read(&mut app, id, "book-salt");
     assert_eq!((current(&app), caret(&app)), ("c3", (0, 5)));
 }
+// The steps the page widget takes: lay out, then give the fonts while drawing.
+// Returns how far down the page the caret is painted, over the next frames.
+fn painted_caret(app: &App, size: (f32, f32), frames: usize) -> Vec<f32> {
+    use iced::advanced::{
+        graphics::text as graphics,
+        text::{
+            Editor as _, Highlighter as _, Wrapping,
+            editor::{Cursor, Selection},
+        },
+    };
+    graphics::font_system()
+        .write()
+        .unwrap()
+        .load_font(std::borrow::Cow::Borrowed(include_bytes!(
+            "../assets/Rachana-Regular.ttf"
+        )));
+    let look = typography::Look {
+        english: app.font,
+        size: app.size,
+        indic: app.indic,
+        indic_size: app.indic_size,
+        styles: app.editor.styles.clone(),
+        page: 0,
+    };
+    let mut page = typography::Page::new(&look);
+    let font = iced::Font::with_name(app.font);
+    let mut editor = graphics::Editor::with_text(&app.editor.text());
+    let at = app.editor.content.cursor().position;
+    let position = iced::advanced::text::editor::Position {
+        line: at.line,
+        column: at.column,
+    };
+    editor.move_to(Cursor {
+        position,
+        selection: None,
+    });
+    let mut seen = Vec::new();
+    for frame in 0..=frames {
+        editor.update(
+            iced::Size::new(size.0, size.1),
+            font,
+            iced::Pixels(f32::from(app.size)),
+            typography::line_height(app.size, app.indic_size),
+            Wrapping::default(),
+            &mut page,
+        );
+        editor.highlight(font, &mut page, |face| {
+            typography::format(face, &iced::Theme::Light)
+        });
+        // What the app does once a new page has been drawn.
+        if frame == 0 {
+            let cursor = editor.cursor();
+            nudge(cursor, |cursor| editor.move_to(cursor));
+            continue;
+        }
+        let Selection::Caret(caret) = editor.selection() else {
+            panic!("expected a caret")
+        };
+        seen.push(caret.y);
+    }
+    seen
+}
+fn returned(words: &str, sizes: Option<(u16, u16)>) -> App {
+    let desk = Desk::new();
+    let path = desk.file("long.txt", words);
+    let mut app = desk.launch();
+    open(&mut app, &path);
+    if let Some((english, indic)) = sizes {
+        let _ = app.update(Msg::Size(english));
+        let _ = app.update(Msg::IndicSize(indic));
+    }
+    act(&mut app, Action::Move(Motion::DocumentStart));
+    for _ in 0..250 {
+        act(&mut app, Action::Move(Motion::Down));
+    }
+    app.move_caret(250, 0);
+    let app = leave(&desk, app);
+    assert_eq!(caret(&app), (250, 0));
+    app
+}
+#[test]
+fn the_returned_caret_is_on_screen() {
+    let (width, height) = (440.0, 200.0);
+    let english = "The boat waited.\n".repeat(300);
+    let malayalam = "കേരളത്തിലെ മഴക്കാലത്ത് പുഴകൾ നിറഞ്ഞൊഴുകുന്നത് കാണാം, ക്ഷമയോടെ.\n".repeat(300);
+    for (words, sizes) in [(english, None), (malayalam, Some((16, 36)))] {
+        let app = returned(&words, sizes);
+        let line = f32::from(app.size.max(app.indic_size)) * 1.65;
+        for y in painted_caret(&app, (width, height), 3) {
+            assert!(
+                y >= -0.5 && y + line <= height + 0.5,
+                "caret at {y} of {height}, sizes {sizes:?}"
+            );
+        }
+    }
+}
+#[test]
+fn a_new_page_shows_its_caret_once_it_is_drawn() {
+    let mut app = returned(&"line\n".repeat(300), None);
+    assert!(app.reveal > 0);
+    let before = caret(&app);
+    while app.reveal > 0 {
+        let _ = app.update(Msg::Reveal);
+    }
+    assert_eq!(caret(&app), before);
+}

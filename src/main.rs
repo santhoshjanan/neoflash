@@ -133,6 +133,8 @@ enum Msg {
     TitleDone,
     // The keyboard is still putting a word together.
     Composing(bool),
+    // A page is being drawn that has not yet been scrolled to its caret.
+    Reveal,
     // Another window has the keyboard now.
     Unfocused,
     Key(keyboard::Key, keyboard::Modifiers, bool),
@@ -182,6 +184,8 @@ struct App {
     settings_dir: Option<std::path::PathBuf>,
     // The place last written down, so that it is written only when it changes.
     kept: Option<Spot>,
+    // Frames still to draw before the page is scrolled to its caret.
+    reveal: u8,
     font: &'static str,
     size: u16,
     indic_size: u16,
@@ -225,6 +229,7 @@ impl Default for App {
             show_fonts: true,
             settings_dir: None,
             kept: None,
+            reveal: 0,
             size: 22,
             indic_size: 28,
         }
@@ -503,6 +508,7 @@ impl App {
                 | Msg::Drag(_)
                 | Msg::Edge(_)
                 | Msg::Frame
+                | Msg::Reveal
                 | Msg::Released
                 | Msg::EnterReleased
         );
@@ -526,7 +532,7 @@ impl App {
             Msg::Title(_) | Msg::TitleEdit | Msg::Wake | Msg::Key(..) => false,
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
-            Msg::Edge(_) | Msg::Frame | Msg::Unfocused => false,
+            Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal => false,
             _ => true,
         };
         // A title that cannot be saved is only given up after a clear answer.
@@ -669,6 +675,10 @@ impl App {
                 }
             }
             Msg::Unfocused => return Task::none(),
+            Msg::Reveal => {
+                self.reveal_caret();
+                return Task::none();
+            }
             Msg::Stay => self.stay(),
             Msg::Released => {
                 self.held = false;
