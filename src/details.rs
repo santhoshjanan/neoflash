@@ -34,15 +34,29 @@ impl App {
     }
     // The field that has the keyboard, by its widget ID.
     pub fn field(&self) -> Option<&'static str> {
-        let fields = matches!(self.ask, Some(Ask::Details { .. }));
-        let at = self.focus.filter(|_| fields)?;
-        FIELDS.get(at).map(|(id, ..)| *id)
+        let ids = match self.ask {
+            Some(Ask::Details { .. }) => [FIELDS[0].0, FIELDS[1].0],
+            Some(Ask::Setup { looks: false, .. }) => ["setup-author", "setup-pen"],
+            _ => return None,
+        };
+        ids.get(self.focus?).copied()
+    }
+    // What Enter does in a field.
+    pub fn enter_in_field(&self) -> Msg {
+        match self.ask {
+            Some(Ask::Setup { .. }) => Msg::SetupNext,
+            _ => Msg::DetailsDone,
+        }
     }
     pub fn type_field(&mut self, at: usize, text: String) {
-        let Some(Ask::Details { title, author, .. }) = &mut self.ask else {
-            return;
+        let fields = match &mut self.ask {
+            Some(Ask::Details { title, author, .. }) => [title, author],
+            Some(Ask::Setup { looks: false, .. }) => [&mut self.setup.author, &mut self.setup.pen],
+            _ => return,
         };
-        *(if at == 0 { title } else { author }) = text;
+        if let Some(field) = fields.into_iter().nth(at) {
+            *field = text;
+        }
         // The pointer may have gone to the field without the keyboard.
         self.focus = Some(at);
     }

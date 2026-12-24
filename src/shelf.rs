@@ -55,6 +55,12 @@ pub enum Ask {
     // The chosen folder is not a NEO library.
     Refused(String),
     NotMade(String),
+    Setup {
+        looks: bool,
+        // Whether it was Skip that could not be saved.
+        skipped: bool,
+        failed: Option<String>,
+    },
     Details {
         title: String,
         author: String,
@@ -288,11 +294,16 @@ impl App {
             return;
         };
         let made = own::ensure(home).and_then(|dir| {
+            let seed = neo::json(&dir, "library.json").unwrap_or_default();
+            if seed["firstRunDone"] != true {
+                return Ok(None);
+            }
             let folder = own::new_book(&dir)?;
-            Ok((dir, folder))
+            Ok(Some((dir, folder)))
         });
         let (dir, folder) = match made {
-            Ok(made) => made,
+            Ok(None) => return self.ask_setup(),
+            Ok(Some(made)) => made,
             Err(why) => {
                 self.ask = Some(Ask::NotMade(why));
                 self.focus = Some(0);
@@ -501,6 +512,11 @@ impl App {
             ) => {
                 vec![own("Close", Msg::Stay)]
             }
+            Some(Ask::Setup {
+                looks,
+                skipped,
+                failed,
+            }) => self.setup_choices(*looks, *skipped, failed.is_some()),
             // The two fields come first, so that Tab goes through them.
             Some(Ask::Details { .. }) => vec![
                 own("Title", Msg::Stay),
@@ -509,17 +525,7 @@ impl App {
                 own("Done", Msg::DetailsDone),
             ],
             Some(Ask::Typography) => {
-                let mut all = Vec::new();
-                for name in ENGLISH {
-                    all.push(own(name, Msg::Font(name)));
-                }
-                all.push(own("Smaller", Msg::Size(step(self.size, false))));
-                all.push(own("Larger", Msg::Size(step(self.size, true))));
-                for name in INDIC {
-                    all.push(own(name, Msg::Indic(name)));
-                }
-                all.push(own("Smaller", Msg::IndicSize(step(self.indic_size, false))));
-                all.push(own("Larger", Msg::IndicSize(step(self.indic_size, true))));
+                let mut all = self.font_list();
                 all.push(own("Done", Msg::Stay));
                 all
             }
@@ -536,6 +542,21 @@ impl App {
                 ]
             }
         }
+    }
+    pub fn font_list(&self) -> Vec<(String, Msg)> {
+        let own = |label: &str, msg| (label.to_owned(), msg);
+        let mut all = Vec::new();
+        for name in ENGLISH {
+            all.push(own(name, Msg::Font(name)));
+        }
+        all.push(own("Smaller", Msg::Size(step(self.size, false))));
+        all.push(own("Larger", Msg::Size(step(self.size, true))));
+        for name in INDIC {
+            all.push(own(name, Msg::Indic(name)));
+        }
+        all.push(own("Smaller", Msg::IndicSize(step(self.indic_size, false))));
+        all.push(own("Larger", Msg::IndicSize(step(self.indic_size, true))));
+        all
     }
     // The controls of the current screen, also while a question waits in front of it.
     pub fn controls(&self) -> Vec<(String, Msg)> {
@@ -641,7 +662,8 @@ impl App {
                 Named::Escape => {}
                 Named::Enter if !repeat => {
                     self.held = true;
-                    return self.update(Msg::DetailsDone);
+                    let next = self.enter_in_field();
+                    return self.update(next);
                 }
                 _ => return Task::none(),
             }
@@ -1120,6 +1142,24 @@ impl App {
                 ],
             ),
             Some(Ask::Typography) => ("Typography", self.font_choices(look)),
+            Some(Ask::Setup { looks, failed, .. }) => (
+                if *looks {
+                    "Make the page yours"
+                } else {
+                    "Welcome to NeoFlash"
+                },
+                self.setup_lines(
+                    *looks,
+                    failed.as_deref(),
+                    look.ring,
+                    look.rule,
+                    if *looks {
+                        self.font_choices(look)
+                    } else {
+                        Vec::new()
+                    },
+                ),
+            ),
             Some(Ask::Shortcuts) => (
                 "Keyboard shortcuts",
                 menu::KEYS
@@ -1204,6 +1244,8 @@ impl App {
         let first = match self.ask {
             _ if fonts => choices.len() - 1,
             Some(Ask::Details { .. }) => 2,
+            // Skip and Continue, or Back and Start writing.
+            Some(Ask::Setup { .. }) => choices.len() - 2,
             _ => 0,
         };
         let actions = choices

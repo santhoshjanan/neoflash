@@ -1,11 +1,10 @@
 use super::*;
-use crate::shelf::tests::{Desk, desk_relaunch, labels, press, type_in};
+use crate::shelf::tests::{Desk, desk_relaunch, labels, press, set_up, type_in};
 use keyboard::key::Named;
 use std::fs;
 
 fn book(desk: &Desk) -> App {
-    let mut app = desk.launch();
-    app.own_home = Some(desk.root.path().join("NeoFlash"));
+    let mut app = set_up(desk);
     let _ = app.update(Msg::New);
     app
 }

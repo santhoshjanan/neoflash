@@ -107,8 +107,16 @@ Decided while building, in place of the drawing, as the writer asked on 2026-12-
 
 **Rules** R3. Skip uses Anonymous and Explorer. Back keeps answers. Enter and Escape are left to the input method while it composes. In Build 1 an Architect's book opens on the page; Outline arrives in Build 2.
 
-- [ ] Failing tests: `skip_uses_anonymous_and_explorer`, `back_keeps_every_answer`, `a_failed_save_keeps_the_answers_and_retry_succeeds`, `a_recovered_draft_opens_before_setup`, `setup_does_not_return_once_finished`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `skip_uses_anonymous_and_explorer`, `back_keeps_every_answer`, `a_failed_save_keeps_the_answers_and_retry_succeeds`, `a_recovered_draft_opens_before_setup`, `setup_does_not_return_once_finished`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Decided while building, as the writer asked on 2026-12-24 to continue without approvals:
+
+- Setup is a two-step window over the current screen, with the approved walkthrough's words. The drop cap choice is left out (choice 4).
+- A pen name goes on title pages, as the walkthrough says. NEO puts the author name first.
+- Escape leaves setup without making a book. What was typed stays until NeoFlash closes.
+- A failed save says "Your choices could not be saved. They are still here." with the reason, and the button reads "Retry".
+- `setup.rs` is held to 95% of lines. The drawing is in `setup_view.rs`, which is not, like the other screens' drawing.
 
 ### Task 26: Options
 

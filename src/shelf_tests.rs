@@ -774,10 +774,17 @@ fn with_home(desk: &Desk) -> App {
     app.own_home = Some(desk.root.path().join("NeoFlash"));
     app
 }
+// A writer who has been through setup.
+pub fn set_up(desk: &Desk) -> App {
+    let app = with_home(desk);
+    let dir = own::ensure(app.own_home.as_ref().unwrap()).unwrap();
+    setup::finish(&dir, &setup::Answers::default()).unwrap();
+    app
+}
 #[test]
 fn new_book_opens_on_its_first_chapter() {
     let desk = Desk::new();
-    let mut app = with_home(&desk);
+    let mut app = set_up(&desk);
     let _ = app.update(Msg::New);
     assert!(app.screen == Screen::Page && app.ask.is_none());
     assert_eq!(app.book.as_ref().unwrap().book.entries.len(), 1);

@@ -56,14 +56,11 @@ pub fn new_book(library: &Path) -> Result<String, String> {
 }
 // The book is built aside, renamed into place, and only then listed.
 fn add(library: &Path) -> io::Result<String> {
-    let list = library.join("library.json");
-    let mut seed = neo::json(library, "library.json")
-        .filter(Value::is_object)
-        .ok_or_else(|| io::Error::other("The library’s list could not be read."))?;
-    if fs::metadata(&list)?.permissions().readonly() {
-        return Err(io::Error::other("The library’s list is read-only."));
-    }
-    let author = neo::trimmed(&seed["authorName"]).unwrap_or_else(|| "Anonymous".into());
+    let mut seed = read(library)?;
+    // A pen name is what goes on title pages.
+    let pen = neo::trimmed(&seed["penNames"][0]);
+    let author = pen.or_else(|| neo::trimmed(&seed["authorName"]));
+    let author = author.unwrap_or_else(|| "Anonymous".into());
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
@@ -104,15 +101,31 @@ fn add(library: &Path) -> io::Result<String> {
     let dir = library.join(&id);
     fs::rename(staging.path(), &dir)?;
     shelve(&mut seed, &id);
-    let listed = serde_json::to_vec_pretty(&seed)
-        .map_err(io::Error::from)
-        .and_then(|data| put(&list, &data));
-    if let Err(error) = listed {
+    if let Err(error) = write(library, &seed) {
         // Nothing lists it, and nobody has written in it.
         let _ = fs::remove_dir_all(&dir);
         return Err(error);
     }
     Ok(id)
+}
+// The library's list, only when it can also be written back.
+pub fn read(library: &Path) -> io::Result<Value> {
+    let seed = neo::json(library, "library.json")
+        .filter(Value::is_object)
+        .ok_or_else(|| io::Error::other("The library’s list could not be read."))?;
+    if fs::metadata(library.join("library.json"))?
+        .permissions()
+        .readonly()
+    {
+        return Err(io::Error::other("The library’s list is read-only."));
+    }
+    Ok(seed)
+}
+pub fn write(library: &Path, seed: &Value) -> io::Result<()> {
+    put(
+        &library.join("library.json"),
+        &serde_json::to_vec_pretty(seed)?,
+    )
 }
 // On the first shelf, as NEO places a new book.
 fn shelve(seed: &mut Value, id: &str) {

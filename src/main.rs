@@ -21,6 +21,8 @@ mod typography;
 use arrange::{Drag, Naming};
 use document::Document;
 mod details;
+mod setup;
+mod setup_view;
 use editor::Editor;
 use history::History;
 use iced::widget::{
@@ -155,6 +157,12 @@ enum Msg {
     Details,
     Typed(usize, String),
     DetailsDone,
+    // The first-run setup.
+    SetupStyle(bool),
+    SetupNext,
+    SetupBack,
+    SetupSkip,
+    SetupDone,
     // Paper or Night.
     Night(bool),
     // Shows the chapter list and goes to it.
@@ -217,6 +225,8 @@ struct App {
     settings_dir: Option<std::path::PathBuf>,
     // NeoFlash's folder, where its own library is. Without one, New makes a draft.
     own_home: Option<PathBuf>,
+    // What setup has been told so far.
+    setup: setup::Answers,
     // The place last written down, so that it is written only when it changes.
     kept: Option<Spot>,
     // Frames still to draw before the page is scrolled to its caret.
@@ -275,6 +285,7 @@ impl Default for App {
             indic: INDIC[0],
             settings_dir: None,
             own_home: None,
+            setup: Default::default(),
             kept: None,
             reveal: 0,
             window: None,
@@ -783,6 +794,11 @@ impl App {
                 return Task::none();
             }
             Msg::DetailsDone => self.save_details(),
+            Msg::SetupStyle(architect) => self.setup_style(architect),
+            Msg::SetupNext => self.setup_step(true),
+            Msg::SetupBack => self.setup_step(false),
+            Msg::SetupSkip => self.finish_setup(true),
+            Msg::SetupDone => self.finish_setup(false),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,
