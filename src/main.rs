@@ -1,5 +1,3 @@
-// Until the Outline window uses them, in the next task.
-#![allow(dead_code)]
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod arrange;
 mod chapters;
@@ -14,6 +12,7 @@ mod native_menu;
 mod neo;
 mod options;
 mod outline;
+mod outline_view;
 mod own;
 mod recovery;
 mod session;
@@ -170,6 +169,7 @@ enum Msg {
     Options,
     // Whether new books open to the outline.
     WritingStyle(bool),
+    Outline(outline::Act),
     // Paper or Night.
     Night(bool),
     // Shows the chapter list and goes to it.
@@ -213,6 +213,8 @@ struct App {
     editor: Editor,
     // Undo for the book on the page. Text files keep theirs in the editor.
     history: History,
+    // How many outline changes were made, to know whether a save made one.
+    steps: usize,
     // How often Enter was pressed in a row, and whether it is still down.
     run: usize,
     enter_down: bool,
@@ -275,6 +277,7 @@ impl Default for App {
             doc: Document::default(),
             editor: Editor::default(),
             history: History::default(),
+            steps: 0,
             run: 0,
             enter_down: false,
             composing: false,
@@ -500,6 +503,7 @@ impl App {
         self.limit = None;
         self.due = None;
         self.save_title();
+        self.keep_line();
         if !self.dirty {
             return true;
         }
@@ -641,6 +645,9 @@ impl App {
         };
         if matches!(msg, Msg::Title(_)) {
             self.hush();
+        }
+        if matches!(msg, Msg::Close) && !self.keep_line() && !confirm() {
+            return self.settle();
         }
         // A title that cannot be saved is only given up after a clear answer.
         if self.naming.is_some() && waits && !self.end_title() {
@@ -798,6 +805,12 @@ impl App {
             Msg::Details => self.ask_details(),
             Msg::Typed(at, words) => {
                 self.type_field(at, words);
+                // A line of the outline is also saved after a pause.
+                if matches!(self.ask, Some(Ask::Outline { .. })) {
+                    let now = Instant::now();
+                    self.due = Some(now + Duration::from_secs(2));
+                    return self.arm(now);
+                }
                 return Task::none();
             }
             Msg::DetailsDone => self.save_details(),
@@ -808,6 +821,7 @@ impl App {
             Msg::SetupDone => self.finish_setup(false),
             Msg::Options => self.ask_options(),
             Msg::WritingStyle(architect) => self.set_writing_style(architect),
+            Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,

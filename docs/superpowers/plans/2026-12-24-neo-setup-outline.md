@@ -175,8 +175,10 @@ Decided while building: the gray line code is `src/ghosts.rs` and the operations
 
 **Rules** View, then Outline, and Escape to return. One line per story chapter, its part above it and lettered sections below. Enter adds a chapter. Tab adds a section, or makes an empty chapter line a section of the chapter above. Shift+Tab makes a section a chapter. Backspace removes an empty line only. Up and Down move. A line's words are saved when the line is left, and on the autosave timer. An Architect's new book opens in Outline.
 
-- [ ] Failing tests: `enter_adds_a_chapter_below`, `tab_adds_a_section_and_shift_tab_makes_it_a_chapter`, `backspace_removes_only_an_empty_line`, `a_composing_enter_adds_no_chapter`, `an_architects_new_book_opens_in_outline`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `enter_adds_a_chapter_below`, `tab_adds_a_section_and_shift_tab_makes_it_a_chapter`, `backspace_removes_only_an_empty_line`, `a_composing_enter_adds_no_chapter`, `an_architects_new_book_opens_in_outline`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Decided while building: Outline is a window over the page, showing nine lines around the one being written. The menu letter is O&utline, because Keep chapters open has O. Enter always adds below, since the field does not tell where the caret is. Backspace removes a line only on a press after the one that emptied it. Ctrl+Z and Ctrl+Y work inside the window.
 
 #### Task 31: Accept and record 0.11.0
 

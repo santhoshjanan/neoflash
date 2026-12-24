@@ -151,6 +151,9 @@ impl App {
                 all.push(item("&Typography…", "", Msg::Typography));
             }
             Menu::View if page => {
+                if self.may_outline() {
+                    all.push(item("O&utline", "", Msg::Outline(outline::Act::Open)));
+                }
                 if self.book.is_some() {
                     all.push(item("&Chapters", "F6", Msg::Chapters));
                     let mut keep = item("Keep chapters &open", "", Msg::KeepChapters);

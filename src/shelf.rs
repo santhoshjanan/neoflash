@@ -73,6 +73,15 @@ pub enum Ask {
         author: String,
         failed: Option<String>,
     },
+    Outline {
+        // The line the keyboard is on, and its words as typed.
+        at: outline::At,
+        words: String,
+        // Whether the last change took the last letter.
+        emptied: bool,
+        // Whether this visit to the line has made a step already.
+        saved: bool,
+    },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Import {
@@ -326,6 +335,10 @@ impl App {
                 self.clear_checkpoint();
                 self.dirty = false;
                 self.open_copied(id, &folder);
+                // An Architect starts in the outline.
+                if neo::json(&dir, "library.json").is_some_and(|s| s["writingStyle"] == "plotter") {
+                    self.open_outline();
+                }
             }
             Err(error) => {
                 self.ask = Some(Ask::NotMade(error.to_string()));
@@ -530,6 +543,7 @@ impl App {
                 skipped,
                 failed,
             }) => self.setup_choices(*looks, *skipped, failed.is_some()),
+            Some(Ask::Outline { .. }) => vec![own("Close", Msg::Outline(outline::Act::Close))],
             // The two fields come first, so that Tab goes through them.
             Some(Ask::Details { .. }) => vec![
                 own("Title", Msg::Stay),
@@ -654,6 +668,9 @@ impl App {
         if menu::opened_by(&key, modifiers).is_some() {
             return Task::none();
         }
+        if matches!(self.ask, Some(Ask::Outline { .. })) && matches!(key, Key::Character(_)) {
+            return self.outline_key(&key, modifiers, repeat);
+        }
         if let Key::Character(c) = &key {
             if on_page || self.ask.is_some() || repeat {
                 return self.settle();
@@ -667,6 +684,9 @@ impl App {
         let Key::Named(key) = key else {
             return Task::none();
         };
+        if matches!(self.ask, Some(Ask::Outline { .. })) {
+            return self.outline_key(&Key::Named(key), modifiers, repeat);
+        }
         // A field keeps its own keys, and the input method keeps its Enter.
         if self.field().is_some() {
             match key {
@@ -1212,6 +1232,7 @@ impl App {
                 "Title and author",
                 self.detail_fields(title, author, failed.as_deref()),
             ),
+            Some(Ask::Outline { .. }) => ("Outline", self.outline_view(look.text, look.ring)),
             Some(Ask::Refused(problem)) => (
                 "Import a NEO library",
                 vec![line(problem.clone()).color(ALERT).into()],
@@ -1274,11 +1295,16 @@ impl App {
             .enumerate()
             .skip(first)
             .map(|(i, (label, msg))| plain(label, msg, self.focus == Some(i), look));
+        // The outline shows a set number of lines, and needs more room for them.
+        let tallest = match self.ask {
+            Some(Ask::Outline { .. }) => 420,
+            _ => 316,
+        };
         let card = container(
             column![
                 text(title).font(Font::with_name("Georgia")).size(26),
                 // Long paths scroll, so the buttons stay in the smallest window.
-                container(scrollable(column(lines).spacing(8).width(Fill))).max_height(316),
+                container(scrollable(column(lines).spacing(8).width(Fill))).max_height(tallest),
                 row(actions).spacing(10)
             ]
             .spacing(20),

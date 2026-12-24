@@ -35,6 +35,7 @@ impl App {
     // The field that has the keyboard, by its widget ID.
     pub fn field(&self) -> Option<&'static str> {
         let ids = match self.ask {
+            Some(Ask::Outline { .. }) => return Some("outline-line"),
             Some(Ask::Details { .. }) => [FIELDS[0].0, FIELDS[1].0],
             Some(Ask::Setup { looks: false, .. }) => ["setup-author", "setup-pen"],
             _ => return None,
@@ -49,6 +50,11 @@ impl App {
         }
     }
     pub fn type_field(&mut self, at: usize, text: String) {
+        if let Some(Ask::Outline { words, emptied, .. }) = &mut self.ask {
+            *emptied = text.is_empty() && !words.is_empty();
+            *words = text;
+            return;
+        }
         let fields = match &mut self.ask {
             Some(Ask::Details { title, author, .. }) => [title, author],
             Some(Ask::Setup { looks: false, .. }) => [&mut self.setup.author, &mut self.setup.pen],

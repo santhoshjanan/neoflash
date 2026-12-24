@@ -3,6 +3,7 @@
 use super::*;
 use chapters::{ListEdit, Obstacle};
 use history::{Caret, Step};
+use keyboard::{Key, Modifiers, key::Named};
 use markup::Chapter;
 use serde_json::{Value, json};
 
@@ -17,6 +18,22 @@ pub struct Line {
     pub text: String,
 }
 type Pages = Vec<(String, Option<Chapter>, Option<Chapter>)>;
+
+// What is done in the Outline window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Act {
+    Open,
+    Close,
+    Enter,
+    Tab,
+    Untab,
+    Up,
+    Down,
+    Remove,
+    Go(At),
+    Undo,
+    Redo,
+}
 
 fn words(section: &Value, key: &str) -> String {
     section[key].as_str().unwrap_or_default().into()
@@ -87,8 +104,153 @@ impl App {
         let after = before.with_notes(&notes(sections))?;
         (after != before).then(|| (id.to_owned(), Some(before), Some(after)))
     }
+    // Whether the Outline can be opened.
+    pub fn may_outline(&self) -> bool {
+        self.screen == Screen::Page && self.ask.is_none() && self.may_arrange()
+    }
+    // On the line of the chapter on the page.
+    pub fn open_outline(&mut self) {
+        if !self.may_outline() || !self.ready_to_arrange() {
+            return;
+        }
+        let Some(open) = &self.book else {
+            return;
+        };
+        let current = open.current.clone();
+        self.refused = None;
+        self.composing = false;
+        self.focus = None;
+        self.ask = Some(Ask::Outline {
+            at: (current.clone(), None),
+            words: String::new(),
+            emptied: false,
+            saved: false,
+        });
+        self.show_line((current, None));
+    }
+    // Moves the keyboard to a line, or to the nearest one that is there.
+    fn show_line(&mut self, wanted: At) {
+        let lines = self.outline_lines();
+        let lines: Vec<_> = lines.into_iter().filter(|l| !l.part).collect();
+        let exact = |l: &&Line| l.chapter == wanted.0 && l.section == wanted.1;
+        let found = lines.iter().find(exact);
+        let found = found.or_else(|| lines.iter().find(|l| l.chapter == wanted.0));
+        let Some(line) = found.or(lines.first()) else {
+            self.ask = None;
+            return;
+        };
+        if let Some(Ask::Outline {
+            at,
+            words,
+            emptied,
+            saved,
+        }) = &mut self.ask
+        {
+            *at = (line.chapter.clone(), line.section.clone());
+            *words = line.text.clone();
+            (*emptied, *saved) = (false, false);
+        }
+    }
+    // Saves the words of the line the keyboard is on. All the saves of one visit
+    // to a line are one step. False when they could not be saved.
+    pub fn keep_line(&mut self) -> bool {
+        let Some(Ask::Outline {
+            at, words, saved, ..
+        }) = &self.ask
+        else {
+            return true;
+        };
+        let (at, words, merge) = (at.clone(), words.clone(), *saved);
+        self.refused = None;
+        let steps = self.steps;
+        let done = self.write_line_step(&at, &words, merge);
+        let stepped = self.steps != steps;
+        if let Some(Ask::Outline { saved, .. }) = &mut self.ask {
+            *saved |= stepped;
+        }
+        done
+    }
+    pub fn outline(&mut self, act: Act) {
+        if act == Act::Open {
+            return self.open_outline();
+        }
+        let Some(Ask::Outline { at, .. }) = &self.ask else {
+            return;
+        };
+        let at = at.clone();
+        // The line's words go first, so that nothing typed is lost.
+        if !self.keep_line() {
+            return;
+        }
+        let next = match act {
+            Act::Close => {
+                self.ask = None;
+                return;
+            }
+            Act::Enter => self.enter_line(&at, false),
+            Act::Tab => self.tab_line(&at),
+            Act::Untab => self.untab_line(&at),
+            Act::Remove => self.remove_line(&at),
+            Act::Up | Act::Down => {
+                let lines = self.outline_lines();
+                let lines: Vec<_> = lines.into_iter().filter(|l| !l.part).collect();
+                let here = lines
+                    .iter()
+                    .position(|l| l.chapter == at.0 && l.section == at.1);
+                let to = here.and_then(|i| match act {
+                    Act::Up => i.checked_sub(1),
+                    _ => Some(i + 1),
+                });
+                let line = to.and_then(|i| lines.get(i));
+                line.map(|l| (l.chapter.clone(), l.section.clone()))
+            }
+            Act::Go(to) => Some(to),
+            Act::Undo | Act::Redo => {
+                self.travel(act == Act::Undo);
+                self.show_line(at);
+                return;
+            }
+            Act::Open => None,
+        };
+        if let Some(next) = next {
+            self.show_line(next);
+        }
+    }
+    // Every key while the Outline is open. The field keeps the ones not named here.
+    pub fn outline_key(&mut self, key: &Key, modifiers: Modifiers, repeat: bool) -> Task<Msg> {
+        let Some(Ask::Outline { words, emptied, .. }) = &mut self.ask else {
+            return Task::none();
+        };
+        // The press that takes the last letter must not take the line too.
+        let just = std::mem::take(emptied);
+        let empty = words.is_empty();
+        let act = match key {
+            Key::Character(c) if modifiers == Modifiers::COMMAND => match c.as_str() {
+                "z" => Act::Undo,
+                "y" => Act::Redo,
+                _ => return Task::none(),
+            },
+            Key::Named(Named::Escape) if !self.composing => Act::Close,
+            Key::Named(Named::Enter) if !self.composing && !repeat => {
+                self.held = true;
+                Act::Enter
+            }
+            Key::Named(Named::Tab) if !repeat => {
+                if modifiers.shift() {
+                    Act::Untab
+                } else {
+                    Act::Tab
+                }
+            }
+            Key::Named(Named::ArrowUp) => Act::Up,
+            Key::Named(Named::ArrowDown) => Act::Down,
+            Key::Named(Named::Backspace) if empty && !just && !repeat => Act::Remove,
+            _ => return Task::none(),
+        };
+        self.update(Msg::Outline(act))
+    }
     // Makes one change to the outline, undone as one step.
-    fn outline_step(&mut self, pages: Pages, edits: Vec<ListEdit>) -> bool {
+    fn outline_step(&mut self, pages: Pages, edits: Vec<ListEdit>, merge: bool) -> bool {
         let Some(open) = &self.book else {
             return false;
         };
@@ -117,12 +279,21 @@ impl App {
         };
         let done = self.apply_step(&step);
         if done {
-            self.history.add(step);
+            self.steps += 1;
+            if merge {
+                self.history.merge(step);
+            } else {
+                self.history.add(step);
+            }
         }
         done
     }
     // Saves a line's words. False when they could not be saved.
+    #[cfg(test)]
     pub fn write_line(&mut self, at: &At, text: &str) -> bool {
+        self.write_line_step(at, text, false)
+    }
+    fn write_line_step(&mut self, at: &At, text: &str, merge: bool) -> bool {
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if !self.ready_to_arrange() {
             return false;
@@ -139,7 +310,7 @@ impl App {
                 id: id.clone(),
                 text,
             };
-            return self.outline_step(Vec::new(), vec![edit]);
+            return self.outline_step(Vec::new(), vec![edit], merge);
         };
         let mut list = open.book.sections(id);
         let Some(i) = found(&list, section) else {
@@ -154,7 +325,7 @@ impl App {
             id: id.clone(),
             list,
         };
-        self.outline_step(pages, vec![edit])
+        self.outline_step(pages, vec![edit], merge)
     }
     // A new chapter with these notes, after another one or first.
     fn new_chapter(
@@ -195,7 +366,8 @@ impl App {
             Some(id.clone())
         };
         let (new, pages, edits) = self.new_chapter(after, String::new(), Vec::new())?;
-        self.outline_step(pages, edits).then_some((new, None))
+        self.outline_step(pages, edits, false)
+            .then_some((new, None))
     }
     // Tab: a section below this one, or an empty chapter folded into the one above.
     pub fn tab_line(&mut self, at: &At) -> Option<At> {
@@ -213,7 +385,7 @@ impl App {
                 id: id.clone(),
                 list,
             };
-            let done = self.outline_step(Vec::new(), vec![edit]);
+            let done = self.outline_step(Vec::new(), vec![edit], false);
             return done.then(|| (id.clone(), Some(new)));
         }
         let Some(above) = self.story_before(id) else {
@@ -252,7 +424,7 @@ impl App {
                 list,
             },
         ];
-        let done = self.outline_step(pages, edits);
+        let done = self.outline_step(pages, edits, false);
         done.then_some((above, Some(new)))
     }
     // Shift+Tab: a section becomes a chapter. The sections after it go along,
@@ -284,7 +456,8 @@ impl App {
             id: id.clone(),
             list,
         });
-        self.outline_step(pages, edits).then_some((new, None))
+        self.outline_step(pages, edits, false)
+            .then_some((new, None))
     }
     // Backspace on an empty line. Gives the line above.
     pub fn remove_line(&mut self, at: &At) -> Option<At> {
@@ -307,7 +480,7 @@ impl App {
                 list,
             };
             return self
-                .outline_step(pages, vec![edit])
+                .outline_step(pages, vec![edit], false)
                 .then(|| (id.clone(), above));
         }
         let story = open.book.entries.iter().filter(|e| e.story).count();
@@ -324,7 +497,7 @@ impl App {
         let focus = self.story_before(id).or(next)?;
         let pages = page.map(|page| (id.clone(), Some(page), None));
         let edit = ListEdit::Remove { id: id.clone() };
-        self.outline_step(pages.into_iter().collect(), vec![edit])
+        self.outline_step(pages.into_iter().collect(), vec![edit], false)
             .then_some((focus, None))
     }
 }

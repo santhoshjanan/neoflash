@@ -154,6 +154,9 @@ fn setup_works_from_the_keyboard_alone() {
     assert_eq!(focused(&app), "Start writing");
     press(&mut app, Named::Enter);
     let _ = app.update(Msg::Released);
+    // An Architect's book opens in Outline, and Escape goes to the page.
+    assert!(matches!(app.ask, Some(Ask::Outline { .. })));
+    press(&mut app, Named::Escape);
     assert!(app.ask.is_none() && app.typing());
 }
 #[test]
