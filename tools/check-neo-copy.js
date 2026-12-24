@@ -1,7 +1,8 @@
 'use strict';
 
 // Compares a NEO library with its NeoFlash working copy:
-//   node tools/check-neo-copy.js <original> <copy>
+//   node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]...
+// Only the chapters named as changed may differ, and NEO must read them as saved.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -39,12 +40,13 @@ function differences(a, b) {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((name) => a[name] !== b[name]).sort();
 }
 
-function loadNeo(dir) {
+// NEO keeps its last words in its own data folder, so that is disposable too.
+function loadNeo(dir, userData = os.tmpdir()) {
   const handlers = new Map();
   const electron = {
     app: {
       commandLine: { appendSwitch() {} },
-      getPath: () => os.tmpdir(),
+      getPath: () => userData,
       getLocale: () => 'en',
       requestSingleInstanceLock: () => true,
       whenReady: () => ({ then() {} }),
@@ -79,7 +81,7 @@ async function readWithNeo(library) {
   try {
     const dir = path.join(temp, 'library');
     fs.cpSync(library, dir, { recursive: true, preserveTimestamps: true });
-    const call = loadNeo(dir);
+    const call = loadNeo(dir, path.join(temp, 'data'));
     const seen = { 'library:read': await call('library:read'), 'library:listBooks': await call('library:listBooks') };
     let chapters = 0;
     const books = fs.readdirSync(dir).filter((name) => name.startsWith('book-')).sort();
@@ -98,16 +100,34 @@ async function readWithNeo(library) {
   }
 }
 
+// Everything after the folders: --changed <book>/<chapter>, any number of times.
+function changedChapters(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i += 2) {
+    const [book, chapter, more] = (args[i + 1] || '').split('/');
+    if (args[i] !== '--changed' || !book || !chapter || more !== undefined) throw new Error('Expected --changed <book>/<chapter>');
+    out.push({ book, chapter, file: `${book}/chapters/${chapter}.html`, read: `chapter:read ${book} ${chapter}` });
+  }
+  return out;
+}
+
 async function main() {
-  const [original, copy] = process.argv.slice(2);
-  if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy>');
+  const [original, copy, ...rest] = process.argv.slice(2);
+  if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]...');
+  const changed = changedChapters(rest);
   const before = [hashes(original), hashes(copy)];
-  let wrong = differences(before[0], before[1]).filter((name) => name !== MARK || name in before[0]);
+  const other = differences(before[0], before[1]).filter((name) => name !== MARK || name in before[0]);
+  for (const { file } of changed) if (!other.includes(file)) throw new Error(`Not changed: ${file}`);
+  let wrong = other.filter((name) => !changed.some(({ file }) => file === name));
   if (wrong.length) throw new Error(`Different files: ${wrong.join(', ')}`);
-  console.log(`Same files: ${Object.keys(before[0]).length}`);
+  console.log(`Same files: ${Object.keys(before[0]).length - changed.length}`);
   const [a, b] = [await readWithNeo(original), await readWithNeo(copy)];
   const text = (seen) => Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, JSON.stringify(v)]));
-  wrong = differences(text(a.seen), text(b.seen));
+  for (const { file, read } of changed) {
+    if (b.seen[read] !== fs.readFileSync(path.join(copy, file), 'utf8')) throw new Error(`NEO reads something else: ${file}`);
+    console.log(`NEO reads the changed chapter: ${file}`);
+  }
+  wrong = differences(text(a.seen), text(b.seen)).filter((name) => !changed.some(({ read }) => read === name));
   if (wrong.length) throw new Error(`Different in NEO: ${wrong.join(', ')}`);
   if (!a.books) throw new Error('NEO found no books');
   wrong = [...differences(before[0], hashes(original)), ...differences(before[1], hashes(copy))];
@@ -115,7 +135,10 @@ async function main() {
   console.log(`Same in NEO: ${a.books} books, ${a.chapters} chapters`);
 }
 
-main().catch((error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+module.exports = { loadNeo };
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}

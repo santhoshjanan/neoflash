@@ -76,10 +76,13 @@ fn has_words(html: &str) -> bool {
 // The file is replaced whole or not at all. The watcher sees every step.
 fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
     if fs::metadata(path).is_ok_and(|data| data.permissions().readonly()) {
-        return Err(io::Error::other(format!(
-            "{} is read-only.",
-            path.display()
-        )));
+        // Short enough to be read in full beside "Not saved".
+        let list = path.extension().is_none_or(|end| end != "html");
+        return Err(io::Error::other(if list {
+            "The book’s chapter list is read-only."
+        } else {
+            "This chapter’s file is read-only."
+        }));
     }
     at(path)?;
     let at = std::cell::RefCell::new(at);

@@ -56,7 +56,12 @@ impl Editor {
 
         Weak {
             raw: Arc::downgrade(editor),
-            bounds: editor.bounds,
+            // NeoFlash: half-visible lines reach past the bounds, so say so.
+            // Otherwise a renderer thinks everything fits and does not clip.
+            bounds: Size::new(
+                editor.bounds.width,
+                editor.bounds.height + buffer_from_editor(&editor.editor).metrics().line_height,
+            ),
         }
     }
 

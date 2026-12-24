@@ -472,3 +472,57 @@ The real app. Approved by the writer on 24 December 2026. NeoFlash 0.6.0 release
 - Two copies of the same library look alike except for the name beside each shelf.
 
 Not tested: choosing the library, Change… and Locate… by hand in the Windows folder window, a real NEO library, real OneDrive or iCloud files, a full disk, network drives, 150% scaling, a screen reader, a physical keyboard, macOS and Linux.
+
+## N3 Part 1 native results · 24 December 2026
+
+The real app. Waiting for the writer's review. NeoFlash 0.7.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,577,792 bytes, SHA-256 `9ED25FA178A38DCB2DB42B07DD8B3F3AC1FEA40AA153C74C3520F89CE78C924C`. The library was made up, with English and Malayalam text: a small book with footnotes, hidden text and a damaged chapter, and a book of 95,383 words with one chapter of about 20,000. No real NEO library was opened.
+
+**Automated** `./check.ps1` passed 167 tests. Lines: 92.36% overall, chapters 98.62%, document 100%, editor 97.26%, import 99.56%, library 99.10%, markup 99.35%, neo 98.28%, recovery 97.46%, typography 100%, studio 91.47%, shelf 83.39%, main 81.72%.
+
+New tests were seen failing first, with one exception. The tests for writing in the window (Task 6) were written together with its code, so they first failed only because the code did not compile. To make up for that, eight rules were broken on purpose, one at a time. At least one test caught each.
+
+**How it was tried** **window** is the real app window with key presses and clicks sent by the test tool. **code** is a temporary test that was not kept. **tool** is a script. The working copy was made by the app's own import code, not through the Windows folder window.
+
+| Check (W1–W2, L05, S01–S02) | How | Result |
+|---|---|---|
+| Open a book | window | Pass. It opened at NEO's saved chapter and place. |
+| Type mixed English, Malayalam, `&` and `<b>` | window | Pass. Saved as text, and the hidden paragraph, footnote, poetry and alignment stayed. |
+| Bold and italic, by selection and for the next words | window | Pass. Undo took the bold away again. |
+| Delete a footnote mark | window | Pass. Refused with "This part cannot be changed yet". The comma beside it could be deleted. |
+| A damaged chapter | window | Pass. Shown for reading only, and typing changed nothing. |
+| Another program changes the open chapter | window | Pass. Both versions are kept, and the other one is the next chapter. |
+| A read-only file | window | Pass. Not saved, the chapter stayed open, with Retry and Save as…. |
+| End the process with unsaved words, start again | window | Pass. The words, chapter and caret came back, and then saved. |
+| Change chapters, F6, Shift+F6, arrows and Enter | window | Pass. The chosen chapter scrolls into view. |
+| Smallest window | window | Pass after the repair below. |
+| Network connections while running | tool | None seen in one check. |
+| Edited copy read with NEO's own code | tool | Pass. All 50 chapters read exactly as saved, including the kept version. |
+| Only the edited files differ from the original | tool | Pass. The edited chapters, the new one, `book.json` with its backup, and the mark. |
+| NEO saves a chapter, NeoFlash opens it | tool, code | Pass, with its italics. |
+| Saved chapters in an editable browser page | tool | Pass. Same bytes, words and footnotes. A test page only: NeoFlash does not display HTML. |
+| The original library afterwards | tool | Pass. All 52 files identical to a freshly made one. |
+
+**Long book** Measured by a temporary test, without drawing: opening the book 21 ms, opening the 20,000-word chapter 108 ms, typing 1.5 ms on average and 2.6 ms at worst, undo 104 ms. In the window NeoFlash used 77 MB with that chapter open. The delay on screen was not measured.
+
+**Found and fixed**
+
+- Half-visible lines were drawn past the top and bottom of the page, and pieces of them stayed after a jump. The cause is in the drawing library, so the repair is in `vendor/iced_graphics`. Seen wrong and then right on screen.
+- "Not saved" was followed by a path too long to fit, which hid the reason. It now says "This chapter’s file is read-only."
+
+**Choices made while building**
+
+- Words outside any paragraph are shown but protected. Deleting part of a section break removes all of it.
+- Bold or Italic with nothing selected applies to the next words. Nothing on screen shows that it is on.
+- The other version is kept only if it has words and is not already in the book.
+- A chapter that cannot be saved keeps you on it. Closing the window still works once recovery holds the words.
+- Save as… in a book writes a plain text file without formatting. The button appears after a failed save, and Ctrl+Shift+S always works.
+- The chapter list is always shown. Hiding it belongs to Part 3.
+
+**Known limits**
+
+- A selection cannot yet be moved between chapters, and chapters cannot be added, moved or renamed. That is Part 2.
+- Undo on a 20,000-word chapter takes about a tenth of a second.
+- The Bookshelf cannot be reached while a chapter cannot be saved. New can discard it.
+- The list has no Home or End key.
+
+Not tested: Import…, Change… and Locate… by hand in the Windows folder window, a real NEO library, real Malayalam keyboard composition, a physical keyboard, real cloud files, a full disk, network drives, 150% scaling, a screen reader, macOS and Linux.

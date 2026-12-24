@@ -45,6 +45,8 @@ Approved with N2 on 24 December 2026: “Could not read Chapter 1 and 2 more” 
 
 Approved with the N3 plan on 24 December 2026: “(other version)” after a chapter title, “Import this library again to write in it”, “This part cannot be changed yet”, Bold and Italic.
 
+Proposed with 0.7.0, waiting for approval: “Saved · Both versions kept”, “Text file saved without formatting”, “This chapter’s file is read-only.”, “The book’s chapter list is read-only.”, “Reading only · This book has no chapters yet.”, Empty, “Scripts cannot be changed yet.”, “The list of chapters is damaged.”, “This chapter could not be read.”, “This chapter cannot be changed yet.” and “Built from your chapters.”
+
 Approved with T2 on 23 December 2026: Keep open, Not saved, Page: Paper, Page: Night, Keep chapters open, Move chapter up and Move chapter down.
 
 Approved with T3 on 23 December 2026: Move to Darlings, Where should this go?, Place here, Save and take snapshot, No longer in the book, Now a section and Notes list.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved with its five choices, 24 December 2026. Part 1 is being built. Parts 2 and 3 start after the writer has tried the build before them.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and waits for the writer. Parts 2 and 3 start after the writer has tried the build before them.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
@@ -259,13 +259,13 @@ impl Book {
 
 ### Task 7: Accept Part 1
 
-- [ ] **Step 1: Check with NEO's own code.** Extend `tools/check-neo-copy.js` with `--changed <book>/<chapter>`: every other file is identical, and NEO's reader returns the edited words. Then change a chapter through NEO's `chapter:write` and open it in NeoFlash (L05, both directions).
-- [ ] **Step 2: Check the format with a browser.** Load saved synthetic chapters into an editable page in the built-in browser. Reading its `innerHTML` back must give the same text, styles and footnotes. This is a test page only.
-- [ ] **Step 3: Build** 0.7.0 with `cargo build --release --locked`.
-- [ ] **Step 4: Try the real app** with disposable data: edit mixed English and Malayalam, change chapters, bold and italic, a footnote, a file changed by another program, a read-only file, end the process while typing, the smallest window, the keyboard. Open a synthetic 100,000-word book with one 20,000-word chapter. Record opening time, typing delay and memory.
-- [ ] **Step 5: Compare hashes** of the synthetic original. Expected: identical.
-- [ ] **Step 6: Record** evidence, labels, parity rows and the checkpoint. Name every gap, including real Malayalam keyboards and the Windows folder window.
-- [ ] **Step 7: Commit**, then ask the writer to try it.
+- [x] **Step 1: Check with NEO's own code.** Extend `tools/check-neo-copy.js` with `--changed <book>/<chapter>`: every other file is identical, and NEO's reader returns the edited words. Then change a chapter through NEO's `chapter:write` and open it in NeoFlash (L05, both directions).
+- [x] **Step 2: Check the format with a browser.** Load saved synthetic chapters into an editable page in the built-in browser. Reading its `innerHTML` back must give the same text, styles and footnotes. This is a test page only.
+- [x] **Step 3: Build** 0.7.0 with `cargo build --release --locked`.
+- [x] **Step 4: Try the real app** with disposable data: edit mixed English and Malayalam, change chapters, bold and italic, a footnote, a file changed by another program, a read-only file, end the process while typing, the smallest window, the keyboard. Open a synthetic 100,000-word book with one 20,000-word chapter. Record opening time, typing delay and memory.
+- [x] **Step 5: Compare hashes** of the synthetic original. Expected: identical.
+- [x] **Step 6: Record** evidence, labels, parity rows and the checkpoint. Name every gap, including real Malayalam keyboards and the Windows folder window.
+- [x] **Step 7: Commit**, then ask the writer to try it.
 
 ---
 

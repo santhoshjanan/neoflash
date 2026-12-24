@@ -153,7 +153,10 @@ fn a_failed_save_keeps_the_chapter_on_the_page() {
         let _ = app.update(msg);
         assert!(app.screen == Screen::Page && app.ask.is_none() && app.dirty);
         assert!(current(&app) == "c9" && app.editor.text() == "Long Before.");
-        assert!(app.page_status().starts_with("Not saved · "));
+        assert_eq!(
+            app.page_status(),
+            "Not saved · This chapter’s file is read-only."
+        );
     }
     assert!(drafted(&app));
     let _ = app.view();

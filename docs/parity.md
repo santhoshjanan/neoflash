@@ -14,10 +14,10 @@ L01 is partial. All other rows are pending. M rows are NeoFlash enhancements. A0
 |L02|shelf|Duplicate, reshelve, assign pen names, bind a shelf into parts and preserve originals|tabs|Pending|
 |L03|shelf, saving, art.js (root)|Generate and reroll covers, change title and author, keep optional painted covers opt-in. [Proposed C1–C5](superpowers/specs/2026-12-23-neoflash-design.md#painted-covers--l03--proposal-for-review)|cover-text|Pending|
 |L04|main|Select, merge and move libraries, handle blocked folders and unavailable cloud files|library-folder library-move library-blocked folder-probe icloud icloud-download|Partial. [N2](design/review.md#n2-native-results--24-december-2026): choose, copy and locate a library on Windows, and refuse files that are only in the cloud. Merging, moving and downloading are not built.|
-|L05|main|Recover missing metadata and orphan chapters, keep deleted words recoverable|filesystem chapter-recovery|Partial. [N2](design/review.md#n2-native-results--24-december-2026): lost metadata is worked out while reading, and nothing is repaired on disk. Orphan chapters are copied but not shown.|
+|L05|main|Recover missing metadata and orphan chapters, keep deleted words recoverable|filesystem chapter-recovery|Partial. [N2](design/review.md#n2-native-results--24-december-2026): lost metadata is worked out while reading, and nothing is repaired on disk. Orphan chapters are copied but not shown. [N3 Part 1](design/review.md#n3-part-1-native-results--24-december-2026): chapters edited in either program open in the other.|
 |E01|typing|One, two and three Enters create paragraph, section and chapter. Check undo and IME confirmation|typing-rules caret|Pending|
 |E02|typing-rules|Check smart quotes, dashes, ellipses, capitalization and Markdown emphasis while typing and pasting|quotes incoming-quotes dashes emphasis|Pending|
-|E03|paragraphs|Preserve poetry, flush lines, nonbreaking marks, fonts, emphasis and alignment through whole-book edits|book-align carried-align format-menu non-breaking-marks typing-style spans|Pending|
+|E03|paragraphs|Preserve poetry, flush lines, nonbreaking marks, fonts, emphasis and alignment through whole-book edits|book-align carried-align format-menu non-breaking-marks typing-style spans|Partial. [N3 Part 1](design/review.md#n3-part-1-native-results--24-december-2026): poetry, alignment, bold and italic survive edits within one chapter on Windows. Whole-book edits are not built.|
 |E04|typing-rules|Open chapters with punctuation and drop caps, verify caret placement and selection|dropcap break-words|Pending|
 |E05|nav|Reorder and renumber chapters, mark prologue and epilogue, navigate without losing position|nav-scroll|Pending|
 |E06|undo|Undo and redo across structural edits, paste and selection replacement|undo|Pending|
@@ -35,8 +35,8 @@ L01 is partial. All other rows are pending. M rows are NeoFlash enhancements. A0
 |V04|spellcheck|Run on-demand spellcheck, change dictionary and retain custom words|spellcheck custom-dictionary danish|Pending|
 |V05|undo|Read selection aloud, stop and look up selected words|look-up|Pending|
 |V06|saving, spellcheck, core|Check words, characters, goals, sprints, daily totals and paste rules across midnight|words char-count daily-words|Pending|
-|S01|saving|Autosave changed chapters only, retry failed writes and survive interrupted replacement|blocked-write double-save power-loss|Pending|
-|S02|saving|Edit from two devices, retain conflicting versions and recover stale sync copies|twodevices chapter-recovery|Pending|
+|S01|saving|Autosave changed chapters only, retry failed writes and survive interrupted replacement|blocked-write double-save power-loss|Partial. [N3 Part 1](design/review.md#n3-part-1-native-results--24-december-2026): only the edited chapter is written, failed saves can be tried again, and words survive a forced stop. Power loss was not tested.|
+|S02|saving|Edit from two devices, retain conflicting versions and recover stale sync copies|twodevices chapter-recovery|Partial. [N3 Part 1](design/review.md#n3-part-1-native-results--24-december-2026): both versions are kept when another program changes the open chapter. Two devices and sync copies were not tested.|
 |S03|saving|Create, compare, restore, prune and delete snapshots without losing the current draft|snapshots snapshot-order snapshot-thinning snapshot-comparison snapshot-delete|Pending|
 |S04|main|Restore from daily ZIP and verify retention and unreadable-file handling|filesystem|Pending|
 |X01|find|Import DOCX, Markdown and text, detect chapters and breaks, insert chapters in an existing book|import import-chapters|Pending|

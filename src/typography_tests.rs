@@ -330,3 +330,61 @@ fn styled_words_are_shaped_with_real_letters_and_the_caret_follows() {
     assert_eq!(widths[0].0, widths[4].0);
     assert!(rows[1] > rows[0], "bold should have wrapped: {rows:?}");
 }
+// Ink outside the page is never cleared, so it would stay after the text moves.
+#[test]
+fn half_visible_lines_stay_inside_the_page() {
+    use iced::advanced::{
+        graphics::text as graphics,
+        renderer::{Headless, Renderer as _},
+        text::{
+            Editor as _, Renderer as _, Wrapping,
+            editor::{Action, Edit},
+        },
+    };
+    use iced::{Color, Pixels, Point, Rectangle, Size};
+    let page = Rectangle::new(Point::new(20.0, 40.0), Size::new(200.0, 85.0));
+    let mut editor = graphics::Editor::with_text(&["gÅgÅgÅ"; 12].join("\n"));
+    let mut high = Indic::new(&("Nirmala UI", 22));
+    let mut layout = |editor: &mut graphics::Editor| {
+        editor.update(
+            page.size(),
+            Font::with_name("Georgia"),
+            Pixels(22.),
+            line_height(22, 22),
+            Wrapping::WordOrGlyph,
+            &mut high,
+        );
+    };
+    let mut renderer = iced::futures::executor::block_on(<iced::Renderer as Headless>::new(
+        Font::DEFAULT,
+        Pixels(16.),
+        Some("tiny-skia"),
+    ))
+    .unwrap();
+    layout(&mut editor);
+    // From the top, and with the last line at the bottom edge.
+    for end in [false, true] {
+        if end {
+            editor.perform(Action::Move(
+                iced::advanced::text::editor::Motion::DocumentEnd,
+            ));
+            editor.perform(Action::Edit(Edit::Insert('g')));
+            layout(&mut editor);
+        }
+        renderer.reset(Rectangle::with_size(Size::new(240.0, 170.0)));
+        renderer.fill_editor(&editor, page.position(), Color::BLACK, page);
+        let shot = renderer.screenshot(Size::new(240, 170), 1.0, Color::WHITE);
+        let inked: Vec<_> = (0..170_u16)
+            .filter(|y| {
+                let row = usize::from(*y) * 240 * 4;
+                shot[row..row + 240 * 4].iter().any(|part| *part < 200)
+            })
+            .collect();
+        assert!(inked.iter().any(|y| (40..125).contains(y)));
+        let outside: Vec<_> = inked.iter().filter(|y| !(40..125).contains(*y)).collect();
+        assert!(
+            outside.is_empty(),
+            "end {end}: ink outside the page, rows {outside:?}"
+        );
+    }
+}
