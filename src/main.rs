@@ -9,6 +9,7 @@ mod library;
 mod markup;
 mod neo;
 mod recovery;
+mod session;
 mod shelf;
 mod studio;
 mod typography;
@@ -24,6 +25,7 @@ use library::{BookId, Library};
 use markup::Style;
 use recovery::{Draft, Recovery};
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
+use session::Spot;
 use shelf::{Ask, Screen};
 use std::{
     io,
@@ -70,7 +72,12 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
         })
         .centered()
         .subscription(|app: &App| {
-            iced::Subscription::batch([window::close_requests().map(|_| Msg::Close), app.keys()])
+            let blur = iced::event::listen_with(|event, _, _| {
+                matches!(event, iced::Event::Window(window::Event::Unfocused))
+                    .then_some(Msg::Unfocused)
+            });
+            let closing = window::close_requests().map(|_| Msg::Close);
+            iced::Subscription::batch([closing, blur, app.keys()])
         })
 }
 
@@ -126,6 +133,8 @@ enum Msg {
     TitleDone,
     // The keyboard is still putting a word together.
     Composing(bool),
+    // Another window has the keyboard now.
+    Unfocused,
     Key(keyboard::Key, keyboard::Modifiers, bool),
 }
 struct App {
@@ -171,6 +180,8 @@ struct App {
     indic: &'static str,
     show_fonts: bool,
     settings_dir: Option<std::path::PathBuf>,
+    // The place last written down, so that it is written only when it changes.
+    kept: Option<Spot>,
     font: &'static str,
     size: u16,
     indic_size: u16,
@@ -213,6 +224,7 @@ impl Default for App {
             indic: INDIC[0],
             show_fonts: true,
             settings_dir: None,
+            kept: None,
             size: 22,
             indic_size: 28,
         }
@@ -281,10 +293,11 @@ impl App {
             }
         }
         app.settings_dir = Some(dir.to_owned());
+        app.store = Some(store);
         if !app.dirty {
             app.enter_shelf();
+            app.return_to_last();
         }
-        app.store = Some(store);
         Ok(app)
     }
     fn status(&self) -> &'static str {
@@ -476,11 +489,33 @@ impl App {
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         self.update_with_confirmation(msg, Self::confirm_discard)
     }
-    fn update_with_confirmation(
-        &mut self,
-        msg: Msg,
-        mut confirm: impl FnMut() -> bool,
-    ) -> Task<Msg> {
+    fn update_with_confirmation(&mut self, msg: Msg, confirm: impl FnMut() -> bool) -> Task<Msg> {
+        // The place is kept before and after anything that may leave it. Typing
+        // and pointer movement wait for the next of those.
+        let keeps = !matches!(
+            msg,
+            Msg::Edit(_)
+                | Msg::Title(_)
+                | Msg::Composing(_)
+                | Msg::Over(..)
+                | Msg::Out(_)
+                | Msg::Pressed
+                | Msg::Drag(_)
+                | Msg::Edge(_)
+                | Msg::Frame
+                | Msg::Released
+                | Msg::EnterReleased
+        );
+        if keeps {
+            self.remember();
+        }
+        let task = self.handle(msg, confirm);
+        if keeps {
+            self.remember();
+        }
+        task
+    }
+    fn handle(&mut self, msg: Msg, mut confirm: impl FnMut() -> bool) -> Task<Msg> {
         if matches!(msg, Msg::Close) && self.copying.is_some() {
             self.closing = true;
             self.cancel_import();
@@ -491,7 +526,7 @@ impl App {
             Msg::Title(_) | Msg::TitleEdit | Msg::Wake | Msg::Key(..) => false,
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
-            Msg::Edge(_) | Msg::Frame => false,
+            Msg::Edge(_) | Msg::Frame | Msg::Unfocused => false,
             _ => true,
         };
         // A title that cannot be saved is only given up after a clear answer.
@@ -633,6 +668,7 @@ impl App {
                     self.save_book();
                 }
             }
+            Msg::Unfocused => return Task::none(),
             Msg::Stay => self.stay(),
             Msg::Released => {
                 self.held = false;

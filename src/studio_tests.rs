@@ -87,7 +87,7 @@ fn an_imported_book_can_be_written_and_reopened() {
     let close = app.update(Msg::Close);
     assert!(run(&mut app, close));
     let mut app = desk_relaunch(&desk, app);
-    assert!(app.screen == Screen::Shelf);
+    assert!(app.screen == Screen::Page && current(&app) == "c1" && !app.dirty);
     read(&mut app, id, "book-salt");
     go(&mut app, "c1");
     assert_eq!(app.editor.text(), "മഴ One two†");
@@ -203,7 +203,8 @@ fn closing_with_an_unsaved_chapter_recovers_it() {
     go(&mut app, "c3");
     assert!(!app.dirty && !drafted(&app));
     assert!(on_disk(&dir, "c1").starts_with("<p>മഴ</p><p>One <i>two</i>"));
-    assert!(desk_relaunch(&desk, app).screen == Screen::Shelf);
+    let app = desk_relaunch(&desk, app);
+    assert!(!app.dirty && current(&app) == "c3" && app.editor.text() == "Last.");
 }
 #[test]
 fn a_draft_that_reached_the_book_is_not_offered_again() {
@@ -215,7 +216,8 @@ fn a_draft_that_reached_the_book_is_not_offered_again() {
     // The power went after the chapter was written and before the draft was cleared.
     put(&dir, "book-salt/chapters/c9.html", "<p>Long Before.</p>");
     let app = desk_relaunch(&desk, app);
-    assert!(app.screen == Screen::Shelf && !app.dirty && app.book.is_none());
+    assert!(app.screen == Screen::Page && !app.dirty && app.page_status() == "Saved");
+    assert_eq!(app.editor.text(), "Long Before.");
     assert!(!drafted(&app));
 }
 #[test]

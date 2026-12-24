@@ -35,6 +35,15 @@ impl OpenBook {
     pub fn why(&self) -> Option<&str> {
         self.why.as_deref()
     }
+    pub fn spot(&self, line: usize, column: usize) -> Spot {
+        Spot::Chapter {
+            copy: self.dir.clone(),
+            folder: self.folder.clone(),
+            id: self.current.clone(),
+            line,
+            column,
+        }
+    }
 }
 // Where a recovered chapter belongs while its book cannot be found.
 pub struct Lost {
@@ -157,6 +166,18 @@ impl App {
             let known = book.entries.iter().any(|e| e.id == open.current);
             place = known.then_some((open.current, 0, 0));
         }
+        // A book opened for the first time since the start returns to its own place.
+        let kept = match self.stored(|spot| {
+            matches!(spot, Spot::Chapter { copy, folder: f, .. } if copy == dir && f == folder)
+        }) {
+            Some(Spot::Chapter {
+                id, line, column, ..
+            }) if place.is_none() && book.entries.iter().any(|e| e.id == id) => {
+                Some((id, line, column))
+            }
+            _ => None,
+        };
+        let place = place.or_else(|| kept.as_ref().map(|(id, ..)| (id.clone(), 0, 0)));
         let place = place.or_else(|| book.start());
         self.show(Document::default());
         self.history = history.unwrap_or_default();
@@ -172,6 +193,9 @@ impl App {
         });
         if let Some((id, paragraph, offset)) = place {
             self.load(&id, (paragraph, offset));
+        }
+        if let Some((_, line, column)) = kept {
+            self.move_caret(line, column);
         }
         Ok(())
     }

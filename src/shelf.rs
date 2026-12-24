@@ -251,10 +251,17 @@ impl App {
     }
     // An unchanged file keeps its undo history and caret.
     pub fn show(&mut self, doc: Document) {
-        if self.doc.path != doc.path || self.editor.text() != doc.text {
+        let fresh = self.doc.path != doc.path || self.editor.text() != doc.text;
+        if fresh {
             self.turn(Editor::new(&doc.text));
         }
         self.doc = doc;
+        let path = self.doc.path.as_ref().filter(|_| fresh);
+        if let Some(Spot::Text { line, column, .. }) =
+            self.stored(|spot| matches!(spot, Spot::Text { path: p, .. } if Some(p) == path))
+        {
+            self.move_caret(line, column);
+        }
         self.history.clear();
         self.book = None;
         self.lost = None;

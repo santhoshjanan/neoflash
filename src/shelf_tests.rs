@@ -71,9 +71,12 @@ fn only_files_that_open_or_save_are_listed_and_they_survive_a_restart() {
     app.file(Msg::Save, |_| Some(two.clone())).unwrap();
     let three = desk.root.path().join("three.txt");
     app.file(Msg::SaveAs, |_| Some(three.clone())).unwrap();
+    let _ = app.update(Msg::Close);
     drop(app);
+    // The last file opens again, and the list holds all three.
     let app = desk.launch();
-    assert!(app.screen == Screen::Shelf && app.shelf_problem.is_none());
+    assert!(app.screen == Screen::Page && app.shelf_problem.is_none());
+    assert_eq!(app.doc.path.as_ref(), Some(&three));
     assert_eq!(listed(&app), [one, two, three]);
 }
 #[test]
@@ -448,6 +451,7 @@ fn import_lists_every_shelf_in_order_after_the_linked_files() {
     assert!(listing(&source) == before);
     assert!(import::tests::copied(&parent.join("NEO Library")) == before);
     let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
     assert_eq!(labels(&app), shown);
     let names = |app: &App| -> Vec<String> {
         let shelves = app

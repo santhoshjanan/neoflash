@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which is approved. The detailed plan for Part 3 is written and waits for review.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which is approved. Part 3 is approved and being built, from Task 14.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
@@ -498,7 +498,7 @@ impl History {
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 
-**Status** Detailed plan written on 24 December 2026, after the writer asked to continue with 0.9.0. **Waiting for the writer's review. Nothing in it is built.**
+**Status** Approved with its six recommended choices on 24 December 2026. Task 14 is built. Tasks 15 to 21 are not.
 
 **Goal:** Reopen where the writer stopped, and keep the controls out of the way while they write, without moving the text.
 
@@ -567,11 +567,13 @@ impl App { fn remember(&mut self); fn return_to(&mut self, spot: Spot); }
 
 The file is `places.nf`, written with `recovery::replace`, with paths escaped by `library::escape`. A place is kept when a book or file is opened, when the chapter changes, at each save checkpoint, on going to the Bookshelf, when the window loses focus and on closing.
 
-- [ ] `the_last_place_is_kept_outside_the_library`: after writing in a copy and closing, `places.nf` is in NeoFlash's folder and every file in the copy and original is as the save left it. A damaged `places.nf` gives the Bookshelf.
-- [ ] `recovery_then_last_place_then_bookshelf`: three starts, with a draft, with only a place, with neither. Each opens the expected screen, chapter, line and column.
-- [ ] `a_stale_place_moves_to_the_nearest_safe_one`: a line past the end, a column inside `ക്ഷ`, and a removed chapter (which gives the book's own start).
-- [ ] `a_missing_last_book_is_never_created`: a moved text file and a moved copy each ask with Locate…, and no file or folder appears. A book removed from the Bookshelf is not reopened.
-- [ ] `each_book_returns_to_its_own_place`: write in two books, restart, open each from the Bookshelf.
+- [x] `the_last_place_is_kept_outside_the_library`: after writing in a copy and closing, `places.nf` is in NeoFlash's folder and every file in the copy and original is as the save left it. A damaged `places.nf` gives the Bookshelf.
+- [x] `recovery_then_last_place_then_bookshelf`: three starts, with a draft, with only a place, with neither. Each opens the expected screen, chapter, line and column.
+- [x] `a_stale_place_moves_to_the_nearest_safe_one`: a line past the end, a column inside `ക്ഷ`, and a removed chapter (which gives the book's own start).
+- [x] `a_missing_last_book_is_never_created`: a moved text file and a moved copy each ask with Locate…, and no file or folder appears. A book removed from the Bookshelf is not reopened.
+- [x] `each_book_returns_to_its_own_place`: write in two books, restart, open each from the Bookshelf.
+
+**Built** 24 December 2026. 222 tests pass, with 98% of `session.rs` lines covered. Also added: `losing_focus_keeps_the_place`, and `a_chapter_opens_again_at_its_caret`. The places file is read with `read_places`. Five older tests expected the Bookshelf after a restart and now expect the last manuscript. **Not yet checked in the real app.**
 
 ### Task 15: Show the caret on return
 
