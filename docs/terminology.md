@@ -65,6 +65,8 @@ Approved with T6 on 24 December 2026: Typography… in the Format menu, and “C
 
 Approved with N1 on 24 December 2026: Save your changes first?, Save this draft first?, Your changes are saved, Keep writing, Bookshelf not saved, Retry, “This window cannot save the Bookshelf” and “Removing the book never deletes the file.”
 
+Added in 0.10.0 while the writer was away, not yet approved: My Library, Title and author…, Title, Author, The book was not made, and the messages that a library or book could not be made. The setup words are the walkthrough’s.
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.

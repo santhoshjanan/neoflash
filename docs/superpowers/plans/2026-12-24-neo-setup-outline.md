@@ -131,9 +131,11 @@ Decided while building: File → "Options…" is offered on the page and the Boo
 
 ### Task 27: Accept and record 0.10.0
 
-- [ ] Set the version, run `./check.ps1`, build.
-- [ ] Try the real app with disposable data, by keyboard: setup, New book, title, chapters, restart, a failed save, Options. Open the new library with NEO's own code through a new `--created <library>` mode of `tools/check-neo-copy.js`. Measure size and memory.
-- [ ] Record results and gaps, parity, terminology, `README.md` and the checkpoint. The writer tries 0.10.0. Do not release or push without being asked.
+- [x] Set the version, run `./check.ps1`, build.
+- [x] Try the real app with disposable data, by keyboard: setup, New book, title, chapters, restart, a failed save, Options. Open the new library with NEO's own code through a new `--created <library>` mode of `tools/check-neo-copy.js`. Measure size and memory.
+- [x] Record results and gaps, parity, terminology, `README.md` and the checkpoint. The writer tries 0.10.0. Do not release or push without being asked.
+
+[Results](../../design/review.md#n4-build-1-native-results--24-december-2026). The writer has not yet tried 0.10.0.
 
 ## Build 2 · Outline (0.11.0)
 

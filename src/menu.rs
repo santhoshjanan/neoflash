@@ -30,7 +30,7 @@ pub const KEYS: &[(&str, &str)] = &[
         "Show the chapter list, and move on to the other buttons",
     ),
     ("Escape", "Go back to the page"),
-    ("Ctrl+N, Ctrl+O", "New draft, open a file"),
+    ("Ctrl+N, Ctrl+O", "New book, open a file"),
     ("Ctrl+S, Ctrl+Shift+S", "Save, save as"),
     ("Ctrl+Z, Ctrl+Y", "Undo, redo"),
     (

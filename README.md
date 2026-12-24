@@ -14,7 +14,7 @@ NeoFlash follows [NEO](https://github.com/hughhowey/neo), the distraction-free w
 
 That is about the platform, not about NEO, whose ideas are the reason NeoFlash exists. NEO starts from a simple idea: you are writing a book, so everything else should stay out of the way. NeoFlash keeps that idea and builds it again as a native program, with English and Malayalam as equals from the first day.
 
-- **Light as a feather.** NeoFlash is written in Rust and has no browser inside. The whole Windows program is one file of under 5 MB.
+- **Light as a feather.** NeoFlash is written in Rust and has no browser inside. The whole Windows program is one file of about 5 MB.
 - **Every script deserves a good page.** A novelist may use English and Malayalam in one sentence. Each script has its own font and size, and typing Malayalam should feel as natural as typing English.
 - **Your words are yours.** Manuscripts stay on your computer, in files that other programs can read. There is no account, and NeoFlash needs no network to work.
 - **Nothing you wrote should be lost.** Work is saved as you write and recovered after a crash. Original NEO libraries are never changed. When NeoFlash cannot do something safely, it refuses and says why.
@@ -22,7 +22,14 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 ## Try it
 
-Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **Try bilingual sample** to create a disposable draft. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
+Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book, or **Try bilingual sample** to create a disposable draft. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
+
+## Start a book in 0.10.0
+
+- **New book** (Bookshelf, File → New or Ctrl+N) makes a book with one chapter in `NeoFlash\My Library` in your home folder. It is in NEO’s format.
+- The first time, NeoFlash asks for your name, a pen name, Explorer or Architect, and fonts. **Skip setup** is always there.
+- File → **Title and author…** names the book.
+- File → **Options…** chooses what new books open to. The outline itself is not built yet.
 
 ## A quieter studio in 0.9.0
 
@@ -77,7 +84,7 @@ New profiles start at Georgia 22 and Rachana 28. Older profiles keep the previou
 
 The executable embeds unmodified [Rachana Regular from Swathanthra Malayalam Computing](https://smc.org.in/fonts/rachana/) under the SIL Open Font License 1.1. Keep [the upstream license and attribution](assets/Rachana-License.txt) with distributed builds. The other typefaces use locally installed fonts.
 
-Ctrl+N starts a draft, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves a copy under a new name. Ctrl+Z undoes and Ctrl+Y redoes. Use copies of your work. Text files are plain text only. Keep independent backups. Mixed line endings are normalized on save. Save As refuses existing destinations. A disk check before replacement detects external edits but cannot lock out concurrent writers.
+Ctrl+N starts a book, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves a copy under a new name. Ctrl+Z undoes and Ctrl+Y redoes. Use copies of your work. Text files are plain text only. Keep independent backups. Mixed line endings are normalized on save. Save As refuses existing destinations. A disk check before replacement detects external edits but cannot lock out concurrent writers.
 
 ## Autosave and recovery in 0.2.0
 
@@ -89,7 +96,7 @@ Ctrl+N starts a draft, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup, chapters, menu, session and theme code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup, chapters, menu, options, own, session, setup and theme code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. A book of 95,000 words with one 20,000-word chapter was [measured](docs/design/review.md#n3-part-1-native-results--24-december-2026). A single text file of that length was not.
 

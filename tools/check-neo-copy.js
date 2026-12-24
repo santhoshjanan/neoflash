@@ -5,6 +5,8 @@
 // Only the chapters named as changed may differ, and NEO must read them as saved.
 // A book named as arranged may also have a new chapter list and more chapters. NEO's
 // own names and numbers for it are printed, for NeoFlash to compare with its own.
+// With --created <library>, a library that NeoFlash made is read instead: NEO must list
+// every book on a shelf, read every chapter as it is on disk, and repair nothing.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -102,6 +104,36 @@ async function readWithNeo(library) {
   }
 }
 
+async function created(library) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const before = hashes(library);
+    const dir = path.join(temp, 'library');
+    fs.cpSync(library, dir, { recursive: true, preserveTimestamps: true });
+    const call = loadNeo(dir, path.join(temp, 'data'));
+    const shelves = (await call('library:read')).shelves || [];
+    const listed = (await call('library:listBooks')).map((entry) => entry.id || entry);
+    const books = shelves.flatMap((shelf) => shelf.bookIds || []);
+    if (!books.length) throw new Error('No book is on a shelf');
+    for (const book of books) {
+      if (!listed.includes(book)) throw new Error(`NEO does not list: ${book}`);
+      const meta = await call('book:readMeta', book);
+      await call('snapshot:list', book);
+      for (const id of meta.chapterOrder) {
+        const saved = fs.readFileSync(path.join(library, book, 'chapters', `${id}.html`), 'utf8');
+        if (await call('chapter:read', book, id) !== saved) throw new Error(`NEO reads something else: ${book}/${id}`);
+      }
+      console.log(`NEO reads: ${meta.title} by ${meta.author}, ${meta.chapterOrder.length} entries`);
+      for (const [, name] of neoNames(meta)) console.log(`NEO name\t${name}`);
+    }
+    const repaired = differences(before, hashes(dir));
+    console.log(repaired.length ? `NEO changed on reading: ${repaired.join(', ')}` : 'NEO changed nothing on reading');
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // NEO's names for chapters live in its window, so only those functions are loaded.
 function neoNames(meta) {
   const from = (file, start, end) => {
@@ -149,6 +181,7 @@ function listFile(dir, book) {
 
 async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
+  if (original === '--created' && copy) return created(copy);
   if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...');
   const { changed, arranged } = named(rest);
   const before = [hashes(original), hashes(copy)];

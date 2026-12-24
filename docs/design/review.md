@@ -612,3 +612,30 @@ The real app. Approved by the writer on 24 December 2026. NeoFlash 0.9.0 release
 - Once, just after the first start, Down and End did not move the caret. A permission prompt had been on screen. It did not happen on two later tries.
 
 **Not tried by hand** Retry, Minimize, Maximize and a maximized window, Keyboard shortcuts, the Edit menu, Open…, Save as…, Import…, Change… and Locate… in the Windows folder window, flicker as the menu bar hides and shows, a real Malayalam keyboard, a physical keyboard and mouse, a real NEO library, 150% scaling, a screen reader, macOS and Linux.
+
+## N4 Build 1 native results · 24 December 2026
+
+Start a book, first-run setup, title and author, and Options, built as 0.10.0. Built while the writer was away, who asked for no approval stops. The writer has not tried it.
+
+**Size and memory** The program is 5,108,736 bytes, 68,096 more than 0.9.0 (5,040,640). Working set a few seconds after starting with an empty profile: 23.4 to 24.3 MB. Reopening on a small book: 27.2 MB.
+
+**Automated** 282 tests pass, and one more runs only for acceptance. Clippy reports nothing. Lines: 91.40% overall. `check.ps1` now also holds setup and options to 95%.
+
+**How it was tried** The real app window with a disposable home folder. Keys were posted to that window only, and pictures were taken of it. No physical keyboard or mouse was used.
+
+| Check | Result |
+|---|---|
+| New book on an empty Bookshelf | Pass. Setup opened. |
+| Type a name, Tab to Continue, Enter, Enter | Pass. The book opened on Chapter 1 with the caret. |
+| File, then Title and author… | Pass. The title is in `book.json` and in the bottom bar. |
+| Three Enters, then type | Pass. Chapter 2 was made and saved. |
+| Close and start again | Pass. The same chapter opened. |
+| File, then Options…, with the library list read-only | Pass. “Options not saved” and Retry. Retry saved once the file could be written. |
+| Help, then About | Pass. Version 0.10.0. |
+| The new library read with NEO's own code | Pass. `check-neo-copy.js --created`: NEO lists the book, names Chapter 1 and Chapter 2, reads both as saved and changes nothing. |
+
+**Found by trying it, and fixed** The Explorer and Architect labels were black on the dark Bookshelf. The Indic size buttons on the second step were out of sight, so the two sample lines are now side by side.
+
+**Seen and not changed** Once, a thin line showed near the foot of the page behind Options. It did not show on the next try. The text fields in setup are light on the dark Bookshelf.
+
+**Not tried by hand** A failed save during setup, a failed New book, Skip, Escape in setup, Ctrl+N, a Malayalam title or name, a real Malayalam keyboard, the mouse, a window smaller than the default, 150% scaling, a screen reader, opening the library in the NEO app itself, macOS and Linux.

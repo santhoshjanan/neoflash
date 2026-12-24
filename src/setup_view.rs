@@ -7,6 +7,7 @@ impl App {
         &self,
         looks: bool,
         failed: Option<&str>,
+        ink: Color,
         ring: Color,
         rule: Color,
         fonts: Vec<Element<'a, Msg>>,
@@ -20,10 +21,12 @@ impl App {
             let sample = |words: &'static str, font: &'static str, size: u16| {
                 text(words)
                     .font(Font::with_name(font))
-                    .size(f32::from(size.min(24)))
+                    .size(f32::from(size.min(16)))
             };
-            all.push(sample("The last ferry left at six.", self.font, self.size).into());
-            all.push(sample("മഴ പെയ്യും മുമ്പ് നീ വീട്ടിലെത്തണം.", self.indic, self.indic_size).into());
+            // Side by side, so that every choice stays in view below them.
+            let english = sample("The last ferry left at six.", self.font, self.size);
+            let indic = sample("മഴ പെയ്യും മുമ്പ് നീ വീട്ടിലെത്തണം.", self.indic, self.indic_size);
+            all.push(row![english, indic].spacing(18).wrap().into());
             all.extend(fonts);
             return all;
         }
@@ -72,7 +75,7 @@ impl App {
                     style.border = iced::border::color(if focused { ring } else { rule })
                         .width(if focused { 2 } else { 1 })
                         .rounded(5);
-                    style.text_color = if focused { ring } else { style.text_color };
+                    style.text_color = if focused { ring } else { ink };
                     style
                 });
             all.push(

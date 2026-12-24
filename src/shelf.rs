@@ -1171,6 +1171,7 @@ impl App {
                 self.setup_lines(
                     *looks,
                     failed.as_deref(),
+                    look.text,
                     look.ring,
                     look.rule,
                     if *looks {
@@ -1277,7 +1278,7 @@ impl App {
             column![
                 text(title).font(Font::with_name("Georgia")).size(26),
                 // Long paths scroll, so the buttons stay in the smallest window.
-                container(scrollable(column(lines).spacing(8).width(Fill))).max_height(300),
+                container(scrollable(column(lines).spacing(8).width(Fill))).max_height(316),
                 row(actions).spacing(10)
             ]
             .spacing(20),

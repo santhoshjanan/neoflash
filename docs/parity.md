@@ -29,7 +29,7 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 |N02|footnotes|Insert and renumber footnotes, resolve placeholders and review sticky notes|footnotes|Pending|
 |N03|tabs|Switch book and chapter notes, resize panes, preserve concurrent edits|notes notes-conflict tabs panes|Pending|
 |N04|cards|Paste outline lists, create loose cards, reorder scenes, undo and check ghost paragraphs|outline-paste tabs|Pending|
-|V01|options|Toggle each optional feature, restart and restore previous choices|features options|Pending|
+|V01|options|Toggle each optional feature, restart and restore previous choices|features options|Partial. 0.10.0: File → Options holds “New books open to”. No optional feature is built yet.|
 |V02|editor|Check themes, fonts, zoom, page widths, two-page mode, fullscreen and window restoration|pages zoom-rules fullscreen-keys window-size|Partial. [N3 Part 3](design/review.md#n3-part-3-native-results--24-december-2026): Paper and Night, font choices, controls that hide while typing and a return to the last place. Zoom, page widths, two pages, full screen and window restoration are not built.|
 |V03|spellcheck|Typewriter scrolling and sentence or paragraph focus follow the caret|typewriter|Pending|
 |V04|spellcheck|Run on-demand spellcheck, change dictionary and retain custom words|spellcheck custom-dictionary danish|Pending|
