@@ -13,6 +13,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 
+// The only file that NeoFlash adds to a copy.
+const MARK = 'neoflash-copy.txt';
 const root = path.join(__dirname, '..', 'reference', 'neo');
 
 function hashes(dir) {
@@ -100,7 +102,7 @@ async function main() {
   const [original, copy] = process.argv.slice(2);
   if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy>');
   const before = [hashes(original), hashes(copy)];
-  let wrong = differences(before[0], before[1]);
+  let wrong = differences(before[0], before[1]).filter((name) => name !== MARK || name in before[0]);
   if (wrong.length) throw new Error(`Different files: ${wrong.join(', ')}`);
   console.log(`Same files: ${Object.keys(before[0]).length}`);
   const [a, b] = [await readWithNeo(original), await readWithNeo(copy)];

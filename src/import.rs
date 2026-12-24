@@ -3,7 +3,7 @@ use crate::neo;
 use std::{
     collections::BTreeMap,
     fs::{self, File},
-    io,
+    io::{self, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, SystemTime},
@@ -22,6 +22,47 @@ enum Item {
     File(u64, SystemTime),
 }
 
+// A folder with this file is a copy that NeoFlash made, so its books may be written.
+pub const MARK: &str = "neoflash-copy.txt";
+const FIRST: &str = "NeoFlash working copy 1";
+
+pub fn is_marked(dir: &Path) -> bool {
+    let mark = dir.join(MARK);
+    is_here(&mark).is_ok()
+        && fs::read_to_string(mark).is_ok_and(|text| text.lines().next() == Some(FIRST))
+}
+// An ordinary file whose words are on this computer.
+pub fn is_here(path: &Path) -> io::Result<()> {
+    let data = path.symlink_metadata()?;
+    let (windows, mac) = marks(&data);
+    let name = path.file_name().unwrap_or_default();
+    if away(&name.to_string_lossy(), windows, mac) {
+        return Err(io::Error::other(
+            "This chapter is not on this computer yet. Make the folder available offline.",
+        ));
+    }
+    if !data.is_file() {
+        return Err(io::Error::other(format!(
+            "{} is a link or a folder, not a file.",
+            path.display()
+        )));
+    }
+    Ok(())
+}
+fn mark(staging: &Path) -> io::Result<()> {
+    if is_marked(staging) {
+        return Ok(());
+    }
+    let mut file = File::create_new(staging.join(MARK))?;
+    file.write_all(
+        format!(
+            "{FIRST}\nNeoFlash made this copy of a NEO library, and may write in its books. \
+             If you delete this file, NeoFlash opens the copy for Reading only.\n"
+        )
+        .as_bytes(),
+    )?;
+    file.sync_all()
+}
 pub fn home() -> io::Result<PathBuf> {
     place(
         std::env::var_os("USERPROFILE").map(PathBuf::from),
@@ -190,6 +231,12 @@ fn copy_with(
     neo::recognise(source)?;
     check(source, destination)?;
     let before = list(source)?;
+    let named_so = |name: &PathBuf| name.as_os_str().eq_ignore_ascii_case(MARK);
+    if before.keys().any(named_so) && !is_marked(source) {
+        return Err(io::Error::other(
+            "This library already has a file named neoflash-copy.txt.",
+        ));
+    }
     at(Stage::Listed)?;
     let parent = destination.parent().unwrap_or(destination);
     fs::create_dir_all(parent).map_err(named(parent))?;
@@ -242,9 +289,10 @@ fn fill(
         }
     }
     neo::recognise(staging)?;
+    mark(staging)?;
     at(Stage::Verified)?;
     go_on(cancel)
 }
 #[cfg(test)]
 #[path = "import_tests.rs"]
-mod tests;
+pub mod tests;

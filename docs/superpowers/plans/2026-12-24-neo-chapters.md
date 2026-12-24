@@ -148,10 +148,10 @@ pub struct Protected;
 
 **Rules:** `copy` writes the mark into the hidden staging folder after every file has been compared, and before the folder gets its name. Its first line is exactly `NeoFlash working copy 1`, followed by a sentence saying what it is and that deleting it makes the copy Reading only. `is_marked` needs that first line in a regular file. NEO ignores such a file: it looks only for `library.json` and `book-` folders (`main.js` 549, 797). If the source already has a mark, the copy keeps that one. A different file with this name in the source fails the import with "This library already has a file named neoflash-copy.txt."
 
-- [ ] **Step 1: Write the failing tests.** `a_finished_copy_is_marked_and_the_original_is_not`, `a_failed_or_cancelled_copy_leaves_no_mark`, `a_copy_of_a_copy_is_marked`, `another_file_with_the_marks_name_is_never_replaced`, `an_unmarked_library_is_not_a_copy`, `a_linked_mark_does_not_count`.
-- [ ] **Step 2: Run them.** `cargo test --release --locked import::`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Let `tools/check-neo-copy.js` accept the mark as the only extra file. Expected: all pass.
-- [ ] **Step 4: Commit** "Mark working copies".
+- [x] **Step 1: Write the failing tests.** `a_finished_copy_is_marked_and_the_original_is_not`, `a_failed_or_cancelled_copy_leaves_no_mark`, `a_copy_of_a_copy_is_marked`, `another_file_with_the_marks_name_is_never_replaced`, `an_unmarked_library_is_not_a_copy`, `a_linked_mark_does_not_count`.
+- [x] **Step 2: Run them.** `cargo test --release --locked import::`. Expected: the new tests fail.
+- [x] **Step 3: Implement.** Let `tools/check-neo-copy.js` accept the mark as the only extra file. Expected: all pass.
+- [x] **Step 4: Commit** "Mark working copies".
 
 ### Task 3: Save a chapter safely
 

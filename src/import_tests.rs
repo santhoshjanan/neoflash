@@ -5,6 +5,12 @@ use tempfile::tempdir;
 fn run(source: &Path, destination: &Path) -> io::Result<()> {
     copy(source, destination, &AtomicBool::new(false))
 }
+// The copy without NeoFlash's own mark.
+pub fn copied(dir: &Path) -> crate::neo::tests::Listing {
+    let mut all = listing(dir);
+    assert!(all.remove(Path::new(MARK)).is_some(), "no mark");
+    all
+}
 fn entries(dir: &Path) -> Vec<String> {
     let all = fs::read_dir(dir).unwrap();
     all.map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -37,7 +43,7 @@ fn a_copy_is_complete_and_the_original_is_untouched() {
     assert!(before[Path::new("book-sea/chapters")].is_none());
     let to = root.path().join("copies/deep/NEO Library");
     run(&source, &to).unwrap();
-    assert!(listing(&to) == before);
+    assert!(copied(&to) == before);
     assert!(listing(&source) == before);
     assert_eq!(entries(to.parent().unwrap()), ["NEO Library"]);
 }
@@ -129,7 +135,7 @@ fn a_failure_at_any_stage_leaves_nothing_behind() {
         assert!(listing(&source) == before);
     }
     run(&source, &to).unwrap();
-    assert!(listing(&to) == before);
+    assert!(copied(&to) == before);
 }
 #[test]
 fn a_library_that_changes_while_copying_is_refused() {
@@ -304,4 +310,95 @@ fn a_file_held_for_a_moment_is_tried_again() {
     assert!(step(io::ErrorKind::StorageFull, 3).is_err() && tries.get() == 1);
     assert!(step(io::ErrorKind::PermissionDenied, 99).is_err() && tries.get() < 10);
     assert!(home().unwrap().ends_with("NeoFlash"));
+}
+#[test]
+fn a_finished_copy_is_marked_and_the_original_is_not() {
+    let root = tempdir().unwrap();
+    let source = neo_library(root.path());
+    let to = root.path().join("copy");
+    run(&source, &to).unwrap();
+    assert!(is_marked(&to) && !is_marked(&source));
+    let text = fs::read_to_string(to.join(MARK)).unwrap();
+    assert!(text.starts_with("NeoFlash working copy 1\n") && text.contains("Reading only"));
+    crate::neo::recognise(&to).unwrap();
+}
+#[test]
+fn a_failed_or_cancelled_copy_leaves_no_mark() {
+    let root = tempdir().unwrap();
+    let source = neo_library(root.path());
+    let to = root.path().join("copies/copy");
+    fs::create_dir(to.parent().unwrap()).unwrap();
+    let cancel = AtomicBool::new(false);
+    let error = copy_with(&source, &to, &cancel, &mut |stage| {
+        let staging = &entries(to.parent().unwrap())[..];
+        let marked = |name: &String| is_marked(&to.parent().unwrap().join(name));
+        assert_eq!(staging.iter().any(marked), stage == Stage::Verified);
+        cancel.store(stage == Stage::Verified, Ordering::Relaxed);
+        Ok(())
+    });
+    assert_eq!(error.unwrap_err().kind(), io::ErrorKind::Interrupted);
+    assert!(entries(to.parent().unwrap()).is_empty() && !is_marked(&source));
+}
+#[test]
+fn a_copy_of_a_copy_is_marked() {
+    let root = tempdir().unwrap();
+    let source = neo_library(root.path());
+    let (one, two) = (root.path().join("one"), root.path().join("two"));
+    run(&source, &one).unwrap();
+    let before = listing(&one);
+    run(&one, &two).unwrap();
+    assert!(is_marked(&two) && listing(&two) == before && listing(&one) == before);
+}
+#[test]
+fn another_file_with_the_marks_name_is_never_replaced() {
+    let root = tempdir().unwrap();
+    let source = neo_library(root.path());
+    let name = if cfg!(windows) {
+        "NeoFlash-Copy.txt"
+    } else {
+        MARK
+    };
+    put(&source, name, "my own notes");
+    let to = root.path().join("copy");
+    let error = run(&source, &to).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "This library already has a file named neoflash-copy.txt."
+    );
+    assert!(!to.exists() && !is_marked(&source));
+    assert_eq!(fs::read(source.join(name)).unwrap(), b"my own notes");
+}
+#[test]
+fn an_unmarked_library_is_not_a_copy() {
+    let root = tempdir().unwrap();
+    let source = neo_library(root.path());
+    assert!(!is_marked(&source) && !is_marked(&root.path().join("nowhere")));
+    for wrong in [
+        "",
+        "NeoFlash working copy 12\n",
+        " NeoFlash working copy 1\n",
+    ] {
+        put(&source, MARK, wrong);
+        assert!(!is_marked(&source), "{wrong}");
+    }
+    put(&source, MARK, "NeoFlash working copy 1");
+    assert!(is_marked(&source));
+    fs::remove_file(source.join(MARK)).unwrap();
+    fs::create_dir(source.join(MARK)).unwrap();
+    assert!(!is_marked(&source));
+}
+#[cfg(windows)]
+#[test]
+fn a_linked_mark_does_not_count() {
+    let root = tempdir().unwrap();
+    let source = neo_library(root.path());
+    let other = root.path().join("other");
+    put(&other, MARK, "NeoFlash working copy 1\n");
+    junction(&source.join(MARK), &other);
+    assert!(!is_marked(&source));
+    let error = is_here(&source.join(MARK)).unwrap_err().to_string();
+    assert!(error.contains("link"), "{error}");
+    is_here(&other.join(MARK)).unwrap();
+    let gone = is_here(&other.join("none")).unwrap_err();
+    assert_eq!(gone.kind(), io::ErrorKind::NotFound);
 }

@@ -446,7 +446,7 @@ fn import_lists_every_shelf_in_order_after_the_linked_files() {
     ];
     assert_eq!(labels(&app), shown);
     assert!(listing(&source) == before);
-    assert!(listing(&parent.join("NEO Library")) == before);
+    assert!(import::tests::copied(&parent.join("NEO Library")) == before);
     let mut app = desk_relaunch(&desk, app);
     assert_eq!(labels(&app), shown);
     let names = |app: &App| -> Vec<String> {
@@ -464,7 +464,7 @@ fn import_lists_every_shelf_in_order_after_the_linked_files() {
         [parent.join("NEO Library"), parent.join("NEO Library 2")]
     );
     assert_eq!(app.focus, Some(7));
-    assert!(listing(&parent.join("NEO Library")) == before);
+    assert!(import::tests::copied(&parent.join("NEO Library")) == before);
 }
 #[test]
 fn a_failed_import_lists_nothing_and_retry_succeeds() {
