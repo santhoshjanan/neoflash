@@ -480,10 +480,10 @@ impl History {
 - The title field uses the chosen Indic or English font. Its text is one undo step for each visit. It is saved on Enter, on leaving the field and after the usual pause. If it cannot be saved, the field keeps it with Not saved and Retry, and closing asks before discarding it, because recovery holds chapter text only.
 - Every control works by keyboard, and all of it fits at 780 × 480.
 
-- [ ] **Step 1: Write the failing tests.** `every_kind_can_be_added_from_the_keyboard`, `a_second_contents_is_unavailable`, `a_new_copyright_page_names_the_author`, `dragging_moves_only_where_the_line_shows`, `a_cancelled_drag_changes_nothing`, `alt_up_and_down_move_and_undo`, `a_title_is_typed_saved_cleared_and_undone`, `an_unsaved_title_is_not_lost_on_closing`, `only_an_empty_entry_can_be_removed_from_the_list`, `a_book_that_cannot_be_written_offers_none_of_this`. Extend `every_screen_draws`.
-- [ ] **Step 2: Run them.** Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
-- [ ] **Step 4: Commit** "Add, move and name chapters".
+- [x] **Step 1: Write the failing tests.** `every_kind_can_be_added_from_the_keyboard`, `a_second_contents_is_unavailable`, `a_new_copyright_page_names_the_author`, `dragging_moves_only_where_the_line_shows`, `a_cancelled_drag_changes_nothing`, `alt_up_and_down_move_and_undo`, `a_title_is_typed_saved_cleared_and_undone`, `an_unsaved_title_is_not_lost_on_closing`, `only_an_empty_entry_can_be_removed_from_the_list`, `a_book_that_cannot_be_written_offers_none_of_this`. Extend `every_screen_draws`.
+- [x] **Step 2: Run them.** Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
+- [x] **Step 4: Commit** "Add, move and name chapters".
 
 ### Task 13: Accept Part 2
 

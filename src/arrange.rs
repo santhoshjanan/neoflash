@@ -3,6 +3,7 @@
 use super::*;
 use chapters::{Arranged, Change, ListEdit, Obstacle};
 use history::{Caret, Step};
+use iced::widget::scrollable;
 use markup::{Chapter, Enter, Place};
 use text_editor::{Action, Cursor, Edit, Position};
 
@@ -388,5 +389,314 @@ impl App {
         let chapters = chapter.map(|chapter| (id.to_owned(), Some(chapter), None));
         let edit = ListEdit::Remove { id: id.into() };
         self.make_step(chapters.into_iter().collect(), edit, from, to, false);
+    }
+
+    // Whether this book's list may be changed at all.
+    pub fn may_arrange(&self) -> bool {
+        self.book
+            .as_ref()
+            .is_some_and(|open| open.book.may_change())
+    }
+    // Everything that arranges chapters, except the keys on the page.
+    pub fn arrange(&mut self, msg: Msg) -> Task<Msg> {
+        match msg {
+            Msg::Over(row, after) => {
+                if let Some(drag) = self.drag.as_mut().filter(|drag| drag.moving) {
+                    drag.spot = Some((row.clone(), after));
+                }
+                self.over = Some(row);
+                return Task::none();
+            }
+            Msg::Out(row) => {
+                if let Some(drag) = &mut self.drag {
+                    drag.spot = drag.spot.take().filter(|(known, _)| *known != row);
+                }
+                self.over = self.over.take().filter(|known| *known != row);
+                return Task::none();
+            }
+            Msg::Pressed => {
+                let known = |id: &String| self.book.as_ref().is_some_and(|o| o.book.lists(id));
+                let over = self.over.clone().filter(known);
+                if self.may_arrange() && self.adding.is_none() && self.ask.is_none() {
+                    self.drag = over.map(Drag::new);
+                }
+                return Task::none();
+            }
+            Msg::Drag(at) => {
+                if let Some(drag) = &mut self.drag {
+                    let from = *drag.from.get_or_insert(at);
+                    drag.moving |= from.distance(at) > 5.;
+                }
+                return Task::none();
+            }
+            Msg::Edge(edge) => {
+                if let Some(drag) = &mut self.drag {
+                    drag.edge = edge;
+                }
+                return Task::none();
+            }
+            Msg::Frame => {
+                let edge = self.drag.as_ref().map_or(0, |drag| drag.edge);
+                let y = f32::from(edge) * 7.;
+                return operation::scroll_by("chapters", scrollable::AbsoluteOffset { x: 0., y });
+            }
+            Msg::Drop => {
+                let drag = self.drag.take().filter(|drag| drag.moving);
+                let Some(Drag { id, spot, .. }) = drag else {
+                    return Task::none();
+                };
+                if let Some((_, after)) = spot {
+                    self.move_entry(&id, after);
+                }
+            }
+            Msg::AddAt(after) => {
+                if self.may_arrange() {
+                    self.adding = Some(after);
+                    self.focus_on(|msg| matches!(msg, Msg::Add(_)));
+                }
+            }
+            Msg::AddCancel => {
+                if let Some(after) = self.adding.take() {
+                    self.focus_on(|msg| matches!(msg, Msg::AddAt(known) if *known == after));
+                }
+            }
+            Msg::Add(kind) => self.add_entry(kind),
+            Msg::RemoveEntry(id) => self.remove_from_list(&id),
+            Msg::TitleEdit => self.begin_title(None),
+            Msg::Title(text) => {
+                self.begin_title(Some(text));
+                if self.naming.is_some() && self.store.is_some() {
+                    let now = Instant::now();
+                    self.due = Some(now + Duration::from_secs(2));
+                    return self.arm(now);
+                }
+                return Task::none();
+            }
+            // Its Enter must not reach the page.
+            Msg::TitleDone => self.held = true,
+            _ => {}
+        }
+        self.after_arranging()
+    }
+    fn add_entry(&mut self, kind: &'static str) {
+        let taken = |open: &OpenBook| {
+            let mut all = open.book.entries.iter();
+            kind == "contents" && all.any(|e| open.book.is_contents(&e.id))
+        };
+        if self.book.as_ref().is_some_and(taken) {
+            return;
+        }
+        let Some(after) = self.adding.take() else {
+            return;
+        };
+        self.focus = None;
+        let from = self.here();
+        if !self.ready_to_arrange() {
+            return;
+        }
+        let Some(open) = &self.book else {
+            return;
+        };
+        let story = ["prologue", "chapter", "unnumbered", "epilogue"].contains(&kind);
+        let page = if kind == "copyright" {
+            Chapter::parse(&open.book.copyright())
+        } else if story {
+            Some(Chapter::blank(open.book.alignment(after.as_deref())))
+        } else {
+            Some(Chapter::blank(""))
+        };
+        let new = open.book.fresh_id();
+        let edit = ListEdit::Insert {
+            id: new.clone(),
+            after,
+            kind: kind.into(),
+            title: String::new(),
+        };
+        let to = Caret {
+            id: new.clone(),
+            cursor: Some(caret((0, 0))),
+        };
+        self.make_step(vec![(new, None, page)], edit, from, to, false);
+    }
+    // Puts an entry after another one, or first. The page stays as it is.
+    pub fn move_entry(&mut self, id: &str, after: Option<String>) {
+        if !self.ready_to_arrange() {
+            return;
+        }
+        let Some(open) = &self.book else {
+            return;
+        };
+        if after.as_deref() == Some(id) || after == open.book.above(id) {
+            return;
+        }
+        let edit = ListEdit::Move {
+            id: id.into(),
+            after,
+        };
+        let here = Caret {
+            cursor: None,
+            ..self.here()
+        };
+        // Undo and redo show the entry that moves.
+        let moved = Caret {
+            id: id.into(),
+            cursor: None,
+        };
+        let mut step = Step {
+            chapters: Vec::new(),
+            back: open.book.inverse(&edit).into_iter().collect(),
+            edits: vec![edit],
+            from: moved.clone(),
+            to: here,
+        };
+        if self.apply_step(&step) {
+            step.to = moved;
+            self.history.add(step);
+        }
+    }
+    // Alt and an arrow key in the chapter list.
+    pub fn nudge(&mut self, id: &str, up: bool) -> Task<Msg> {
+        let all = self.book.as_ref().map(|open| &open.book.entries[..]);
+        let all = all.filter(|_| self.may_arrange()).unwrap_or_default();
+        let at = all.iter().position(|e| e.id == id).unwrap_or(0);
+        let after = if up {
+            (at > 0).then(|| at.checked_sub(2))
+        } else {
+            (at + 1 < all.len()).then_some(Some(at + 1))
+        };
+        if let Some(after) = after {
+            let after = after.map(|i| all[i].id.clone());
+            self.move_entry(id, after);
+            self.focus_entry(id);
+        }
+        self.after_arranging()
+    }
+    fn focus_entry(&mut self, id: &str) {
+        self.focus_on(|msg| matches!(msg, Msg::OpenChapter(known) if known == id));
+    }
+    fn remove_from_list(&mut self, id: &str) {
+        if !self.may_arrange() || !self.ready_to_arrange() {
+            return;
+        }
+        let Some(open) = &self.book else {
+            return;
+        };
+        let entries = &open.book.entries;
+        let next = entries.iter().skip_while(|e| e.id != id).nth(1);
+        let beside = next.map(|e| e.id.clone()).or(open.book.above(id));
+        self.refused = None;
+        self.remove_entry(id);
+        let gone = self.book.as_ref().is_some_and(|open| !open.book.lists(id));
+        if let Some(beside) = beside.filter(|_| gone && self.focus.is_some()) {
+            self.focus_entry(&beside);
+        }
+    }
+
+    // The title above the page. Only chapters of the story have one, as in NEO.
+    pub fn may_title(&self) -> bool {
+        self.may_arrange() && self.on_page().is_some_and(|id| self.story(id))
+    }
+    fn begin_title(&mut self, text: Option<String>) {
+        if !self.may_title() {
+            return;
+        }
+        let known = self.title_now();
+        let naming = self.naming.get_or_insert(Naming {
+            text: known,
+            active: true,
+            saved: false,
+            failed: None,
+        });
+        naming.active = true;
+        if let Some(text) = text {
+            naming.text = text;
+        }
+        self.focus = None;
+    }
+    // The title of the chapter on the page, as the book has it.
+    pub fn title_now(&self) -> String {
+        let title = self
+            .book
+            .as_ref()
+            .map(|o| o.book.title_of(&o.current).trim());
+        title.unwrap_or_default().into()
+    }
+    pub fn title_changed(&self) -> bool {
+        let text = self.naming.as_ref().map(|naming| naming.text.trim());
+        text.is_some_and(|text| text != self.title_now())
+    }
+    // Everything typed in one visit to the field is one step.
+    pub fn save_title(&mut self) -> bool {
+        let Some(naming) = &self.naming else {
+            return true;
+        };
+        let (text, merge) = (naming.text.trim().to_owned(), naming.saved);
+        let changed = self.title_changed();
+        let here = Caret {
+            cursor: None,
+            ..self.here()
+        };
+        let mut why = None;
+        if changed {
+            let ready = self.ready_to_arrange();
+            if self.on_page() != Some(&here.id) {
+                // Another program took this chapter out of the book.
+                self.naming = None;
+                return true;
+            }
+            let edit = ListEdit::Title {
+                id: here.id.clone(),
+                title: text,
+            };
+            if !ready {
+                why = self.failed.clone();
+            } else if !self.make_step(Vec::new(), edit, here.clone(), here, merge) {
+                let error = self.refused.take().unwrap_or_default();
+                why = Some(error.trim_start_matches("Not changed · ").into());
+            }
+        }
+        let done = why.is_none();
+        if let Some(naming) = &mut self.naming {
+            naming.saved |= changed && done;
+            naming.failed = why;
+        }
+        done
+    }
+    // False when the title could not be saved. It then stays in its field.
+    pub fn end_title(&mut self) -> bool {
+        let done = self.save_title();
+        if done {
+            self.naming = None;
+        }
+        done
+    }
+}
+// What is typed in the title field.
+pub struct Naming {
+    pub text: String,
+    // Whether the keyboard is in the field.
+    pub active: bool,
+    saved: bool,
+    pub failed: Option<String>,
+}
+// An entry of the list held with the mouse.
+pub struct Drag {
+    pub id: String,
+    from: Option<iced::Point>,
+    pub moving: bool,
+    // The row under the pointer, and the entry after which this one would go.
+    pub spot: Option<(String, Option<String>)>,
+    // Up or down while the pointer is at an edge of the list.
+    pub edge: i8,
+}
+impl Drag {
+    fn new(id: String) -> Self {
+        Self {
+            id,
+            from: None,
+            moving: false,
+            spot: None,
+            edge: 0,
+        }
     }
 }

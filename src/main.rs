@@ -12,6 +12,7 @@ mod recovery;
 mod shelf;
 mod studio;
 mod typography;
+use arrange::{Drag, Naming};
 use document::Document;
 use editor::Editor;
 use history::History;
@@ -107,6 +108,22 @@ enum Msg {
     Stay,
     Released,
     EnterReleased,
+    // Adding an entry after another one, or first.
+    AddAt(Option<String>),
+    Add(&'static str),
+    AddCancel,
+    RemoveEntry(String),
+    // The pointer on a row of the chapter list, and where a drop there goes.
+    Over(String, Option<String>),
+    Out(String),
+    Pressed,
+    Drag(iced::Point),
+    Edge(i8),
+    Frame,
+    Drop,
+    TitleEdit,
+    Title(String),
+    TitleDone,
     // The keyboard is still putting a word together.
     Composing(bool),
     Key(keyboard::Key, keyboard::Modifiers, bool),
@@ -140,6 +157,11 @@ struct App {
     run: usize,
     enter_down: bool,
     composing: bool,
+    // The place that waits for a new entry, while its kind is chosen.
+    adding: Option<Option<String>>,
+    over: Option<String>,
+    drag: Option<Drag>,
+    naming: Option<Naming>,
     dirty: bool,
     store: Option<Recovery>,
     due: Option<Instant>,
@@ -177,6 +199,10 @@ impl Default for App {
             run: 0,
             enter_down: false,
             composing: false,
+            adding: None,
+            over: None,
+            drag: None,
+            naming: None,
             dirty: false,
             store: None,
             due: None,
@@ -276,6 +302,12 @@ impl App {
         if let Some(why) = &self.refused {
             return why.clone();
         }
+        if let Some(why) = self.naming.as_ref().and_then(|n| n.failed.as_ref()) {
+            return format!("Not saved · {why}");
+        }
+        if self.title_changed() {
+            return "Unsaved changes".into();
+        }
         if let Some(why) = self.book.as_ref().and_then(OpenBook::why) {
             return why.into();
         }
@@ -354,6 +386,7 @@ impl App {
     fn flush(&mut self) -> bool {
         self.limit = None;
         self.due = None;
+        self.save_title();
         if !self.dirty {
             return true;
         }
@@ -443,11 +476,40 @@ impl App {
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         self.update_with_confirmation(msg, Self::confirm_discard)
     }
-    fn update_with_confirmation(&mut self, msg: Msg, confirm: impl FnOnce() -> bool) -> Task<Msg> {
+    fn update_with_confirmation(
+        &mut self,
+        msg: Msg,
+        mut confirm: impl FnMut() -> bool,
+    ) -> Task<Msg> {
         if matches!(msg, Msg::Close) && self.copying.is_some() {
             self.closing = true;
             self.cancel_import();
             return Task::none();
+        }
+        let waits = match &msg {
+            Msg::Edit(action) => !matches!(action, text_editor::Action::Scroll { .. }),
+            Msg::Title(_) | Msg::TitleEdit | Msg::Wake | Msg::Key(..) => false,
+            Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
+            Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
+            Msg::Edge(_) | Msg::Frame => false,
+            _ => true,
+        };
+        // A title that cannot be saved is only given up after a clear answer.
+        if self.naming.is_some() && waits && !self.end_title() {
+            match msg {
+                Msg::New | Msg::Sample | Msg::Open | Msg::Close => {
+                    if !confirm() {
+                        return self.settle();
+                    }
+                    self.naming = None;
+                }
+                Msg::Edit(_) | Msg::Save | Msg::SaveAs | Msg::Style(_) => {
+                    if let Some(naming) = &mut self.naming {
+                        naming.active = false;
+                    }
+                }
+                _ => return self.settle(),
+            }
         }
         if matches!(msg, Msg::Close) && self.dirty && self.store.is_some() {
             if self.flush() {
@@ -505,6 +567,7 @@ impl App {
                 if !matches!(a, text_editor::Action::Scroll { .. }) {
                     self.focus = None;
                     self.held = false;
+                    self.adding = None;
                 }
                 if editing && !self.writing() {
                     return Task::none();
@@ -557,6 +620,8 @@ impl App {
                 }
             }
             Msg::OpenCopied(id, ref folder) => self.open_copied(id, folder),
+            // The button also reports a click when a drag ends on it.
+            Msg::OpenChapter(_) if self.drag.as_ref().is_some_and(|d| d.moving) => {}
             Msg::OpenChapter(ref id) => self.open_chapter(id),
             Msg::Retry => {
                 self.retry_list();
@@ -579,6 +644,20 @@ impl App {
                 self.composing = on;
                 return Task::none();
             }
+            Msg::AddAt(_)
+            | Msg::Add(_)
+            | Msg::AddCancel
+            | Msg::RemoveEntry(_)
+            | Msg::Over(..)
+            | Msg::Out(_)
+            | Msg::Pressed
+            | Msg::Drag(_)
+            | Msg::Edge(_)
+            | Msg::Frame
+            | Msg::Drop
+            | Msg::TitleEdit
+            | Msg::Title(_)
+            | Msg::TitleDone => return self.arrange(msg),
             Msg::Key(key, modifiers, repeat) => return self.key(key, modifiers, repeat),
         }
         if matches!(

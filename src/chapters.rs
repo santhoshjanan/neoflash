@@ -15,6 +15,8 @@ use unicode_segmentation::UnicodeSegmentation;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub id: String,
+    // Empty for an unnumbered chapter, whose name is its title.
+    pub kind: &'static str,
     pub name: String,
     pub title: String,
     pub opening: String,
@@ -218,6 +220,7 @@ impl Book {
             let known = before.iter().find(|e| e.id == heading.id);
             self.entries.push(Entry {
                 story,
+                kind: heading.kind,
                 name: heading.name,
                 title: heading.title,
                 id: heading.id.clone(),
@@ -405,6 +408,17 @@ impl Book {
     }
     pub fn lists(&self, id: &str) -> bool {
         self.entries.iter().any(|e| e.id == id)
+    }
+    pub fn may_change(&self) -> bool {
+        self.closed.is_none()
+    }
+    // How the nearest story is set: the chapters above first, then those below.
+    pub fn alignment(&self, after: Option<&str>) -> &'static str {
+        let at = self.entries.iter().position(|e| Some(&e.id[..]) == after);
+        let (above, below) = self.entries.split_at(at.map_or(0, |i| i + 1));
+        let story = above.iter().rev().chain(below).filter(|e| e.story);
+        let mut set = story.filter_map(|e| Chapter::parse(self.file_of(&e.id)?)?.alignment());
+        set.next().unwrap_or_default()
     }
     // Reads the list again. True when another program changed which chapters there
     // are, or their order.

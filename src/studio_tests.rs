@@ -889,3 +889,503 @@ fn a_chapter_still_holding_moved_words_stays_on_the_page() {
     let _ = app.update(Msg::Retry);
     assert!(!app.dirty && on_disk(&dir, "c3") == "<p>La</p>");
 }
+fn with(app: &mut App, modifiers: Modifiers, key: Named) {
+    let _ = app.update(Msg::Key(Key::Named(key), modifiers, false));
+}
+fn point(x: f32, y: f32) -> iced::Point {
+    iced::Point::new(x, y)
+}
+fn titled(app: &App, id: &str) -> String {
+    let open = app.book.as_ref().unwrap();
+    open.book.title_of(id).to_owned()
+}
+// Everything a change can touch, as the files have it.
+fn stored(dir: &Path) -> Vec<(String, String, String, String)> {
+    let list: serde_json::Value =
+        serde_json::from_slice(&fs::read(list_file(dir)).unwrap()).unwrap();
+    let field = |name: &str, id: &str| list[name][id].as_str().unwrap_or_default().to_owned();
+    let ids = crate::neo::strings(&list["chapterOrder"]).into_iter();
+    ids.map(|id| {
+        let html = fs::read_to_string(chapter(dir, &id)).unwrap();
+        (
+            field("chapterKinds", &id),
+            field("chapterTitles", &id),
+            html,
+            id,
+        )
+    })
+    .collect()
+}
+
+#[test]
+fn every_kind_can_be_added_from_the_keyboard() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    put(
+        &dir,
+        "book-salt/chapters/c1.html",
+        "<p style=\"text-align: justify;\">One</p>",
+    );
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c1");
+    press(&mut app, Named::F6);
+    assert_eq!(focused(&app), "Chapter 1");
+    // Tab also stops at each +, and the arrow keys only at entries.
+    press(&mut app, Named::Tab);
+    assert_eq!(focused(&app), "Add after Chapter 1");
+    let _ = app.view();
+    press(&mut app, Named::ArrowDown);
+    assert_eq!(focused(&app), "2 · The Ferry");
+    with(&mut app, Modifiers::SHIFT, Named::Tab);
+    press(&mut app, Named::Enter);
+    let kinds: Vec<_> = crate::neo::KINDS.iter().map(|(_, name)| *name).collect();
+    let shown = labels(&app);
+    let first = shown.iter().position(|l| l == "Copyright").unwrap();
+    assert!(shown[first..first + 11] == kinds && shown[first + 11] == "Cancel");
+    assert_eq!(
+        (focused(&app), shown.len()),
+        ("Copyright".into(), first + 12)
+    );
+    let _ = app.view();
+    // Escape changes nothing and goes back to the same +.
+    let before = listing(&dir);
+    press(&mut app, Named::Escape);
+    assert!(focused(&app) == "Add after Chapter 1" && listing(&dir) == before);
+    for (key, name) in crate::neo::KINDS {
+        let count = ids(&app).len();
+        let _ = app.update(Msg::AddAt(Some("c1".into())));
+        while focused(&app) != name {
+            press(&mut app, Named::ArrowDown);
+        }
+        press(&mut app, Named::Enter);
+        let _ = app.update(Msg::Released);
+        assert_eq!(ids(&app)[3], current(&app), "{name}");
+        assert_eq!(ids(&app).len(), count + 1);
+        let kind = &stored(&dir)[3].0;
+        assert_eq!(kind, if key == "chapter" { "" } else { key });
+        assert!(app.focus.is_none() && app.typing() && !app.dirty);
+        let _ = app.view();
+        // A story chapter starts as the story is set, and other pages plainly.
+        let html = on_disk(&dir, current(&app));
+        let set = html.contains("justify");
+        assert_eq!(
+            set,
+            ["prologue", "chapter", "unnumbered", "epilogue"].contains(&key)
+        );
+    }
+    let _ = app.update(Msg::AddAt(None));
+    let _ = app.update(Msg::Add("chapter"));
+    assert_eq!(ids(&app)[0], current(&app));
+    for _ in 0..12 {
+        undo(&mut app);
+    }
+    assert_eq!(ids(&app), ["c9", "p1", "c1", "c2", "p2", "c3"]);
+    assert!(!app.can_undo());
+}
+#[test]
+fn a_second_contents_is_unavailable() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    let _ = app.update(Msg::AddAt(None));
+    let _ = app.update(Msg::Add("contents"));
+    assert_eq!(app.page_status(), "Built from your chapters");
+    assert!(
+        app.editor
+            .text()
+            .starts_with("Prologue\nPart I\nChapter 1\n2 · The Ferry")
+    );
+    let _ = app.update(Msg::AddAt(None));
+    assert!(!labels(&app).contains(&"Contents".into()));
+    let _ = app.view();
+    let _ = app.update(Msg::Add("contents"));
+    assert_eq!(ids(&app).len(), 7);
+    // Contents can be undone while it is on the page.
+    let _ = app.update(Msg::AddCancel);
+    assert!(labels(&app).contains(&"Undo".into()));
+    undo(&mut app);
+    assert!(ids(&app).len() == 6 && current(&app) == "c9");
+}
+#[test]
+fn a_new_copyright_page_names_the_author() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-sea");
+    // The first entry of a book without any.
+    assert!(labels(&app).contains(&"Add at the start".into()));
+    let _ = app.update(Msg::AddAt(None));
+    let _ = app.update(Msg::Add("copyright"));
+    let text = app.editor.text();
+    assert!(text.starts_with("Copyright © 20") && text.ends_with(" Mira\nAll rights reserved."));
+    assert!(caret(&app) == (0, 0) && app.page_status() == "Saved");
+    let file = dir.join(format!("book-sea/chapters/{}.html", current(&app)));
+    assert!(
+        fs::read_to_string(file)
+            .unwrap()
+            .contains("<p>All rights reserved.</p>")
+    );
+}
+#[test]
+fn dragging_moves_only_where_the_line_shows() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    type_in(&mut app, "Long ");
+    let drag = |app: &mut App, id: &str, to: &[(&str, Option<&str>)]| {
+        let own = |after: Option<&str>| after.map(str::to_owned);
+        let _ = app.update(Msg::Over(id.into(), None));
+        let _ = app.update(Msg::Pressed);
+        let _ = app.update(Msg::Drag(point(50., 50.)));
+        let _ = app.update(Msg::Drag(point(50., 60.)));
+        for (row, after) in to {
+            let _ = app.update(Msg::Over(row.to_string(), own(*after)));
+            let _ = app.view();
+        }
+    };
+    drag(&mut app, "c3", &[("p2", Some("p2")), ("c1", Some("p1"))]);
+    let _ = app.update(Msg::Drop);
+    assert_eq!(ids(&app), ["c9", "p1", "c3", "c1", "c2", "p2"]);
+    // The page stays, and what was written on it is saved.
+    assert!(current(&app) == "c9" && caret(&app) == (0, 5));
+    assert_eq!(on_disk(&dir, "c9"), "<p>Long Before.</p>");
+    assert_eq!(listed(&app)[2], "Chapter 1");
+    undo(&mut app);
+    assert!(ids(&app)[5] == "c3" && current(&app) == "c3");
+    redo(&mut app);
+    assert_eq!(ids(&app)[2], "c3");
+    // To the very start.
+    drag(&mut app, "c2", &[("c9", None)]);
+    let _ = app.update(Msg::Drop);
+    assert_eq!(ids(&app)[0], "c2");
+    // A press without moving is a click, and the row opens as before.
+    let before = listing(&dir);
+    let _ = app.update(Msg::Over("c1".into(), None));
+    let _ = app.update(Msg::Pressed);
+    let _ = app.update(Msg::Drag(point(50., 50.)));
+    let _ = app.update(Msg::Drag(point(52., 53.)));
+    go(&mut app, "c1");
+    let _ = app.update(Msg::Drop);
+    assert!(current(&app) == "c1" && listing(&dir) == before);
+}
+#[test]
+fn a_cancelled_drag_changes_nothing() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    let before = listing(&dir);
+    let start = |app: &mut App| {
+        let _ = app.update(Msg::Over("c3".into(), Some("p2".into())));
+        let _ = app.update(Msg::Pressed);
+        let _ = app.update(Msg::Drag(point(0., 0.)));
+        let _ = app.update(Msg::Drag(point(0., 9.)));
+        let _ = app.update(Msg::Over("c1".into(), Some("p1".into())));
+    };
+    // Escape.
+    start(&mut app);
+    press(&mut app, Named::Escape);
+    let _ = app.update(Msg::Drop);
+    // Let go outside the list. A row left earlier does not count.
+    start(&mut app);
+    let _ = app.update(Msg::Out("c2".into()));
+    assert!(app.drag.is_some());
+    let _ = app.update(Msg::Out("c1".into()));
+    let _ = app.update(Msg::Drop);
+    // Back to its own place, on either side.
+    for after in [Some("p2"), Some("c3")] {
+        start(&mut app);
+        let _ = app.update(Msg::Over("c3".into(), after.map(str::to_owned)));
+        // The button under the pointer also reports a click.
+        go(&mut app, "c3");
+        let _ = app.update(Msg::Drop);
+    }
+    assert!(listing(&dir) == before && current(&app) == "c9" && !app.can_undo());
+    // Nothing is held after a press beside the list.
+    let _ = app.update(Msg::Out("c3".into()));
+    let _ = app.update(Msg::Pressed);
+    assert!(app.drag.is_none());
+    // Near an edge the list scrolls until the pointer leaves it.
+    start(&mut app);
+    let _ = app.update(Msg::Edge(1));
+    let _ = app.update(Msg::Frame);
+    let _ = app.update(Msg::Edge(0));
+    let _ = app.update(Msg::Drop);
+}
+#[test]
+fn alt_up_and_down_move_and_undo() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    press(&mut app, Named::F6);
+    for _ in 0..3 {
+        press(&mut app, Named::ArrowDown);
+    }
+    assert_eq!(focused(&app), "2 · The Ferry");
+    let before = stored(&dir);
+    with(&mut app, Modifiers::ALT, Named::ArrowUp);
+    assert_eq!(ids(&app), ["c9", "p1", "c2", "c1", "p2", "c3"]);
+    assert_eq!(focused(&app), "1 · The Ferry");
+    for _ in 0..4 {
+        with(&mut app, Modifiers::ALT, Named::ArrowUp);
+    }
+    assert!(ids(&app)[0] == "c2" && focused(&app) == "1 · The Ferry");
+    for _ in 0..9 {
+        with(&mut app, Modifiers::ALT, Named::ArrowDown);
+    }
+    assert!(ids(&app)[5] == "c2" && focused(&app) == "2 · The Ferry");
+    assert!(current(&app) == "c9" && !app.dirty);
+    while app.can_undo() {
+        undo(&mut app);
+    }
+    assert!(stored(&dir) == before && current(&app) == "c2");
+    // On a + the keys only move the focus.
+    press(&mut app, Named::F6);
+    press(&mut app, Named::Tab);
+    with(&mut app, Modifiers::ALT, Named::ArrowUp);
+    assert!(stored(&dir) == before);
+}
+#[test]
+fn a_title_is_typed_saved_cleared_and_undone() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    let title = |app: &mut App, text: &str| {
+        let _ = app.update(Msg::Title(text.into()));
+    };
+    let before = listing(&dir);
+    title(&mut app, "മ");
+    title(&mut app, " മഴ ");
+    assert!(app.page_status() == "Unsaved changes" && listing(&dir) == before);
+    let _ = app.view();
+    autosave(&mut app);
+    assert_eq!(
+        (titled(&app, "c3"), app.page_status()),
+        ("മഴ".into(), "Saved".into())
+    );
+    // The field is still open, and all of this visit is one step.
+    title(&mut app, "മഴ and rain");
+    let _ = app.update(Msg::TitleDone);
+    assert!(app.naming.is_none() && !app.typing());
+    let _ = app.update(Msg::Released);
+    assert!(app.typing() && listed(&app)[5] == "1 · മഴ and rain");
+    assert_eq!(on_disk(&dir, "c3"), "<p>Last.</p>");
+    undo(&mut app);
+    assert!(titled(&app, "c3").is_empty() && !app.can_undo());
+    redo(&mut app);
+    assert_eq!(titled(&app, "c3"), "മഴ and rain");
+    // Leaving the field saves it: another chapter, the page, the controls.
+    title(&mut app, "");
+    go(&mut app, "c2");
+    assert!(titled(&app, "c3").is_empty() && current(&app) == "c2");
+    title(&mut app, "Boat");
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    assert_eq!(titled(&app, "c2"), "Boat");
+    title(&mut app, "Ship");
+    press(&mut app, Named::F6);
+    assert!(titled(&app, "c2") == "Ship" && focused(&app) == "2 · Ship");
+    // From the keyboard.
+    press(&mut app, Named::F6);
+    while focused(&app) != "Title" {
+        press(&mut app, Named::Tab);
+    }
+    let _ = app.view();
+    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Released);
+    assert_eq!(app.naming.as_ref().unwrap().text, "Ship");
+    press(&mut app, Named::Escape);
+    assert!(app.naming.is_none() && app.typing());
+    // An unnumbered chapter goes by its title, and other pages have none.
+    let _ = app.update(Msg::AddAt(None));
+    let _ = app.update(Msg::Add("unnumbered"));
+    title(&mut app, "Before");
+    let _ = app.update(Msg::TitleDone);
+    assert_eq!(listed(&app)[0], "Before");
+    let _ = app.view();
+    go(&mut app, "p1");
+    assert!(!labels(&app).contains(&"Title".into()));
+    title(&mut app, "No");
+    assert!(app.naming.is_none());
+}
+#[test]
+fn an_unsaved_title_is_not_lost_on_closing() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    lock(&list_file(&dir), true);
+    let _ = app.update(Msg::Title("Rain".into()));
+    autosave(&mut app);
+    let why = "Not saved · The book’s chapter list is read-only.";
+    assert_eq!(app.page_status(), why);
+    assert!(labels(&app).contains(&"Retry".into()));
+    for msg in [Msg::OpenChapter("c1".into()), Msg::Shelf, Msg::Retry] {
+        let _ = app.update(msg);
+        assert!(current(&app) == "c3" && app.screen == Screen::Page);
+        assert!(app.page_status() == why && app.naming.is_some());
+    }
+    // Writing goes on, and the title waits.
+    type_in(&mut app, "x");
+    assert!(app.editor.text().contains('x') && app.naming.is_some());
+    let mut asked = 0;
+    let close = app.update_with_confirmation(Msg::Close, || {
+        asked += 1;
+        false
+    });
+    assert!(!run(&mut app, close) && app.naming.is_some());
+    assert_eq!(asked, 1);
+    lock(&list_file(&dir), false);
+    let close = app.update_with_confirmation(Msg::Close, || panic!("asked"));
+    assert!(run(&mut app, close) && titled(&app, "c3") == "Rain");
+    // Only a clear answer gives it up.
+    lock(&list_file(&dir), true);
+    let _ = app.update(Msg::Title("Other".into()));
+    let close = app.update_with_confirmation(Msg::Close, || true);
+    assert!(run(&mut app, close));
+    lock(&list_file(&dir), false);
+    assert_eq!(stored(&dir)[5].1, "Rain");
+}
+#[test]
+fn only_an_empty_entry_can_be_removed_from_the_list() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    press(&mut app, Named::F6);
+    press(&mut app, Named::ArrowDown);
+    assert_eq!(focused(&app), "Part I");
+    press(&mut app, Named::Delete);
+    assert!(!ids(&app).contains(&"p1".into()) && current(&app) == "c9");
+    assert_eq!(focused(&app), "Chapter 1");
+    let before = listing(&dir);
+    press(&mut app, Named::Backspace);
+    assert_eq!(app.page_status(), "This entry is not empty");
+    press(&mut app, Named::ArrowDown);
+    press(&mut app, Named::Delete);
+    assert_eq!(app.page_status(), "Clear the title first");
+    assert!(listing(&dir) == before && focused(&app) == "2 · The Ferry");
+    undo(&mut app);
+    assert_eq!(ids(&app)[1], "p1");
+    // The entry on the page, and the last one in the list.
+    let _ = app.update(Msg::AddAt(Some("c3".into())));
+    let _ = app.update(Msg::Add("contents"));
+    press(&mut app, Named::F6);
+    press(&mut app, Named::Delete);
+    assert!(current(&app) == "c3" && focused(&app) == "Chapter 1");
+    assert_eq!(caret(&app), (0, 5));
+}
+#[test]
+fn a_book_that_cannot_be_written_offers_none_of_this() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    fs::remove_file(dir.join(import::MARK)).unwrap();
+    read(&mut app, id, "book-salt");
+    let before = listing(&dir);
+    assert!(
+        labels(&app)
+            .iter()
+            .all(|l| !l.starts_with("Add ") && l != "Title")
+    );
+    let _ = app.view();
+    press(&mut app, Named::F6);
+    with(&mut app, Modifiers::ALT, Named::ArrowDown);
+    press(&mut app, Named::Delete);
+    for msg in [
+        Msg::AddAt(None),
+        Msg::Add("chapter"),
+        Msg::Title("x".into()),
+        Msg::RemoveEntry("p1".into()),
+        Msg::Over("c1".into(), None),
+        Msg::Pressed,
+        Msg::Drop,
+    ] {
+        let _ = app.update(msg);
+    }
+    assert!(listing(&dir) == before && app.drag.is_none() && app.naming.is_none());
+}
+#[test]
+fn undo_all_then_redo_all_returns_both_states() {
+    for seed in 1..=4_u64 {
+        let desk = Desk::new();
+        let (mut app, id, dir) = imported(&desk);
+        read(&mut app, id, "book-salt");
+        let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let mut random = |below: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 16) as usize % below
+        };
+        let first = stored(&dir);
+        for step in 0..125 {
+            let all = ids(&app);
+            let any = all[random(all.len())].clone();
+            match random(12) {
+                0 | 1 => go(&mut app, &any),
+                2 => {
+                    let _ = app.update(Msg::AddAt(Some(any)));
+                    let kind = crate::neo::KINDS[random(11)].0;
+                    let _ = app.update(Msg::Add(kind));
+                }
+                3 => {
+                    let after = (random(4) > 0).then(|| all[random(all.len())].clone());
+                    app.move_entry(&any, after);
+                }
+                4 => {
+                    let _ = app.update(Msg::Title(["", "", "മഴ", "Two"][random(4)].into()));
+                    let _ = app.update(Msg::TitleDone);
+                }
+                5 | 6 => backspace(&mut app),
+                7 => {
+                    let _ = app.update(Msg::RemoveEntry(any));
+                }
+                8 | 9 => {
+                    let lines = app.editor.content.line_count();
+                    let line = random(lines);
+                    let text = app.editor.content.line(line).unwrap().text.into_owned();
+                    let stops: Vec<_> = text.char_indices().map(|(i, _)| i).collect();
+                    let column = if stops.is_empty() {
+                        0
+                    } else {
+                        stops[random(stops.len())]
+                    };
+                    caret_at(&mut app, line, column);
+                    enter(&mut app, 1 + random(3));
+                }
+                10 => act(&mut app, Action::Edit(Edit::Delete)),
+                _ => type_in(&mut app, ["a ", "മഴ", "ക്ഷ", "x\ny"][random(4)]),
+            }
+            let what = format!("seed {seed}, step {step}");
+            if app.dirty {
+                assert!(app.save_book(), "{what}: {}", app.page_status());
+            }
+            if app.writing() {
+                assert_eq!(
+                    app.editor.text(),
+                    app.editor.chapter().unwrap().text(),
+                    "{what}"
+                );
+                let html = app.editor.chapter().unwrap().html();
+                assert_eq!(on_disk(&dir, current(&app)), html, "{what}");
+            }
+            let known: Vec<_> = stored(&dir).into_iter().map(|s| s.3).collect();
+            assert_eq!(known, ids(&app), "{what}");
+        }
+        let _ = app.update(Msg::Save);
+        let last = stored(&dir);
+        assert!(last != first);
+        for (back, end) in [(true, &first), (false, &last), (true, &first)] {
+            let mut count = 0;
+            while if back { app.can_undo() } else { app.can_redo() } {
+                let _ = app.update(if back { Msg::Undo } else { Msg::Redo });
+                count += 1;
+                assert!(count < 1_000, "seed {seed}: {}", app.page_status());
+            }
+            assert!(!app.dirty || app.save_book());
+            assert_eq!(
+                &stored(&dir),
+                end,
+                "seed {seed}, back {back}, {count} steps"
+            );
+            assert!(count > 40, "seed {seed} made only {count} steps");
+        }
+    }
+}

@@ -64,6 +64,13 @@ fn explain(error: &io::Error) -> String {
     }
 }
 
+// The chapter list, or what stands in its place.
+pub fn in_list(msg: &Msg) -> bool {
+    matches!(
+        msg,
+        Msg::OpenChapter(_) | Msg::AddAt(_) | Msg::Add(_) | Msg::AddCancel
+    )
+}
 impl App {
     // Another window holds the recovery slot, or local storage is unavailable.
     pub fn detached(dir: Option<&Path>) -> Self {
@@ -170,14 +177,16 @@ impl App {
             self.focus_on(|msg| matches!(msg, Msg::New));
         }
     }
-    fn focus_on(&mut self, wanted: impl Fn(&Msg) -> bool) -> bool {
+    pub fn focus_on(&mut self, wanted: impl Fn(&Msg) -> bool) -> bool {
         let found = self.controls().iter().position(|(_, msg)| wanted(msg));
         self.focus = found.or(self.focus);
         found.is_some()
     }
     fn can_retry(&self) -> bool {
+        let title = self.naming.as_ref().is_some_and(|n| n.failed.is_some());
         let list = self.shelf_problem.is_some() && self.settings_dir.is_some();
-        list || self.screen == Screen::Page && (self.failed.is_some() || self.lost.is_some())
+        list || self.screen == Screen::Page
+            && (self.failed.is_some() || self.lost.is_some() || title)
     }
     pub fn request_shelf(&mut self) {
         let kept = !self.dirty || self.book.is_some() && self.save_book();
@@ -494,6 +503,9 @@ impl App {
             add("Bold", Msg::Style(Style::Bold));
             add("Italic", Msg::Style(Style::Italic));
         }
+        if self.may_title() {
+            add("Title", Msg::TitleEdit);
+        }
         let fonts = if self.show_fonts {
             "Hide fonts"
         } else {
@@ -507,8 +519,27 @@ impl App {
             if self.failed.is_some() {
                 add("Save as…", Msg::SaveAs);
             }
+            if self.adding.is_some() {
+                let mut entries = open.book.entries.iter();
+                let contents = entries.any(|e| open.book.is_contents(&e.id));
+                for (kind, name) in neo::KINDS {
+                    if kind != "contents" || !contents {
+                        add(name, Msg::Add(kind));
+                    }
+                }
+                add("Cancel", Msg::AddCancel);
+                return all;
+            }
+            let may_change = self.may_arrange();
+            if may_change {
+                add(&self.place_name(None), Msg::AddAt(None));
+            }
             for entry in &open.book.entries {
                 add(&entry.label(), Msg::OpenChapter(entry.id.clone()));
+                if may_change {
+                    let after = Some(entry.id.clone());
+                    add(&self.place_name(after.as_deref()), Msg::AddAt(after));
+                }
             }
         }
         all
@@ -529,6 +560,14 @@ impl App {
         let Key::Named(key) = key else {
             return Task::none();
         };
+        if on_page && self.drag.is_some() && key == Named::Escape {
+            self.drag = None;
+            return self.settle();
+        }
+        let leaves = on_page && matches!(key, Named::F6 | Named::Escape);
+        if leaves && self.naming.is_some() && !self.end_title() {
+            return self.settle();
+        }
         if on_page && key == Named::F6 {
             self.focus = self.next_area(modifiers.shift());
             return self.settle();
@@ -539,13 +578,27 @@ impl App {
         let mut choices = self.choices();
         let focus = focus.min(choices.len() - 1);
         // The chapter list and the controls each go round on their own.
-        let in_list = |(_, msg): &(String, Msg)| matches!(msg, Msg::OpenChapter(_));
-        let list = choices.iter().position(in_list).unwrap_or(choices.len());
+        let first = choices.iter().position(|(_, msg)| in_list(msg));
+        let list = first.unwrap_or(choices.len());
         let area = if focus < list {
             0..list
         } else {
             list..choices.len()
         };
+        if let (true, Msg::OpenChapter(id)) = (on_page, &choices[focus].1) {
+            let id = id.clone();
+            match key {
+                Named::ArrowUp | Named::ArrowDown if modifiers.alt() => {
+                    return self.nudge(&id, key == Named::ArrowUp);
+                }
+                Named::Backspace | Named::Delete if !repeat => {
+                    return self.update(Msg::RemoveEntry(id));
+                }
+                _ => {}
+            }
+        }
+        // The arrow keys go from entry to entry, and Tab also stops at each +.
+        let skips = !matches!(key, Named::Tab);
         let step = match key {
             Named::Tab if modifiers.shift() => area.len() - 1,
             Named::ArrowLeft | Named::ArrowUp => area.len() - 1,
@@ -570,6 +623,9 @@ impl App {
                     );
                 return self.update(msg);
             }
+            Named::Escape if on_page && self.adding.is_some() => {
+                return self.update(Msg::AddCancel);
+            }
             Named::Escape if on_page => {
                 self.focus = None;
                 return self.settle();
@@ -580,7 +636,14 @@ impl App {
             Named::Escape if self.ask.is_some() => return self.update(Msg::Stay),
             _ => return Task::none(),
         };
-        let focus = area.start + (focus - area.start + step) % area.len();
+        let next = |focus: usize| area.start + (focus - area.start + step) % area.len();
+        let mut focus = next(focus);
+        let entries = choices
+            .iter()
+            .any(|(_, msg)| matches!(msg, Msg::OpenChapter(_)));
+        while skips && entries && matches!(choices[focus].1, Msg::AddAt(_)) {
+            focus = next(focus);
+        }
         self.focus = Some(focus);
         if self.ask.is_none() {
             return self.settle();
@@ -591,8 +654,7 @@ impl App {
     fn next_area(&self, back: bool) -> Option<usize> {
         let mut areas = vec![None];
         let choices = self.controls();
-        let list = |msg: &Msg| matches!(msg, Msg::OpenChapter(_));
-        let first = choices.iter().position(|(_, msg)| list(msg));
+        let first = choices.iter().position(|(_, msg)| in_list(msg));
         if let (Some(first), Some(open)) = (first, &self.book) {
             let now = choices
                 .iter()
@@ -616,7 +678,12 @@ impl App {
                 iced::advanced::widget::operate(Reveal::default()),
             ]);
         }
-        let focus = operation::focus(if self.typing() { "draft" } else { "controls" });
+        let naming = self.naming.as_ref().is_some_and(|naming| naming.active);
+        let focus = operation::focus(match self.typing() {
+            true if naming => "title",
+            true => "draft",
+            false => "controls",
+        });
         if self.book.is_none() || self.ask.is_some() {
             return focus;
         }
@@ -626,10 +693,34 @@ impl App {
         self.screen == Screen::Page && self.focus.is_none() && self.ask.is_none() && !self.held
     }
     pub fn keys(&self) -> iced::Subscription<Msg> {
-        use iced::Event::Keyboard;
+        use iced::Event::{InputMethod, Keyboard, Mouse};
+        use iced::mouse::{Button, Event as Pointer};
         use keyboard::Event::{KeyPressed, KeyReleased};
-        if self.held {
-            return event::listen_with(|event, _, _| match event {
+        // Mouse movement is only followed while an entry is held.
+        let pointer = if self.drag.is_some() {
+            event::listen_with(|event, _, _| match event {
+                Mouse(Pointer::CursorMoved { position }) => Some(Msg::Drag(position)),
+                Mouse(Pointer::ButtonReleased(Button::Left)) => Some(Msg::Drop),
+                _ => None,
+            })
+        } else if self.over.is_some() {
+            event::listen_with(|event, _, _| match event {
+                Mouse(Pointer::ButtonPressed(Button::Left)) => Some(Msg::Pressed),
+                // A quick click may end before the movement is followed.
+                Mouse(Pointer::ButtonReleased(Button::Left)) => Some(Msg::Drop),
+                _ => None,
+            })
+        } else {
+            iced::Subscription::none()
+        };
+        let edge = self.drag.as_ref().is_some_and(|d| d.moving && d.edge != 0);
+        let frames = if edge {
+            window::frames().map(|_| Msg::Frame)
+        } else {
+            iced::Subscription::none()
+        };
+        let keys = if self.held {
+            event::listen_with(|event, _, _| match event {
                 Keyboard(KeyReleased { .. }) => Some(Msg::Released),
                 Keyboard(KeyPressed {
                     key,
@@ -638,12 +729,11 @@ impl App {
                     ..
                 }) => Some(Msg::Key(key, modifiers, false)),
                 _ => None,
-            });
-        }
-        if self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none() {
-            return event::listen_with(|event, _, _| match event {
+            })
+        } else if self.screen == Screen::Page && self.ask.is_none() && self.focus.is_none() {
+            event::listen_with(|event, _, _| match event {
                 Keyboard(KeyPressed {
-                    key: key @ Key::Named(Named::F6),
+                    key: key @ Key::Named(Named::F6 | Named::Escape),
                     modifiers,
                     repeat: false,
                     ..
@@ -652,23 +742,25 @@ impl App {
                     key: Key::Named(Named::Enter),
                     ..
                 }) => Some(Msg::EnterReleased),
-                iced::Event::InputMethod(event) => match event {
+                InputMethod(event) => match event {
                     input_method::Event::Opened => None,
                     input_method::Event::Preedit(text, _) => Some(Msg::Composing(!text.is_empty())),
                     _ => Some(Msg::Composing(false)),
                 },
                 _ => None,
-            });
-        }
-        event::listen_with(|event, _, _| match event {
-            Keyboard(KeyPressed {
-                key,
-                modifiers,
-                repeat,
-                ..
-            }) => Some(Msg::Key(key, modifiers, repeat)),
-            _ => None,
-        })
+            })
+        } else {
+            event::listen_with(|event, _, _| match event {
+                Keyboard(KeyPressed {
+                    key,
+                    modifiers,
+                    repeat,
+                    ..
+                }) => Some(Msg::Key(key, modifiers, repeat)),
+                _ => None,
+            })
+        };
+        iced::Subscription::batch([pointer, frames, keys])
     }
 
     pub fn shelf_view(&self) -> Element<'_, Msg> {

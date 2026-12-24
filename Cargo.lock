@@ -1472,7 +1472,7 @@ dependencies = [
 
 [[package]]
 name = "neoflash"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "iced",
  "iced_runtime",

@@ -1,12 +1,15 @@
 // Writing in an imported book: one chapter on the page, and the list beside it.
 use super::*;
 use chapters::{Book, Entry, Reason, Saved};
-use iced::widget::{column, scrollable, text::Wrapping};
+use iced::widget::{column, mouse_area, scrollable, text::Wrapping, text_input};
 use markup::Chapter;
 use std::collections::BTreeMap;
 
 const LIST: Color = color!(0xf5f2e9);
 const NOW: Color = color!(0xe6e0d1);
+const FAINT: Color = color!(0x8d8a80);
+const ROW: f32 = 52.;
+const GAP: f32 = 16.;
 
 pub struct OpenBook {
     pub owner: BookId,
@@ -102,6 +105,8 @@ impl App {
         self.pages += 1;
         self.refused = None;
         self.run = 0;
+        self.adding = None;
+        self.drag = None;
         self.failed = None;
         std::mem::replace(&mut self.editor, editor)
     }
@@ -300,33 +305,106 @@ impl App {
     pub fn heading(&self) -> Option<Element<'_, Msg>> {
         let open = self.book.as_ref()?;
         let entry = open.book.entries.iter().find(|e| e.id == open.current)?;
-        let title = (!entry.title.is_empty()).then(|| {
-            let font = if is_indic(&entry.title) {
+        let font = |title: &str| {
+            Font::with_name(if is_indic(title) {
                 self.indic
             } else {
                 self.font
-            };
-            text(&entry.title)
-                .font(Font::with_name(font))
+            })
+        };
+        let may_title = self.may_title();
+        let title: Option<Element<'_, Msg>> = if may_title {
+            let now = self.naming.as_ref().map(|naming| naming.text.clone());
+            let now = now.unwrap_or_else(|| self.title_now());
+            let focused = matches!(self.focused_control(), Some(Msg::TitleEdit));
+            let field = text_input("Title", &now)
+                .id("title")
+                .on_input(Msg::Title)
+                .on_submit(Msg::TitleDone)
+                .font(font(&now))
                 .size(27)
-                .color(INK)
-        });
-        let name = text(&entry.name).font(label_font(&entry.name)).size(14);
-        let heading = column![name.color(WINE), title].spacing(6);
-        Some(container(heading).padding(iced::padding::bottom(22)).into())
+                .padding([2, 4])
+                .style(move |_, status| text_input::Style {
+                    background: Color::TRANSPARENT.into(),
+                    border: iced::border::color(match status {
+                        _ if focused => INK,
+                        text_input::Status::Focused { .. } => FAINT,
+                        _ => Color::TRANSPARENT,
+                    })
+                    .width(if focused { 2 } else { 1 })
+                    .rounded(4),
+                    icon: MUTED,
+                    placeholder: color!(0x97958e),
+                    value: INK,
+                    selection: color!(0xead0c9),
+                });
+            Some(field.into())
+        } else {
+            let title = (!entry.title.is_empty()).then_some(&entry.title);
+            title.map(|title| text(title).font(font(title)).size(27).color(INK).into())
+        };
+        // An unnumbered chapter goes by its title, which is in the field.
+        let name = if may_title && entry.kind.is_empty() {
+            "Unnumbered Chapter"
+        } else {
+            &entry.name
+        };
+        let name = text(name).font(label_font(name)).size(14).color(WINE);
+        let name = container(name).padding([0, if may_title { 4 } else { 0 }]);
+        let heading = column![name, title].spacing(6);
+        let heading = container(heading).padding(iced::padding::bottom(22));
+        Some(heading.into())
+    }
+    // What the keyboard focus is on, unless a question is in front of it.
+    fn focused_control(&self) -> Option<Msg> {
+        let focus = self.focus.filter(|_| self.ask.is_none())?;
+        self.controls().into_iter().nth(focus).map(|(_, msg)| msg)
     }
     pub fn chapter_list(&self) -> Option<Element<'_, Msg>> {
         let open = self.book.as_ref()?;
-        let first = self.controls().len() - open.book.entries.len();
-        let focus = self.focus.filter(|_| self.ask.is_none());
-        let in_list = focus.is_some_and(|i| i >= first);
+        let list = if self.adding.is_some() {
+            self.kind_list()
+        } else {
+            let edge = |edge| {
+                move |zone: Element<'static, Msg>| {
+                    mouse_area(zone)
+                        .on_enter(Msg::Edge(edge))
+                        .on_exit(Msg::Edge(0))
+                }
+            };
+            let head = container(text("Chapters").size(13).color(MUTED)).padding([12, 22]);
+            column![
+                edge(-1)(head.width(Fill).into()),
+                scrollable(self.rows(open)).id("chapters").height(Fill),
+                edge(1)(space().width(Fill).height(18).into())
+            ]
+        };
+        Some(
+            container(list)
+                .width(236)
+                .height(Fill)
+                .style(|_| container::background(LIST))
+                .into(),
+        )
+    }
+    fn rows<'a>(&'a self, open: &'a OpenBook) -> Element<'a, Msg> {
+        let focus = self.focused_control();
+        let in_list = focus.as_ref().is_some_and(shelf::in_list);
+        let may_change = self.may_arrange();
+        let drag = self.drag.as_ref().filter(|drag| drag.moving);
         let mut in_part = false;
-        let rows = open.book.entries.iter().enumerate().map(|(i, entry)| {
+        let mut all: Vec<Element<'a, Msg>> = Vec::new();
+        if may_change {
+            all.push(self.gap(None, focus.as_ref()));
+        }
+        let mut above: Option<&String> = None;
+        for entry in &open.book.entries {
             let now = entry.id == open.current;
-            let focused = focus == Some(first + i);
+            let focused = matches!(&focus, Some(Msg::OpenChapter(id)) if *id == entry.id);
             let part = !entry.story && entry.name.starts_with("Part ");
             let back = ["Epilogue", "Acknowledgments", "About the Author"];
             in_part = part || in_part && !back.contains(&&entry.name[..]);
+            let held = drag.is_some_and(|drag| drag.id == entry.id);
             let line = |words: String, size: f32, color| {
                 let font = label_font(&words);
                 let words = text(words).font(font).size(size).color(color);
@@ -334,13 +412,23 @@ impl App {
                     .width(Fill)
                     .clip(true)
             };
+            let strong = match () {
+                () if held => FAINT,
+                () if now => WINE,
+                () => INK,
+            };
             let label = column![
-                line(entry.label(), 15., if now { WINE } else { INK }),
-                line(entry.preview().into(), 13., MUTED)
+                line(entry.label(), 15., strong),
+                line(
+                    entry.preview().into(),
+                    13.,
+                    if held { FAINT } else { MUTED }
+                )
             ]
             .spacing(2);
             let row = button(label)
                 .width(Fill)
+                .height(ROW)
                 .padding([7, 10])
                 .on_press(Msg::OpenChapter(entry.id.clone()))
                 .style(move |_, status| button::Style {
@@ -353,25 +441,122 @@ impl App {
             let indent = if in_part && !part { 14. } else { 0. };
             let row = container(row).padding(iced::padding::left(indent));
             // Keeps the focused entry in view, or else the chapter on the page.
-            if focused || now && !in_list {
+            let row = if focused || now && !in_list {
                 row.id("focus")
             } else {
                 row
+            };
+            let (before, id) = (above.cloned(), entry.id.clone());
+            let mut area = mouse_area(row)
+                .on_enter(Msg::Over(id.clone(), before.clone()))
+                .on_exit(Msg::Out(id.clone()));
+            if drag.is_some() {
+                area = area.on_move(move |at| {
+                    let after = if at.y > ROW / 2. {
+                        Some(id.clone())
+                    } else {
+                        before.clone()
+                    };
+                    Msg::Over(id.clone(), after)
+                });
             }
-            .into()
+            all.push(area.into());
+            if may_change {
+                all.push(self.gap(Some(entry), focus.as_ref()));
+            }
+            above = Some(&entry.id);
+        }
+        let spacing = if may_change { 0 } else { 2 };
+        column(all).spacing(spacing).padding([4, 12]).into()
+    }
+    // The space after an entry, or before the first: a faint +, or the line that
+    // shows where a dragged entry goes.
+    fn gap(&self, entry: Option<&Entry>, focus: Option<&Msg>) -> Element<'_, Msg> {
+        let after = entry.map(|entry| entry.id.clone());
+        let focused = matches!(focus, Some(Msg::AddAt(known)) if *known == after);
+        let drag = self.drag.as_ref().filter(|drag| drag.moving);
+        let spot = drag.and_then(|drag| drag.spot.as_ref());
+        let row = format!("+{}", after.as_deref().unwrap_or_default());
+        let inside: Element<'_, Msg> = if spot.is_some_and(|(_, known)| *known == after) {
+            let line = space().width(Fill).height(3);
+            let line = container(line).style(|_| container::background(WINE));
+            container(line).center_y(GAP).into()
+        } else if drag.is_some() {
+            space().width(Fill).height(GAP).into()
+        } else {
+            let plus = text("+").size(14).line_height(1.).width(Fill).center();
+            button(plus)
+                .width(Fill)
+                .height(GAP)
+                .padding(0)
+                .on_press(Msg::AddAt(after.clone()))
+                .style(move |_, status| {
+                    let hovered = status == button::Status::Hovered;
+                    button::Style {
+                        background: hovered.then(|| NOW.into()),
+                        text_color: if hovered || focused { INK } else { FAINT },
+                        border: iced::border::color(if focused { INK } else { Color::TRANSPARENT })
+                            .width(2)
+                            .rounded(4),
+                        ..Default::default()
+                    }
+                })
+                .into()
+        };
+        let area = mouse_area(inside)
+            .on_enter(Msg::Over(row.clone(), after))
+            .on_exit(Msg::Out(row));
+        if focused {
+            container(area).id("focus").into()
+        } else {
+            area.into()
+        }
+    }
+    // The eleven kinds, in place of the chapters while one is being added.
+    fn kind_list(&self) -> iced::widget::Column<'_, Msg> {
+        let focus = self.focused_control();
+        let choices = self.controls();
+        let place = self.adding.as_ref().and_then(Option::as_ref);
+        let place = self.place_name(place.map(|id| &id[..]));
+        let row = |label: &'static str, msg: Option<Msg>, focused: bool| {
+            let color = if msg.is_some() { INK } else { FAINT };
+            let row = button(text(label).size(15).color(color))
+                .width(Fill)
+                .padding([5, 10])
+                .on_press_maybe(msg)
+                .style(move |_, status| button::Style {
+                    background: (status == button::Status::Hovered).then(|| NOW.into()),
+                    border: iced::border::color(if focused { INK } else { Color::TRANSPARENT })
+                        .width(2)
+                        .rounded(4),
+                    ..Default::default()
+                });
+            let row = container(row);
+            Element::from(if focused { row.id("focus") } else { row })
+        };
+        let kinds = neo::KINDS.into_iter().map(|(kind, name)| {
+            let own = |msg: &Msg| matches!(msg, Msg::Add(known) if *known == kind);
+            let msg = choices.iter().map(|(_, msg)| msg).find(|msg| own(msg));
+            row(name, msg.cloned(), focus.as_ref().is_some_and(own))
         });
-        let rows = column(rows).spacing(2).padding([10, 12]);
-        let list = column![
-            container(text("Chapters").size(13).color(MUTED)).padding([12, 22]),
+        let cancel = matches!(focus, Some(Msg::AddCancel));
+        let rows = column(kinds)
+            .push(row("Cancel", Some(Msg::AddCancel), cancel))
+            .padding([0, 12]);
+        let font = label_font(&place);
+        let head = text(place).font(font).size(13).color(MUTED);
+        column![
+            container(head).padding([12, 22]),
             scrollable(rows).id("chapters").height(Fill)
-        ];
-        Some(
-            container(list)
-                .width(236)
-                .height(Fill)
-                .style(|_| container::background(LIST))
-                .into(),
-        )
+        ]
+    }
+    // What the + at this place is called.
+    pub fn place_name(&self, after: Option<&str>) -> String {
+        let entries = self.book.as_ref().map(|open| &open.book.entries);
+        let entry = entries.and_then(|all| all.iter().find(|e| Some(&e.id[..]) == after));
+        entry.map_or("Add at the start".into(), |entry| {
+            format!("Add after {}", entry.label())
+        })
     }
 }
 fn at(mut editor: Editor, line: usize, column: usize) -> Editor {

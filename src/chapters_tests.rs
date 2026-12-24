@@ -517,7 +517,7 @@ fn a_title_changes_only_its_own_field() {
         lines.collect::<String>().replace("\": ", "\":")
     };
     arrange(&mut book, vec![title("c2", "മഴ")]);
-    assert_eq!(now(), list.replace("Old", "മഴ").replace("0.10", "0.10"));
+    assert_eq!(now(), list.replace("Old", "മഴ"));
     arrange(&mut book, vec![title("c1", "One")]);
     arrange(&mut book, vec![title("c2", ""), title("c1", "")]);
     assert_eq!(now(), list.replace("\"c2\":\"Old\",", ""));
