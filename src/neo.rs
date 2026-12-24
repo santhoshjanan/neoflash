@@ -47,7 +47,7 @@ pub fn recognise(dir: &Path) -> io::Result<()> {
     }
 }
 // The file, then what an interrupted write left, then the version before it.
-fn json(dir: &Path, name: &str) -> Option<Value> {
+pub fn json(dir: &Path, name: &str) -> Option<Value> {
     ["", ".tmp", ".bak"].iter().find_map(|spare| {
         let data = fs::read(dir.join(format!("{name}{spare}"))).ok()?;
         serde_json::from_slice::<Value>(&data)
@@ -59,11 +59,11 @@ fn json(dir: &Path, name: &str) -> Option<Value> {
 pub fn inside(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', ':', '\0'])
 }
-fn strings(value: &Value) -> Vec<String> {
+pub fn strings(value: &Value) -> Vec<String> {
     let all = value.as_array().into_iter().flatten();
     all.filter_map(|v| v.as_str().map(str::to_owned)).collect()
 }
-fn trimmed(value: &Value) -> Option<String> {
+pub fn trimmed(value: &Value) -> Option<String> {
     let text = value.as_str()?.trim();
     (!text.is_empty()).then(|| text.to_owned())
 }
@@ -132,23 +132,24 @@ pub fn overview(dir: &Path) -> io::Result<Overview> {
     })
 }
 
+// Each kind as NEO stores it and as it is shown, in NEO's order.
+pub const KINDS: [(&str, &str); 11] = [
+    ("copyright", "Copyright"),
+    ("dedication", "Dedication"),
+    ("epigraph", "Epigraph"),
+    ("contents", "Contents"),
+    ("prologue", "Prologue"),
+    ("part", "Part"),
+    ("chapter", "Chapter"),
+    ("unnumbered", "Unnumbered Chapter"),
+    ("epilogue", "Epilogue"),
+    ("acknowledgments", "Acknowledgments"),
+    ("about", "About the Author"),
+];
 fn kind(meta: &Value, order: &[String], id: &str) -> &'static str {
-    let name = match meta["chapterKinds"][id].as_str().unwrap_or_default() {
-        "copyright" => "Copyright",
-        "dedication" => "Dedication",
-        "epigraph" => "Epigraph",
-        "contents" => "Contents",
-        "prologue" => "Prologue",
-        "part" => "Part",
-        "chapter" => "Chapter",
-        "unnumbered" => "",
-        "epilogue" => "Epilogue",
-        "acknowledgments" => "Acknowledgments",
-        "about" => "About the Author",
-        _ => "?",
-    };
-    if name != "?" {
-        return name;
+    let stored = &meta["chapterKinds"][id];
+    if let Some((stored, name)) = KINDS.into_iter().find(|(known, _)| stored == *known) {
+        return if stored == "unnumbered" { "" } else { name };
     }
     // NEO 1 kept these as roles of the first and last chapters.
     let role = |key: &str, at: Option<&String>| {

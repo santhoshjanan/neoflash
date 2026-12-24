@@ -397,7 +397,7 @@ pub const KINDS: [(&str, &str); 11];                            // stored key an
 
 **Rules:** `arrange` checks the mark, the path and `is_here` once for every file it will touch, before writing anything. A file gains words if it is new to the list or if its new text holds every word of the old one. `book.json` is read again just before the edits are made, and its old bytes become `book.json.bak`. An `after` that no longer exists means the end of the story: after the last chapter, else before an epilogue and the pages at the back (`app/nav.js` 237). `Remove` also takes the ID out of `chapterKinds` and `chapterTitles`, and never removes the last entry. An empty title takes the ID out of `chapterTitles`. A chapter file that this call created is removed again if `book.json` then fails, but only while it holds exactly what was written.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 | Test | Asserts |
 |---|---|
@@ -411,9 +411,9 @@ pub const KINDS: [(&str, &str); 11];                            // stored key an
 | `a_refused_list_changes_nothing` | A read-only `book.json`: same names, bytes and times, and no extra file. |
 | `notes_of_every_kind_stop_a_join` | One case for each place where notes live, and an unreadable `stickies.json`. |
 
-- [ ] **Step 2: Run them.** `cargo test --release --locked chapters::`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
-- [ ] **Step 4: Commit** "Change the chapter list safely".
+- [x] **Step 2: Run them.** `cargo test --release --locked chapters::`. Expected: the new tests fail.
+- [x] **Step 3: Implement.** Expected: all pass, then `./check.ps1` passes.
+- [x] **Step 4: Commit** "Change the chapter list safely".
 
 ### Task 10: One undo history for a book
 

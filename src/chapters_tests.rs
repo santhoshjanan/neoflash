@@ -1,7 +1,10 @@
 use super::*;
 use crate::{
     import,
-    neo::tests::{Listing, listing, neo_library, put},
+    neo::{
+        strings,
+        tests::{Listing, listing, neo_library, put},
+    },
 };
 use std::{fs, sync::atomic::AtomicBool};
 use tempfile::{TempDir, tempdir};
@@ -410,4 +413,433 @@ fn the_book_opens_where_neo_left_it() {
         assert_eq!(at(none), spot("c1", 0));
     }
     assert!(Book::open(&copy, "book-sea").unwrap().start().is_none());
+}
+fn list_of(copy: &Path) -> Value {
+    serde_json::from_slice(&fs::read(copy.join("book-salt/book.json")).unwrap()).unwrap()
+}
+fn insert(id: &str, after: Option<&str>, kind: &str) -> ListEdit {
+    ListEdit::Insert {
+        id: id.into(),
+        after: after.map(Into::into),
+        kind: kind.into(),
+        title: String::new(),
+    }
+}
+fn shift(id: &str, after: Option<&str>) -> ListEdit {
+    ListEdit::Move {
+        id: id.into(),
+        after: after.map(Into::into),
+    }
+}
+fn remove(id: &str) -> ListEdit {
+    ListEdit::Remove { id: id.into() }
+}
+fn title(id: &str, title: &str) -> ListEdit {
+    ListEdit::Title {
+        id: id.into(),
+        title: title.into(),
+    }
+}
+fn change(files: &[(&str, &str)], edits: Vec<ListEdit>) -> Change {
+    let own = |(id, html): &(&str, &str)| (id.to_string(), html.to_string());
+    Change {
+        files: files.iter().map(own).collect(),
+        edits,
+    }
+}
+fn arrange(book: &mut Book, edits: Vec<ListEdit>) {
+    let done = book.arrange(&change(&[], edits)).unwrap();
+    assert!(done == Arranged::default());
+}
+const EMPTY: &str = "<p><br></p>";
+
+#[test]
+fn a_new_entry_goes_exactly_where_it_was_asked() {
+    let (_root, copy) = working_copy();
+    for (i, (kind, _)) in neo::KINDS.into_iter().enumerate() {
+        let after = [None, Some("c1"), Some("c3")][i % 3];
+        let mut book = salt(&copy);
+        let id = book.fresh_id();
+        let mut early = false;
+        let watch = &mut |path: &Path| {
+            // The list must never name a file that is not there.
+            early |= path.ends_with("book.json") && !file(&copy, &id).exists();
+            Ok(())
+        };
+        let new = change(&[(&id, EMPTY)], vec![insert(&id, after, kind)]);
+        book.arrange_with(&new, watch).unwrap();
+        assert!(!early);
+        let list = list_of(&copy);
+        let order = strings(&list["chapterOrder"]);
+        let at = order.iter().position(|c| *c == id).unwrap();
+        assert_eq!(at.checked_sub(1).map(|i| &order[i][..]), after, "{kind}");
+        let stored = list["chapterKinds"][&id].as_str().unwrap_or("chapter");
+        assert_eq!(stored, kind);
+        assert_eq!(fs::read_to_string(file(&copy, &id)).unwrap(), EMPTY);
+        assert_eq!(names(&book), names(&salt(&copy)));
+    }
+    assert_eq!(salt(&copy).entries.len(), 17);
+}
+#[test]
+fn moving_a_chapter_rewrites_no_chapter() {
+    let (_root, copy) = working_copy();
+    let mut book = salt(&copy);
+    let before = listing(&copy);
+    arrange(&mut book, vec![shift("c3", Some("p1"))]);
+    let only = ["book-salt/book.json", "book-salt/book.json.bak"];
+    assert_eq!(changed(&before, &listing(&copy)), only);
+    let moved = [
+        "Prologue|",
+        "Part I|",
+        "Chapter 1|",
+        "Chapter 2|",
+        "Chapter 3|The Ferry",
+        "Part II|",
+    ];
+    assert_eq!(names(&book), moved);
+    assert_eq!(names(&salt(&copy)), moved);
+    assert_eq!(book.entries[2].opening, "Last.");
+    arrange(&mut book, vec![shift("c3", None)]);
+    assert_eq!(book.entries[0].id, "c3");
+    // Its place is gone: after the last chapter, before the pages at the back.
+    arrange(&mut book, vec![shift("c9", Some("gone"))]);
+    assert_eq!(strings(&book.meta["chapterOrder"])[4], "c9");
+}
+#[test]
+fn a_title_changes_only_its_own_field() {
+    let (_root, copy) = working_copy();
+    let list = r#"{"z":12345678901234567890,"chapterOrder":["c1","c2"],"prologue":"c1","chapterTitles":{"c2":"Old","x":" y "},"a":[0.10]}"#;
+    put(&copy, "book-salt/book.json", list);
+    let mut book = salt(&copy);
+    let now = || -> String {
+        let text = fs::read_to_string(copy.join("book-salt/book.json")).unwrap();
+        let lines = text.lines().map(str::trim_start);
+        lines.collect::<String>().replace("\": ", "\":")
+    };
+    arrange(&mut book, vec![title("c2", "മഴ")]);
+    assert_eq!(now(), list.replace("Old", "മഴ").replace("0.10", "0.10"));
+    arrange(&mut book, vec![title("c1", "One")]);
+    arrange(&mut book, vec![title("c2", ""), title("c1", "")]);
+    assert_eq!(now(), list.replace("\"c2\":\"Old\",", ""));
+    // Nothing to change is not written.
+    let before = listing(&copy);
+    arrange(&mut book, vec![title("c1", "")]);
+    assert!(listing(&copy) == before);
+}
+#[test]
+fn a_removed_chapter_is_named_and_its_file_stays() {
+    let (_root, copy) = working_copy();
+    let mut book = salt(&copy);
+    let undo = book.putting_back("p1").unwrap();
+    arrange(&mut book, vec![remove("p1")]);
+    let list = list_of(&copy);
+    assert_eq!(list["removedChapters"], serde_json::json!(["p1"]));
+    assert!(list["chapterKinds"].get("p1").is_none());
+    assert!(file(&copy, "p1").exists());
+    arrange(&mut book, vec![undo]);
+    let list = list_of(&copy);
+    assert!(list.get("removedChapters").is_none());
+    assert_eq!(list["chapterKinds"]["p1"], "part");
+    assert_eq!(names(&book)[1], "Part I|");
+    // Only the last 400 are kept.
+    let mut list = list_of(&copy);
+    let old: Vec<_> = (0..400).map(|i| format!("old-{i}")).collect();
+    list["removedChapters"] = old.into();
+    put(&copy, "book-salt/book.json", list.to_string());
+    arrange(&mut book, vec![remove("p1")]);
+    let gone = strings(&list_of(&copy)["removedChapters"]);
+    assert_eq!(
+        (gone.len(), &gone[0][..], &gone[399][..]),
+        (400, "old-1", "p1")
+    );
+    // The last entry always stays.
+    put(&copy, "book-salt/book.json", r#"{"chapterOrder":["c1"]}"#);
+    let before = listing(&copy);
+    assert!(book.arrange(&change(&[], vec![remove("c1")])).is_err());
+    assert!(listing(&copy) == before);
+}
+#[test]
+fn changes_made_elsewhere_stay() {
+    let (_root, copy) = working_copy();
+    let mut book = salt(&copy);
+    assert!(!book.changed_elsewhere());
+    let list = r#"{"title":"New","chapterOrder":["new","c2","c1","p2"],"chapterTitles":{"c1":"Theirs"},"chapterKinds":{"p2":"part"}}"#;
+    put(&copy, "book-salt/book.json", list);
+    put(&copy, "book-salt/chapters/new.html", "<p>New.</p>");
+    assert!(book.changed_elsewhere());
+    arrange(&mut book, vec![shift("c2", Some("p2"))]);
+    assert!(!book.changed_elsewhere());
+    let listed = ["Chapter 1|", "Chapter 2|Theirs", "Part I|", "Chapter 3|"];
+    assert!(names(&book) == listed && names(&salt(&copy)) == listed);
+    assert_eq!(
+        (&book.title[..], &book.entries[0].opening[..]),
+        ("New", "New.")
+    );
+    // A chapter written elsewhere is not taken away with its new words.
+    put(&copy, "book-salt/chapters/new.html", "<p>Newer.</p>");
+    let before = listing(&copy);
+    let error = book.arrange(&change(&[], vec![remove("new")])).unwrap_err();
+    assert_eq!(error.to_string(), "Another program changed this chapter.");
+    assert!(listing(&copy) == before);
+    // Both versions of one that gains words are kept.
+    let joined = change(&[("c1", "<p>One two. More.</p>")], vec![remove("c2")]);
+    put(&copy, "book-salt/chapters/c1.html", "<p>Theirs.</p>");
+    assert!(book.arrange(&joined).unwrap().both);
+    assert_eq!(names(&book)[2], "Chapter 3|Theirs (other version)");
+}
+#[test]
+fn old_prologue_and_epilogue_fields_become_kinds() {
+    let (_root, copy) = working_copy();
+    let list = r#"{"chapterOrder":["c1","c2","c3"],"prologue":"c1","epilogue":"c3"}"#;
+    put(&copy, "book-salt/book.json", list);
+    let mut book = salt(&copy);
+    arrange(&mut book, vec![shift("c2", None)]);
+    assert_eq!(names(&book), ["Chapter 1|", "Prologue|", "Epilogue|"]);
+    let list = list_of(&copy);
+    assert!(list.get("prologue").is_none() && list.get("epilogue").is_none());
+}
+#[test]
+fn an_interrupted_split_or_join_loses_no_words() {
+    let whole = "<p>One two</p><p>three</p>";
+    let split = |id: &str| {
+        let files = [("c1", "<p>One tw</p>"), (id, "<p>o</p><p>three</p>")];
+        change(&files, vec![insert(id, Some("c1"), "chapter")])
+    };
+    let join = |id: &str| change(&[("c1", whole)], vec![remove(id)]);
+    let mut stops = 0;
+    for undone in [false, true] {
+        for fail in 0.. {
+            let (_root, copy) = working_copy();
+            put(&copy, "book-salt/chapters/c1.html", whole);
+            let mut book = salt(&copy);
+            let id = book.fresh_id();
+            if undone {
+                book.arrange(&split(&id)).unwrap();
+            }
+            let next = if undone { join(&id) } else { split(&id) };
+            let mut step = 0;
+            let result = book.arrange_with(&next, &mut |_| {
+                step += 1;
+                if step > fail {
+                    Err(io::Error::other("stopped"))
+                } else {
+                    Ok(())
+                }
+            });
+            let again = salt(&copy);
+            let ids = again.entries.iter().map(|e| &e.id);
+            let words: String = ids
+                .map(|id| shown(&fs::read_to_string(file(&copy, id)).unwrap()))
+                .collect();
+            let words = words.replace('\n', "");
+            assert!(words.contains("One two"), "{undone} {fail}: {words}");
+            assert!(words.contains("three"), "{undone} {fail}: {words}");
+            if step <= fail {
+                assert!(result.unwrap() == Arranged::default());
+                assert_eq!(words.matches("three").count(), 1);
+                stops += fail;
+                break;
+            }
+            // Trying again finishes the change, with every word once.
+            if result.is_err() {
+                book.arrange(&next).unwrap();
+            } else {
+                let (id, html) = &next.files[0];
+                book.save(id, html).unwrap();
+            }
+            let again = salt(&copy);
+            let text: Vec<_> = again.entries.iter().map(|e| e.words).collect();
+            assert_eq!(
+                text.iter().sum::<usize>(),
+                if undone { 5 } else { 6 },
+                "{undone} {fail}"
+            );
+            let left = fs::read_dir(copy.join("book-salt/chapters")).unwrap();
+            assert_eq!(left.count(), 7, "{undone} {fail}: a stray file was left");
+        }
+    }
+    assert!(stops >= 28, "only {stops} steps");
+}
+#[test]
+fn a_refused_list_changes_nothing() {
+    let (_root, copy) = working_copy();
+    let mut book = salt(&copy);
+    let new = change(
+        &[("c1", "<p>One</p>"), ("new", "<p>two</p>")],
+        vec![insert("new", Some("c1"), "chapter")],
+    );
+    let lock = |name: &str, locked: bool| {
+        let path = copy.join("book-salt").join(name);
+        let mut rights = fs::metadata(&path).unwrap().permissions();
+        rights.set_readonly(locked);
+        fs::set_permissions(path, rights).unwrap();
+    };
+    let shown = names(&book);
+    for (name, why) in [
+        ("book.json", "The book’s chapter list is read-only."),
+        ("chapters/c1.html", "This chapter’s file is read-only."),
+    ] {
+        lock(name, true);
+        let before = listing(&copy);
+        assert_eq!(book.arrange(&new).unwrap_err().to_string(), why);
+        assert!(listing(&copy) == before && names(&book) == shown);
+        lock(name, false);
+    }
+    // The disk fills up at the list: what was written before it is taken back.
+    let before = listing(&copy);
+    let mut full = true;
+    let joined = change(
+        &[("c1", "<p>One two Last.</p>"), ("new", "<p>x</p>")],
+        vec![insert("new", None, "chapter"), remove("c3")],
+    );
+    put(&copy, "book-salt/chapters/c1.html", "<p>One two</p>");
+    let mut book = salt(&copy);
+    let result = book.arrange_with(&joined, &mut |path| {
+        if path.ends_with("book.json") && std::mem::take(&mut full) {
+            return Err(io::Error::other("The disk is full."));
+        }
+        Ok(())
+    });
+    assert_eq!(result.unwrap_err().to_string(), "The disk is full.");
+    assert_eq!(
+        fs::read_to_string(file(&copy, "c1")).unwrap(),
+        "<p>One two</p>"
+    );
+    assert!(!file(&copy, "new").exists() && names(&book) == shown);
+    let after = changed(&before, &listing(&copy));
+    assert_eq!(
+        after,
+        ["book-salt/book.json.bak", "book-salt/chapters/c1.html"]
+    );
+    // An unmarked copy, a script and a damaged list allow no change at all.
+    for (name, data) in [
+        (import::MARK, "x"),
+        (
+            "book-salt/book.json",
+            r#"{"format":"screenplay","chapterOrder":["c1"]}"#,
+        ),
+        ("book-salt/book.json", "{"),
+    ] {
+        let old = fs::read(copy.join(name)).unwrap();
+        put(&copy, name, data);
+        let before = listing(&copy);
+        assert!(salt(&copy).arrange(&new).is_err(), "{data}");
+        assert!(listing(&copy) == before);
+        put(&copy, name, old);
+    }
+}
+#[test]
+fn a_chapter_that_loses_words_may_be_saved_later() {
+    let (_root, copy) = working_copy();
+    let mut book = salt(&copy);
+    let new = change(
+        &[("c1", "<p>One</p>"), ("new", "<p>two†</p>")],
+        vec![insert("new", Some("c1"), "chapter")],
+    );
+    let done = book.arrange_with(&new, &mut |path| {
+        if path.ends_with("c1.html") {
+            return Err(io::Error::other("The disk is full."));
+        }
+        Ok(())
+    });
+    let left = Some(("c1".to_owned(), "The disk is full.".to_owned()));
+    assert_eq!(done.unwrap(), Arranged { both: false, left });
+    assert_eq!(names(&book).len(), 7);
+    assert!(
+        fs::read_to_string(file(&copy, "c1"))
+            .unwrap()
+            .contains("two")
+    );
+}
+#[test]
+fn notes_of_every_kind_stop_a_join() {
+    let (_root, copy) = working_copy();
+    put(&copy, "book-salt/chapters/p2.html", EMPTY);
+    let list = fs::read_to_string(copy.join("book-salt/book.json")).unwrap();
+    let with = |field: &str| list.replacen('{', &format!("{{{field},"), 1);
+    let at = "book-salt/book.json";
+    for (name, data) in [
+        (at, with(r#""chapterNotes":{"p2":"note"}"#)),
+        (
+            at,
+            with(r#""sectionNotes":{"p2":[{"id":"s","text":"note"}]}"#),
+        ),
+        (
+            "book-salt/stickies.json",
+            r#"[{"id":"a","chapterId":"p2"}]"#.into(),
+        ),
+        (
+            "book-salt/darlings.json",
+            r#"[{"id":"a","chapterId":"p2"}]"#.into(),
+        ),
+        ("book-salt/notes-p2.html", "<p>note</p>".into()),
+        ("book-salt/stickies.json", "[{".into()),
+        ("book-salt/darlings.json", "\0".into()),
+    ] {
+        put(&copy, name, &data);
+        let book = salt(&copy);
+        assert_eq!(book.may_join("p2"), Err(Obstacle::Notes), "{data}");
+        assert_eq!(book.may_remove("p2"), Err(Obstacle::Notes), "{data}");
+        if name == at {
+            put(&copy, at, &list);
+        } else {
+            fs::remove_file(copy.join(name)).unwrap();
+        }
+    }
+    // Notes of other chapters, and places without a note, do not matter.
+    put(&copy, "book-salt/stickies.json", r#"[{"chapterId":"c1"}]"#);
+    put(&copy, "book-salt/notes-p2.html", EMPTY);
+    put(
+        &copy,
+        at,
+        with(r#""chapterNotes":{"p2":" "},"sectionNotes":{"p2":[]}"#),
+    );
+    let book = salt(&copy);
+    assert_eq!(
+        (book.may_join("p2"), book.may_remove("p2")),
+        (Ok(()), Ok(()))
+    );
+    assert_eq!(book.may_join("c3"), Ok(()));
+    assert_eq!(book.may_remove("c3"), Err(Obstacle::Words));
+    assert_eq!(book.may_join("c2"), Err(Obstacle::Title));
+    assert_eq!(book.may_remove("c2"), Err(Obstacle::Title));
+    // Contents has no words of its own.
+    put(
+        &copy,
+        at,
+        r#"{"chapterOrder":["c3","c1"],"chapterKinds":{"c3":"contents"}}"#,
+    );
+    assert_eq!(salt(&copy).may_remove("c3"), Ok(()));
+    put(&copy, at, r#"{"chapterOrder":["p2"]}"#);
+    assert_eq!(salt(&copy).may_remove("p2"), Err(Obstacle::Last));
+}
+#[test]
+fn a_copyright_page_names_the_author() {
+    let (_root, copy) = working_copy();
+    let page = salt(&copy).copyright();
+    let year: u32 = page["<p>Copyright © ".len()..][..4].parse().unwrap();
+    assert!((2026..3000).contains(&year), "{page}");
+    assert!(
+        page.ends_with(" Mira</p><p>All rights reserved.</p>"),
+        "{page}"
+    );
+    put(
+        &copy,
+        "book-salt/book.json",
+        r#"{"author":"A & B","chapterOrder":["c1"]}"#,
+    );
+    assert!(salt(&copy).copyright().contains(" A &amp; B</p>"));
+    put(&copy, "book-salt/book.json", r#"{"chapterOrder":["c1"]}"#);
+    put(&copy, "library.json", "{}");
+    assert!(salt(&copy).copyright().contains(" Anonymous</p>"));
+    // Days before and after the turn of a year.
+    for (day, year) in [
+        (0, 1970),
+        (364, 1970),
+        (365, 1971),
+        (20_453, 2025),
+        (20_454, 2026),
+    ] {
+        assert_eq!(year_of(day), year);
+    }
 }

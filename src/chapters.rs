@@ -37,6 +37,49 @@ pub enum Saved {
     // The chapter now after this one holds what another program wrote.
     KeptBoth { other: String },
 }
+// One change to the list. A missing "after" means the start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ListEdit {
+    Insert {
+        id: String,
+        after: Option<String>,
+        // As NEO stores it, and "chapter" for none.
+        kind: String,
+        title: String,
+    },
+    Remove {
+        id: String,
+    },
+    Move {
+        id: String,
+        after: Option<String>,
+    },
+    Title {
+        id: String,
+        title: String,
+    },
+}
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Change {
+    // Chapters with their whole new files.
+    pub files: Vec<(String, String)>,
+    pub edits: Vec<ListEdit>,
+}
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Arranged {
+    // Another program's version of a chapter was kept beside it.
+    pub both: bool,
+    // The chapter that still holds words it should have lost, and why.
+    pub left: Option<(String, String)>,
+}
+// Why an entry stays in the list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Obstacle {
+    Title,
+    Notes,
+    Words,
+    Last,
+}
 pub struct Book {
     pub title: String,
     pub entries: Vec<Entry>,
@@ -73,8 +116,7 @@ fn shown(html: &str) -> String {
 fn has_words(html: &str) -> bool {
     shown(html).chars().any(char::is_alphanumeric)
 }
-// The file is replaced whole or not at all. The watcher sees every step.
-fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
+fn writable(path: &Path) -> io::Result<()> {
     if fs::metadata(path).is_ok_and(|data| data.permissions().readonly()) {
         // Short enough to be read in full beside "Not saved".
         let list = path.extension().is_none_or(|end| end != "html");
@@ -84,6 +126,11 @@ fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
             "This chapter’s file is read-only."
         }));
     }
+    Ok(())
+}
+// The file is replaced whole or not at all. The watcher sees every step.
+fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
+    writable(path)?;
     at(path)?;
     let at = std::cell::RefCell::new(at);
     import::held(|| {
@@ -160,7 +207,7 @@ impl Book {
     }
     fn refresh(&mut self) {
         self.title = neo::title(&self.meta);
-        self.entries.clear();
+        let before = std::mem::take(&mut self.entries);
         for heading in neo::chapters(&self.meta) {
             if !self.files.contains_key(&heading.id)
                 && let Ok(html) = self.read(&heading.id)
@@ -168,15 +215,18 @@ impl Book {
                 self.files.insert(heading.id.clone(), html);
             }
             let story = ["Chapter", "", "Prologue", "Epilogue"].contains(&heading.kind);
+            let known = before.iter().find(|e| e.id == heading.id);
             self.entries.push(Entry {
                 story,
                 name: heading.name,
                 title: heading.title,
                 id: heading.id.clone(),
-                opening: String::new(),
-                words: 0,
+                opening: known.map(|e| e.opening.clone()).unwrap_or_default(),
+                words: known.map_or(0, |e| e.words),
             });
-            self.describe(&heading.id);
+            if known.is_none() {
+                self.describe(&heading.id);
+            }
         }
     }
     // The opening words and the count of one chapter in the list.
@@ -257,10 +307,14 @@ impl Book {
         if let Some(reason) = self.refused(id) {
             return Err(io::Error::other(reason.to_string()));
         }
-        let mut saved = Saved::Done;
         if self.files.get(id).is_some_and(|known| known == html) {
-            return Ok(saved);
+            return Ok(Saved::Done);
         }
+        self.ready()?;
+        self.put(id, html, at)
+    }
+    // Writing is only allowed inside a marked copy.
+    fn ready(&self) -> io::Result<()> {
         if !import::is_marked(&self.copy) {
             return Err(io::Error::other(Reason::Unmarked.to_string()));
         }
@@ -270,11 +324,20 @@ impl Book {
                 "The chapters of this book are kept in another place.",
             ));
         }
+        Ok(())
+    }
+    // A version that another program wrote meanwhile becomes the next chapter.
+    fn put(&mut self, id: &str, html: &str, at: Watch<'_>) -> io::Result<Saved> {
+        let mut saved = Saved::Done;
+        let mut gone = false;
         let mut tries = 0;
         loop {
             let now = match self.read(id) {
                 Ok(now) => now,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => break,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    gone = true;
+                    break;
+                }
                 Err(error) => return Err(error),
             };
             if now == html {
@@ -294,7 +357,7 @@ impl Book {
             }
             self.files.insert(id.into(), now);
         }
-        if self.files.get(id).is_none_or(|known| known != html) {
+        if gone || self.files.get(id).is_none_or(|known| known != html) {
             write(&self.file(id), html.as_bytes(), at)?;
             self.learn(id, html);
         }
@@ -333,14 +396,320 @@ impl Book {
             meta["chapterTitles"] = serde_json::json!({});
         }
         meta["chapterTitles"][&other] = title.trim().into();
-        let file = self.dir.join("book.json");
-        write(&self.dir.join("book.json.bak"), &old, at)?;
-        write(&file, serde_json::to_string_pretty(&meta)?.as_bytes(), at)?;
+        self.write_list(&old, &meta, at)?;
         self.waiting.retain(|(text, _)| text != now);
         self.meta = meta;
         self.refresh();
         Ok(Some(other))
     }
+    pub fn fresh_id(&self) -> String {
+        new_id()
+    }
+    fn listed(&self, id: &str) -> bool {
+        self.entries.iter().any(|e| e.id == id)
+    }
+    // Whether another program changed which chapters there are, or their order.
+    pub fn changed_elsewhere(&self) -> bool {
+        let now = list(&self.dir).map(|(_, list)| list);
+        now.map_or(true, |now| now["chapterOrder"] != self.meta["chapterOrder"])
+    }
+    // Changes chapters and the list as one step. An error means that nothing changed.
+    // Files that gain words come first and files that lose words last, so a crash
+    // can leave the same words twice but never nowhere.
+    pub fn arrange(&mut self, change: &Change) -> io::Result<Arranged> {
+        self.arrange_with(change, &mut |_| Ok(()))
+    }
+    fn arrange_with(&mut self, change: &Change, at: Watch<'_>) -> io::Result<Arranged> {
+        if let Some(reason) = self.closed {
+            return Err(io::Error::other(reason.to_string()));
+        }
+        self.ready()?;
+        list(&self.dir)?;
+        writable(&self.dir.join("book.json"))?;
+        for (id, _) in &change.files {
+            if let Some(reason) = self.refused(id).filter(|_| self.listed(id)) {
+                return Err(io::Error::other(reason.to_string()));
+            }
+            writable(&self.file(id))?;
+        }
+        for edit in &change.edits {
+            if let ListEdit::Remove { id } = edit
+                && let Ok(now) = self.read(id)
+                && !self.holds(id, &now)
+            {
+                return Err(io::Error::other("Another program changed this chapter."));
+            }
+        }
+        let letters = |html: &str| -> String {
+            let text = shown(html);
+            text.chars().filter(|c| !c.is_whitespace()).collect()
+        };
+        let gains = |(id, html): &&(String, String)| {
+            let known = self.files.get(id).filter(|_| self.listed(id));
+            known.is_none_or(|known| letters(html).contains(&letters(known)))
+        };
+        let (first, last): (Vec<_>, Vec<_>) = change.files.iter().partition(gains);
+        let (mut done, mut written) = (Arranged::default(), Vec::new());
+        let mut step = || -> io::Result<()> {
+            for (id, html) in first {
+                let before = match self.read(id) {
+                    Ok(before) => Some(before),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                    Err(error) => return Err(error),
+                };
+                written.push((id, before, html));
+                done.both |= self.put(id, html, at)? != Saved::Done;
+            }
+            self.change_list(&change.edits, at)
+        };
+        if let Err(error) = step() {
+            // The list still shows the old order, so the files go back too, if they can.
+            for (id, before, html) in written {
+                if self.read(id).is_ok_and(|now| now == *html) {
+                    let _ = self.take_back(id, before, at);
+                }
+            }
+            return Err(error);
+        }
+        for (id, html) in last {
+            match self.put(id, html, at) {
+                Ok(saved) => done.both |= saved != Saved::Done,
+                Err(error) => done.left = Some((id.clone(), error.to_string())),
+            }
+        }
+        Ok(done)
+    }
+    fn take_back(&mut self, id: &str, before: Option<String>, at: Watch<'_>) -> io::Result<()> {
+        let file = self.file(id);
+        if let Some(before) = before {
+            write(&file, before.as_bytes(), at)?;
+            self.learn(id, &before);
+        } else {
+            at(&file)?;
+            fs::remove_file(&file)?;
+            self.files.remove(id);
+        }
+        Ok(())
+    }
+    // Made to a fresh copy of the list, so what another program changed stays.
+    fn change_list(&mut self, edits: &[ListEdit], at: Watch<'_>) -> io::Result<()> {
+        let (old, mut meta) = list(&self.dir)?;
+        let before = meta.clone();
+        for edit in edits {
+            apply(&mut meta, edit)?;
+        }
+        if meta != before {
+            self.write_list(&old, &meta, at)?;
+        }
+        self.meta = meta;
+        self.refresh();
+        Ok(())
+    }
+    fn write_list(&self, old: &[u8], meta: &Value, at: Watch<'_>) -> io::Result<()> {
+        let new = serde_json::to_string_pretty(meta)?;
+        write(&self.dir.join("book.json.bak"), old, at)?;
+        write(&self.dir.join("book.json"), new.as_bytes(), at)
+    }
+    // The entry before this one.
+    pub fn above(&self, id: &str) -> Option<String> {
+        let at = self.entries.iter().position(|e| e.id == id)?;
+        Some(self.entries[at.checked_sub(1)?].id.clone())
+    }
+    // What brings an entry back after it is removed.
+    pub fn putting_back(&self, id: &str) -> Option<ListEdit> {
+        let all = neo::chapters(&self.meta);
+        let kind = all.iter().find(|h| h.id == id)?.kind;
+        let shown = |(_, name): &&(&str, &str)| *name == kind;
+        let known = neo::KINDS.iter().find(shown);
+        let known = known.map_or("unnumbered", |(stored, _)| stored);
+        let stored = self.meta["chapterKinds"][id].as_str().unwrap_or(known);
+        Some(ListEdit::Insert {
+            id: id.into(),
+            after: self.above(id),
+            kind: stored.into(),
+            title: self.title_of(id).into(),
+        })
+    }
+    // The title as it is stored. An unnumbered chapter shows it as its name.
+    pub fn title_of(&self, id: &str) -> &str {
+        self.meta["chapterTitles"][id].as_str().unwrap_or_default()
+    }
+    // Only an entry without words, title or notes may go.
+    pub fn may_remove(&self, id: &str) -> Result<(), Obstacle> {
+        let contents = self.refused(id) == Some(Reason::Contents);
+        let html = self.files.get(id).map_or("", |html| html);
+        if self.entries.len() < 2 {
+            Err(Obstacle::Last)
+        } else if !contents
+            && !(self.files.contains_key(id)
+                && Chapter::parse(html).is_some_and(|chapter| chapter.is_empty()))
+        {
+            let title = self.may_join(id).err().filter(|o| *o == Obstacle::Title);
+            Err(title.unwrap_or(Obstacle::Words))
+        } else {
+            self.may_join(id)
+        }
+    }
+    // Whether this chapter's words may go to the one above without losing anything.
+    pub fn may_join(&self, id: &str) -> Result<(), Obstacle> {
+        if !self.title_of(id).trim().is_empty() {
+            Err(Obstacle::Title)
+        } else if self.has_notes(id) {
+            Err(Obstacle::Notes)
+        } else {
+            Ok(())
+        }
+    }
+    // Notes that NEO keeps outside the chapter. What cannot be read counts as a note.
+    fn has_notes(&self, id: &str) -> bool {
+        let read = |name: String| -> Option<io::Result<Vec<u8>>> {
+            let path = self.dir.join(name);
+            match import::is_here(&path).and_then(|()| fs::read(&path)) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                data => Some(data),
+            }
+        };
+        let page = read(format!("notes-{id}.html")).is_some_and(|data| {
+            let html = data.ok().and_then(|data| String::from_utf8(data).ok());
+            html.is_none_or(|html| {
+                html.contains("<img") || Chapter::parse(&html).is_none_or(|page| !page.is_empty())
+            })
+        });
+        let mark = |name: &str| {
+            read(name.into()).is_some_and(|data| {
+                let all = data
+                    .ok()
+                    .and_then(|d| serde_json::from_slice::<Value>(&d).ok());
+                let all = all.as_ref().and_then(Value::as_array);
+                all.is_none_or(|all| all.iter().any(|note| note["chapterId"] == id))
+            })
+        };
+        let fresh = list(&self.dir).map(|(_, list)| list);
+        let meta = fresh.as_ref().unwrap_or(&self.meta);
+        let card = &meta["chapterNotes"][id];
+        let sections = &meta["sectionNotes"][id];
+        page || mark("stickies.json")
+            || mark("darlings.json")
+            || neo::trimmed(card).is_some()
+            || sections.as_array().is_some_and(|all| !all.is_empty())
+    }
+    // The first words of a new copyright page, as in NEO.
+    pub fn copyright(&self) -> String {
+        let library = neo::json(&self.copy, "library.json").unwrap_or_default();
+        let author = neo::trimmed(&self.meta["author"]);
+        let author = author.or_else(|| neo::trimmed(&library["authorName"]));
+        let author = author.unwrap_or_else(|| "Anonymous".into());
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let year = year_of(now.unwrap_or_default().as_secs() / 86_400);
+        let line = format!("Copyright © {year} {author}");
+        let line = line.replace('&', "&amp;").replace('<', "&lt;");
+        format!("<p>{line}</p><p>All rights reserved.</p>")
+    }
+}
+fn year_of(mut day: u64) -> u64 {
+    let mut year = 1970;
+    loop {
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+        let days = if leap { 366 } else { 365 };
+        if day < days {
+            return year;
+        }
+        day -= days;
+        year += 1;
+    }
+}
+fn set(meta: &mut Value, field: &str, id: &str, value: Option<&str>) {
+    match value {
+        Some(value) => {
+            if !meta[field].is_object() {
+                meta[field] = serde_json::json!({});
+            }
+            meta[field][id] = value.into();
+        }
+        None => {
+            if let Some(all) = meta.get_mut(field).and_then(Value::as_object_mut) {
+                all.shift_remove(id);
+            }
+        }
+    }
+}
+// Where a new chapter goes when its place is gone: after the last chapter,
+// or before the pages at the back.
+fn story_end(meta: &Value) -> usize {
+    let all = neo::chapters(meta);
+    let back = ["Epilogue", "Acknowledgments", "About the Author"];
+    let last = all.iter().rposition(|h| h.kind == "Chapter");
+    let last = last.or_else(|| all.iter().rposition(|h| !back.contains(&h.kind)));
+    last.map_or(0, |i| i + 1)
+}
+fn apply(meta: &mut Value, edit: &ListEdit) -> io::Result<()> {
+    let (id, after) = match edit {
+        ListEdit::Title { id, title } => {
+            let title = Some(&title[..]).filter(|title| !title.trim().is_empty());
+            set(meta, "chapterTitles", id, title);
+            return Ok(());
+        }
+        ListEdit::Insert { id, after, .. } | ListEdit::Move { id, after } => (id, Some(after)),
+        ListEdit::Remove { id } => (id, None),
+    };
+    // NEO 1 kept two kinds as places in the order. Later they would be wrong.
+    for (role, kind) in [("prologue", "Prologue"), ("epilogue", "Epilogue")] {
+        if let Some(first) = meta[role].as_str().map(str::to_owned)
+            && neo::chapters(meta)
+                .iter()
+                .any(|h| h.id == first && h.kind == kind)
+        {
+            set(meta, "chapterKinds", &first, Some(role));
+        }
+    }
+    let mut order = neo::strings(&meta["chapterOrder"]);
+    let known = order.iter().any(|c| c == id);
+    if matches!(edit, ListEdit::Move { .. }) && !known {
+        return Ok(());
+    }
+    order.retain(|c| c != id);
+    if after.is_none() && order.is_empty() {
+        return Err(io::Error::other("A book keeps at least one entry."));
+    }
+    meta["chapterOrder"] = order.clone().into();
+    if let Some(after) = after {
+        let at = match after {
+            None => 0,
+            Some(after) => match order.iter().position(|c| c == after) {
+                Some(at) => at + 1,
+                None => story_end(meta),
+            },
+        };
+        order.insert(at, id.clone());
+        meta["chapterOrder"] = order.into();
+    }
+    let mut gone = neo::strings(&meta["removedChapters"]);
+    gone.retain(|c| c != id);
+    match edit {
+        ListEdit::Insert { kind, title, .. } => {
+            let kind = Some(&kind[..]).filter(|kind| *kind != "chapter");
+            set(meta, "chapterKinds", id, kind);
+            let title = Some(&title[..]).filter(|title| !title.is_empty());
+            set(meta, "chapterTitles", id, title);
+        }
+        ListEdit::Remove { .. } => {
+            set(meta, "chapterKinds", id, None);
+            set(meta, "chapterTitles", id, None);
+            gone.push(id.clone());
+        }
+        _ => {}
+    }
+    if let Some(fields) = meta.as_object_mut() {
+        fields.shift_remove("prologue");
+        fields.shift_remove("epilogue");
+        if gone.is_empty() {
+            fields.shift_remove("removedChapters");
+        } else {
+            let first = gone.len().saturating_sub(400);
+            fields.insert("removedChapters".into(), gone[first..].to_vec().into());
+        }
+    }
+    Ok(())
 }
 // The list itself, never a spare, so that only a whole list is ever changed.
 fn list(dir: &Path) -> io::Result<(Vec<u8>, Value)> {
