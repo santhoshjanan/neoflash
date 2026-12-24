@@ -63,8 +63,10 @@ pub enum Ask {
         back: Option<usize>,
     },
     Goals {
-        // The daily goal and the book's, as typed.
-        typed: [String; 2],
+        // The daily goal, the book's and the sprint's target, as typed.
+        typed: [String; 3],
+        // Whether a sprint was refused because its target is too small.
+        small: bool,
         // The chosen day of the chart, and whether its table is open.
         day: usize,
         table: bool,
@@ -181,6 +183,7 @@ impl App {
         self.focus = None;
     }
     pub fn enter_shelf(&mut self) {
+        self.leave_sprint();
         self.screen = Screen::Shelf;
         self.ask = None;
         self.front = None;
@@ -302,7 +305,11 @@ impl App {
     }
     // An unchanged file keeps its undo history and caret.
     pub fn show(&mut self, doc: Document) {
-        let fresh = self.doc.path != doc.path || self.editor.text() != doc.text;
+        self.leave_sprint();
+        // A blank chapter is not a blank file.
+        let fresh = self.doc.path != doc.path
+            || self.editor.text() != doc.text
+            || self.editor.chapter().is_some();
         if fresh {
             self.turn(Editor::new(&doc.text));
         }
@@ -721,6 +728,7 @@ impl App {
                 Named::Enter if !repeat => {
                     self.held = true;
                     return self.update(match self.ask {
+                        Some(Ask::Goals { .. }) if self.on_sprint() => Msg::SprintStart,
                         Some(Ask::Goals { .. }) => Msg::Stay,
                         _ => Msg::SetupNext,
                     });
@@ -1025,8 +1033,11 @@ impl App {
         });
         // New book ends the shelf of linked files.
         let own = self.rack(choices.by_ref().take(count + 1), focus);
+        // Where the book was that a sprint ended in.
+        let said = self.said.as_ref();
+        let said = said.map(|said| text(said.clone()).size(14).color(SOFT));
         let mut body = column![
-            header,
+            column![header, said].spacing(8),
             problem,
             shelf_label("Works in Progress", count, None),
             own
@@ -1229,10 +1240,14 @@ impl App {
                 ],
             ),
             Some(Ask::Goals {
-                typed, day, table, ..
+                typed,
+                small,
+                day,
+                table,
+                ..
             }) => (
                 &progress[..],
-                self.goals_view(typed, (*day, *table), look),
+                self.goals_view(typed, *small, (*day, *table), look),
             ),
             Some(Ask::Typography) => ("Typography", self.font_choices(look)),
             Some(Ask::Options { failed, .. }) => {
@@ -1362,8 +1377,8 @@ impl App {
         // Without the table there is room for all of it and a note below a field.
         let short = matches!(self.ask, Some(Ask::Goals { table: false, .. }));
         let most = match chart {
-            true if short && self.goals_failed.is_none() => 640.,
-            true => 668.,
+            true if short && self.goals_failed.is_none() => 684.,
+            true => 712.,
             false => f32::INFINITY,
         };
         let lines = column(lines)

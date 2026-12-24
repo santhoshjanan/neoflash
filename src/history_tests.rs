@@ -15,6 +15,7 @@ fn typed(id: &str, before: &str, after: &str) -> Step {
         from: at(id),
         to: at(id),
         credit: Vec::new(),
+        sprint: None,
     }
 }
 fn title(old: &str, new: &str) -> Step {
@@ -99,4 +100,21 @@ fn steps_that_merge_add_up_what_they_earned() {
     assert_eq!(history.next(true).unwrap().credit, [(1, -5), (2, 1)]);
     history.moved(true);
     assert_eq!(history.next(false).unwrap().credit, [(1, 5), (2, -1)]);
+}
+#[test]
+fn steps_that_merge_add_up_what_they_earned_in_a_sprint() {
+    let merged = |last, next| {
+        let step = |sprint| Step {
+            sprint,
+            ..typed("a", "", "x")
+        };
+        let mut history = History::default();
+        history.add(step(last));
+        history.merge(step(next));
+        history.next(true).unwrap().sprint
+    };
+    assert_eq!(merged(Some((1, 2)), Some((1, 3))), Some((1, -5)));
+    assert_eq!(merged(Some((1, 2)), Some((2, 3))), Some((2, -3)));
+    assert_eq!(merged(Some((1, 2)), None), Some((1, -2)));
+    assert_eq!(merged(None, Some((2, 3))), Some((2, -3)));
 }

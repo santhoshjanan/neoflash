@@ -101,9 +101,10 @@ impl App {
             id: id.clone(),
             cursor: Some(cursor),
         };
-        let credit = self.count_edit();
+        let gain = self.count_edit();
         let step = Step {
-            credit: credit.into_iter().collect(),
+            credit: gain.day.into_iter().collect(),
+            sprint: gain.sprint,
             from: at(from),
             to: at(self.editor.content.cursor()),
             chapters: vec![(id, Some(before), self.editor.chapter().cloned())],
@@ -170,6 +171,7 @@ impl App {
             from,
             to,
             credit: Vec::new(),
+            sprint: None,
         };
         let done = self.apply_step(&step);
         if done && first {
@@ -607,6 +609,7 @@ impl App {
             from: moved.clone(),
             to: here,
             credit: Vec::new(),
+            sprint: None,
         };
         if self.apply_step(&step) {
             step.to = moved;

@@ -171,6 +171,7 @@ impl App {
     }
     pub fn read_copied(&mut self, owner: BookId, dir: &Path, folder: &str) -> io::Result<()> {
         let book = Book::open(dir, folder)?;
+        self.leave_sprint();
         // Coming back to the same book keeps its place and its undo history.
         let same = |open: &OpenBook| open.owner == owner && open.folder == folder;
         let before = self.book.take().filter(same);

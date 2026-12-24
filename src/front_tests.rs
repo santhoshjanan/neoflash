@@ -238,3 +238,14 @@ fn letters_leave_the_caret_where_it_is_in_a_field() {
     let _ = app.update(Msg::Key(letter, Modifiers::COMMAND, false));
     assert!(app.focus == before && app.field() == Some("front-title"));
 }
+#[test]
+fn a_new_book_after_a_blank_one_can_be_begun() {
+    let desk = crate::shelf::tests::Desk::new();
+    let mut app = crate::shelf::tests::set_up(&desk);
+    for _ in 0..2 {
+        let _ = app.update(Msg::New);
+        assert!(app.front.is_some() && !app.dirty);
+        let _ = app.update(Msg::Story);
+        assert!(app.front.is_none() && app.failed.is_none());
+    }
+}

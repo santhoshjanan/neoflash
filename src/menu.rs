@@ -258,7 +258,7 @@ impl App {
                 let Some(words) = self.editor.content.selection() else {
                     return self.settle();
                 };
-                let had = self.today();
+                let had = self.standing();
                 let task = self.update(Msg::Edit(Action::Edit(Edit::Delete)));
                 // Words that could not be taken out are not copied.
                 if self.refused.is_some() || !self.writing() {

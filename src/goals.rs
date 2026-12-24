@@ -5,6 +5,7 @@ use iced::widget::{column, text_input};
 use shelf::{Look, marked, plain};
 
 const FIELDS: [&str; 2] = ["goal-daily", "goal-book"];
+const SPRINT: &str = "goal-sprint";
 pub const LABELS: [&str; 2] = ["Daily goal", "Book goal"];
 
 // A whole number, or 0 for a blank, which is no goal. None for anything else.
@@ -76,7 +77,12 @@ impl App {
         };
         let book = self.goal_book().map_or(0, OpenBook::goal);
         self.ask = Some(Ask::Goals {
-            typed: [shown(self.daily_goal), shown(book)],
+            typed: [
+                shown(self.daily_goal),
+                shown(book),
+                figure(self.sprint_target),
+            ],
+            small: false,
             day: chart::LAST,
             table: false,
             back: self.focus,
@@ -100,6 +106,12 @@ impl App {
         all.extend(fields.map(|label| own(label, Msg::Stay)));
         all.push(own("Earlier", Msg::DayEnds(false)));
         all.push(own("Later", Msg::DayEnds(true)));
+        if self.sprint().is_some() {
+            all.push(own("End sprint", Msg::SprintEnd));
+        } else if self.has_chart() {
+            all.push(own("Sprint", Msg::SprintStart));
+            all.push(own("Start sprint", Msg::SprintStart));
+        }
         if self.goals_failed.is_some() {
             all.push(own("Retry", Msg::Retry));
         }
@@ -116,16 +128,33 @@ impl App {
     fn goal_fields(&self) -> usize {
         1 + usize::from(self.goal_book().is_some())
     }
+    // The sprint comes after the two buttons that move the day's end.
+    fn sprint_at(&self) -> usize {
+        self.before_fields() + self.goal_fields() + 2
+    }
+    // Whether the keyboard is in the field for a new sprint.
+    pub fn on_sprint(&self) -> bool {
+        self.has_chart() && self.sprint().is_none() && self.focus == Some(self.sprint_at())
+    }
     // The field that has the keyboard.
     pub fn goal_field(&self) -> Option<&'static str> {
+        if self.on_sprint() {
+            return Some(SPRINT);
+        }
         let at = self.focus?.checked_sub(self.before_fields())?;
         FIELDS[..self.goal_fields()].get(at).copied()
     }
     // A valid goal is kept at once. Another one leaves the last valid goal.
     pub fn type_goal(&mut self, at: usize, words: String) {
         let goal = target(&words);
-        if let Some(Ask::Goals { typed, .. }) = &mut self.ask {
+        if let Some(Ask::Goals { typed, small, .. }) = &mut self.ask {
             typed[at] = words;
+            *small = false;
+        }
+        // The target of a sprint is not kept anywhere.
+        if at == 2 {
+            self.focus = Some(self.sprint_at());
+            return;
         }
         self.focus = Some(self.before_fields() + at);
         match (at, goal) {
@@ -187,7 +216,7 @@ impl App {
         write().map_err(|error: io::Error| error.to_string())
     }
     // What stayed, when the last entry was not a goal.
-    pub fn note_wrong_goals(&mut self, typed: &[String; 2]) {
+    pub fn note_wrong_goals(&mut self, typed: &[String; 3]) {
         let goals = [self.daily_goal, self.goal_book().map_or(0, OpenBook::goal)];
         let wrong = typed.iter().map(|words| target(words).is_none());
         let kept = wrong.zip(LABELS).zip(goals);
@@ -202,16 +231,25 @@ impl App {
 
     // What the counter below the page says.
     pub fn counter(&self) -> String {
+        if let Some(said) = &self.said {
+            return said.clone();
+        }
+        if let Some(sprint) = self.sprint() {
+            let written = figure(sprint.written as u64);
+            return format!("{written} / {} sprint", figure(sprint.target));
+        }
         let today = figure(self.today() as u64);
         match self.daily_goal {
             0 => format!("{today} today"),
             goal => format!("{today} / {} today", figure(goal)),
         }
     }
-    // Hidden controls leave their room empty.
+    // Hidden controls leave their room empty. A sprint and a message stay.
     pub fn counter_colour(&self, quiet: bool) -> Color {
         let colours = self.paint();
-        if quiet {
+        if self.said.is_some() || self.sprint().is_some() {
+            colours.ink
+        } else if quiet {
             Color::TRANSPARENT
         } else if self.daily_goal > 0 && self.today() as u64 >= self.daily_goal {
             colours.accent
@@ -242,7 +280,8 @@ impl App {
     }
     pub fn goals_view<'a>(
         &self,
-        typed: &[String; 2],
+        typed: &[String; 3],
+        small: bool,
         (day, table): (usize, bool),
         look: Look,
     ) -> Vec<Element<'a, Msg>> {
@@ -276,14 +315,16 @@ impl App {
         let line = |label: &'static str, control: Element<'a, Msg>| {
             row![text(label).size(15).width(Fill), control].align_y(iced::Center)
         };
-        let hints = ["500", "80,000"];
-        for (at, words) in typed.iter().enumerate().take(self.goal_fields()) {
-            let field = text_input(hints[at], words)
-                .id(FIELDS[at])
+        let entry = |at: usize, id: &'static str, hint: &str| {
+            text_input(hint, &typed[at])
+                .id(id)
                 .on_input(move |words| Msg::Typed(at, words))
                 .size(16)
                 .padding([5, 8])
-                .width(130);
+        };
+        let hints = ["500", "80,000"];
+        for (at, words) in typed.iter().enumerate().take(self.goal_fields()) {
+            let field = entry(at, FIELDS[at], hints[at]).width(130);
             let wrong = target(words).is_none();
             let note = wrong.then(|| text("Enter a whole number, or leave it blank.").size(13));
             all.push(marked(
@@ -296,6 +337,22 @@ impl App {
         let hours = row![hour, step(first), step(first + 1)];
         let hours = hours.spacing(10).align_y(iced::Center);
         all.push(line("Day ends at", hours.into()).into());
+        let at = self.sprint_at();
+        if let Some(sprint) = self.sprint() {
+            let now = row![text(self.sprint_line(sprint)).size(15), step(at)];
+            let now = now.spacing(12).align_y(iced::Center);
+            all.push(line("Sprint", now.into()).into());
+        } else if self.has_chart() {
+            let field = entry(2, SPRINT, "500").width(90);
+            let new = row![field, text("words").size(15), step(at + 1)];
+            let new = new.spacing(10).align_y(iced::Center);
+            let least = format!("Choose a target of at least {}.", sprint::LEAST);
+            let note = small.then(|| text(least).size(13));
+            all.push(marked(
+                column![line("Sprint", new.into()), note].spacing(3),
+                self.on_sprint(),
+            ));
+        }
         if let Some(why) = &self.goals_failed {
             all.push(text(format!("Goals not saved · {why}")).size(15).into());
         }

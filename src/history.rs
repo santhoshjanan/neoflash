@@ -21,6 +21,8 @@ pub struct Step {
     pub to: Caret,
     // What the step earned, for each writing day.
     pub credit: Vec<(i64, i64)>,
+    // The sprint it was made in, and what it earned there.
+    pub sprint: Option<(u32, i64)>,
 }
 impl Step {
     pub fn turned(self) -> Self {
@@ -32,6 +34,7 @@ impl Step {
             from: self.to,
             to: self.from,
             credit: self.credit.into_iter().map(|(day, n)| (day, -n)).collect(),
+            sprint: self.sprint.map(|(id, n)| (id, -n)),
         }
     }
     // The memory that this step needs and its neighbours do not share.
@@ -84,6 +87,11 @@ impl History {
                 None => last.credit.push((day, credit)),
             }
         }
+        // What was earned in a sprint that is over no longer matters.
+        last.sprint = match (last.sprint, step.sprint) {
+            (Some((old, had)), Some((id, more))) if old == id => Some((id, had + more)),
+            (old, new) => new.or(old),
+        };
         self.add(last);
     }
     pub fn can(&self, back: bool) -> bool {

@@ -280,7 +280,7 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
 - Minutes are rounded, and "less than a minute" replaces 0 min. There is no time limit.
 - The message stands in place of the counter for 6 seconds, also while typing, and under the heading on the Bookshelf. Another edit does not remove it early.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_sprint_of_49_is_refused`: 49, 0, blank and "abc" are refused with the message, and 50 starts.
   - `the_counter_shows_the_sprint_while_typing`: the text is there and not transparent while `quiet`, and `page_bounds` does not change.
   - `a_sprint_counts_with_its_own_floor`: the 5, 9, 2 case.
@@ -291,10 +291,19 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
   - `midnight_does_not_end_a_sprint`: today starts at none and the sprint keeps its words.
   - `leaving_the_book_ends_the_sprint_and_says_so`: for each way of leaving. Another chapter does not.
   - `the_message_goes_after_six_seconds`
-- [ ] Watch them fail. Build `earned` and its use in `turn` first, with every test of Build 1 still passing.
-- [ ] Use a sleeping timer for the message, as autosave does, so that nothing wakes the program when no message shows.
-- [ ] By keys: start with Enter, type, see the counter, finish at 50, start again and go to the Bookshelf.
-- [ ] Run the checks on both systems, tick, update the handoff notes, commit.
+- [x] Watch them fail. Build `earned` and its use in `turn` first, with every test of Build 1 still passing.
+- [x] Use a sleeping timer for the message, as autosave does, so that nothing wakes the program when no message shows.
+- [x] By keys: start with Enter, type, see the counter, finish at 50, start again and go to the Bookshelf.
+- [x] Run the checks on both systems, tick, update the handoff notes, commit.
+
+**Result, 2026-12-24.** Windows passes 406 tests and Ubuntu 399, with Clippy clean on both. Line coverage is 93.10%, and 97.20% in `sprint.rs`. The Windows program is 5,351,936 bytes, 49,152 more than 0.12.0. No library was added.
+
+- Tried by posted keys on Windows at 1050 × 780, in Paper: 49 refused, 50 started with Enter, the count while typing, the finish at 50, a second sprint, and the Bookshelf. Both messages went away by themselves. The sprint row was not looked at on Ubuntu, in Night or in a small window; a test checks that its controls scroll into view.
+- The field offers the last target used since NeoFlash was started, and 500 at first, as the mockup does. It is not saved.
+- The message about leaving a book cuts a title after 28 letters. On a text file it stands in place of "Try bilingual sample" for its 6 seconds.
+- On a Bookshelf so long that it opens scrolled down, the message under the heading can be out of view.
+- With a chart, the window is now up to 684 high, or 712 with the table or a failed save.
+- **Older bug found and fixed:** a new book made from the blank first chapter of another new book was stuck on its title page. Enter did nothing, and the status said "This chapter could not be read." The blank chapter stayed on the page, because it looked the same as a blank file. The test is `a_new_book_after_a_blank_one_can_be_begun` in `front_tests.rs`. The released versions 0.10.0 and 0.11.0 were not checked for it.
 
 ### Task 43: Words or characters
 

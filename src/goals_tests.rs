@@ -41,13 +41,15 @@ fn shows(app: &App, words: &str) -> bool {
     drawn(app).iter().any(|line| line == words)
 }
 const CHART: &str = "Written over the last 30 days";
-const WITH_BOOK: [&str; 7] = [
+const WITH_BOOK: [&str; 9] = [
     CHART,
     "Show as a table",
     "Daily goal",
     "Book goal",
     "Earlier",
     "Later",
+    "Sprint",
+    "Start sprint",
     "Done",
 ];
 
@@ -248,7 +250,7 @@ fn looking_at_goals_writes_nothing() {
     };
     let before = read(&app);
     goals(&mut app);
-    for _ in 0..9 {
+    for _ in 0..11 {
         press(&mut app, Named::Tab);
     }
     let _ = app.update(Msg::Stay);
@@ -280,7 +282,7 @@ fn a_goal_that_cannot_be_saved_offers_retry() {
                 .iter()
                 .any(|l| l.starts_with("Goals not saved · "))
         );
-        assert_eq!(labels(&app)[6..], ["Retry", "Done"]);
+        assert_eq!(labels(&app)[8..], ["Retry", "Done"]);
         // The change stays in effect, and the studio still says it.
         let _ = app.update(Msg::Stay);
         assert!(shows(&app, "Goals not saved"));
@@ -420,11 +422,11 @@ fn goals_opens_on_the_chart_and_tab_reaches_every_control() {
     let desk = Desk::new();
     let mut app = october(&desk);
     let mut seen = Vec::new();
-    for _ in 0..7 {
+    for _ in 0..9 {
         seen.push(focused(&app));
         assert_eq!(
             app.field().is_some(),
-            app.focus.is_some_and(|at| at == 2 || at == 3)
+            app.focus.is_some_and(|at| [2, 3, 6].contains(&at))
         );
         press(&mut app, Named::Tab);
     }
@@ -471,7 +473,7 @@ fn the_focused_control_is_in_view_in_a_small_window() {
     let mut app = october(&desk);
     let _ = app.update(Msg::MenuHeight(20.));
     for table in [false, true] {
-        for at in 0..7 {
+        for at in 0..9 {
             app.focus = Some(at);
             for size in [(780., 460.), (1050., 760.)] {
                 in_view(&app, size.into(), &format!("{at} {table} {size:?}"));

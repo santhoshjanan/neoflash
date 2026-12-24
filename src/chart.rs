@@ -77,7 +77,7 @@ pub fn name(day: i64, today: i64) -> String {
     let (_, month, day) = clock::date(day);
     format!("{} {day}", MONTHS[month as usize - 1])
 }
-fn words(number: u64) -> String {
+pub fn words(number: u64) -> String {
     let word = if number == 1 { "word" } else { "words" };
     format!("{} {word}", figure(number))
 }

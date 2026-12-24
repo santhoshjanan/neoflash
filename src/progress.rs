@@ -51,7 +51,7 @@ pub enum Change {
     // The paste's own count. A large one was written at another time or place.
     Pasted(usize),
     // Words that only come back, or go again, with the credit they had.
-    Returned(i64),
+    Returned { day: i64, sprint: i64 },
     // Another program's words, or nobody's.
     Elsewhere,
 }
@@ -73,6 +73,19 @@ impl Day {
         (self.end - self.start).max(0)
     }
 }
+// What a change earned today, before any floor.
+pub fn earned(before: usize, after: usize, change: Change, unit: Unit) -> i64 {
+    let large = match unit {
+        Unit::Words => 100,
+        Unit::Characters => 400,
+    };
+    match change {
+        Change::Pasted(size) if size >= large => 0,
+        Change::Typed | Change::Pasted(_) => after as i64 - before as i64,
+        Change::Returned { day, .. } => day,
+        Change::Elsewhere => 0,
+    }
+}
 // The day after the story went from one count to another, and the credit that
 // this gained or lost. A day never has less than none.
 pub fn turn(
@@ -84,17 +97,7 @@ pub fn turn(
 ) -> (Day, i64) {
     let had = day.map_or(0, Day::credit);
     let end = after as i64;
-    let large = match unit {
-        Unit::Words => 100,
-        Unit::Characters => 400,
-    };
-    let more = match change {
-        Change::Pasted(size) if size >= large => 0,
-        Change::Typed | Change::Pasted(_) => end - before as i64,
-        Change::Returned(credit) => credit,
-        Change::Elsewhere => 0,
-    };
-    let credit = (had + more).max(0);
+    let credit = (had + earned(before, after, change, unit)).max(0);
     let start = end - credit;
     (Day { start, end }, credit - had)
 }

@@ -1,5 +1,9 @@
 use super::*;
 
+fn back_again(day: i64) -> Change {
+    Change::Returned { day, sprint: 0 }
+}
+
 fn words(text: &str) -> usize {
     count(text, Unit::Words)
 }
@@ -51,9 +55,9 @@ fn what_returns_gives_back_only_what_it_took() {
     let (day, gained) = turn(None, 100, 105, Change::Typed, Unit::Words);
     let (day, lost) = turn(Some(day), 105, 5, Change::Typed, Unit::Words);
     assert_eq!((gained, lost, day.credit()), (5, -5, 0));
-    let (day, back) = turn(Some(day), 5, 105, Change::Returned(-lost), Unit::Words);
+    let (day, back) = turn(Some(day), 5, 105, back_again(-lost), Unit::Words);
     assert_eq!((back, day.credit()), (5, 5));
-    let (day, back) = turn(Some(day), 105, 100, Change::Returned(-gained), Unit::Words);
+    let (day, back) = turn(Some(day), 105, 100, back_again(-gained), Unit::Words);
     assert_eq!(
         (back, day),
         (

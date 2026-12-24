@@ -23,6 +23,7 @@ mod progress;
 mod recovery;
 mod session;
 mod shelf;
+mod sprint;
 mod studio;
 mod theme;
 mod today;
@@ -183,6 +184,10 @@ enum Msg {
     Goals,
     // Moves the hour that ends a day, later or earlier.
     DayEnds(bool),
+    SprintStart,
+    SprintEnd,
+    // The quiet message has been up long enough.
+    Unsaid,
     // A day of the chart, from 0 to 29, which is today.
     ChartDay(usize),
     GoalTable,
@@ -234,6 +239,17 @@ struct App {
     history: History,
     // The local date and hour, which tests set, and the hour that ends a day.
     clock: fn() -> Now,
+    // Measures a sprint and its message. Tests set this too.
+    instant: fn() -> Instant,
+    // How many sprints there were, so that each has its own number.
+    sprints: u32,
+    // The target that is offered first, which is the last one.
+    sprint_target: u64,
+    // What is said for a few seconds in place of the counter, until when, and
+    // whether the timer that ends it is asleep.
+    said: Option<String>,
+    said_until: Option<Instant>,
+    saying: bool,
     day_ends: u8,
     // How much to write in a day, in every book. None when it is 0.
     daily_goal: u64,
@@ -311,6 +327,12 @@ impl Default for App {
             editor: Editor::default(),
             history: History::default(),
             clock: clock::now,
+            instant: Instant::now,
+            sprints: 0,
+            sprint_target: 500,
+            said: None,
+            said_until: None,
+            saying: false,
             day_ends: 0,
             daily_goal: 0,
             goals_unsaved: false,
@@ -385,6 +407,19 @@ fn known_binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>
         Some(text_editor::Binding::Cut) => Some(text_editor::Binding::Custom(Msg::Cut)),
         other => other,
     }
+}
+
+// Sends the message after a while, from a thread that sleeps until then.
+fn sleep(delay: Duration, then: Msg) -> Task<Msg> {
+    let sleep = async move {
+        let (send, recv) = iced::futures::channel::oneshot::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(delay);
+            let _ = send.send(());
+        });
+        let _ = recv.await;
+    };
+    Task::perform(sleep, move |()| then.clone())
 }
 
 impl App {
@@ -524,18 +559,7 @@ impl App {
             && !self.timer_running
         {
             self.timer_running = true;
-            let delay = due.saturating_duration_since(now);
-            return Task::perform(
-                async move {
-                    let (send, recv) = iced::futures::channel::oneshot::channel();
-                    std::thread::spawn(move || {
-                        std::thread::sleep(delay);
-                        let _ = send.send(());
-                    });
-                    let _ = recv.await;
-                },
-                |()| Msg::Wake,
-            );
+            return sleep(due.saturating_duration_since(now), Msg::Wake);
         }
         Task::none()
     }
@@ -657,7 +681,7 @@ impl App {
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         let task = self.update_with_confirmation(msg, Self::confirm_discard);
-        Task::batch([task, self.sync_menu()])
+        Task::batch([task, self.quiet_soon(), self.sync_menu()])
     }
     fn update_with_confirmation(&mut self, msg: Msg, confirm: impl FnMut() -> bool) -> Task<Msg> {
         // The place is kept before and after anything that may leave it. Typing
@@ -681,6 +705,7 @@ impl App {
                 | Msg::MenuHeight(_)
                 | Msg::Bar(_)
                 | Msg::ChartDay(_)
+                | Msg::Unsaid
         );
         if keeps {
             self.remember();
@@ -708,7 +733,7 @@ impl App {
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
-            Msg::Bar(_) => false,
+            Msg::Bar(_) | Msg::Unsaid => false,
             _ => true,
         };
         if matches!(msg, Msg::Title(_)) {
@@ -782,6 +807,7 @@ impl App {
             Msg::Close => return iced::exit(),
             Msg::New if self.own_home.is_some() => self.new_book(),
             Msg::New | Msg::Sample => {
+                self.leave_sprint();
                 self.clear_checkpoint();
                 self.history.clear();
                 self.book = None;
@@ -930,6 +956,12 @@ impl App {
                 return Task::none();
             }
             Msg::GoalTable => self.show_table(),
+            Msg::SprintStart => self.start_sprint(),
+            Msg::SprintEnd => self.end_sprint(),
+            Msg::Unsaid => {
+                self.unsay();
+                return Task::none();
+            }
             Msg::WritingStyle(architect) => self.set_writing_style(architect),
             Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Font(f) => self.font = f,
@@ -1153,6 +1185,7 @@ impl App {
                 ..Default::default()
             });
         let words = self.words();
+        let said = !in_book && self.said.is_some();
         let counter = in_book.then(|| {
             let at = choices
                 .iter()
@@ -1186,7 +1219,9 @@ impl App {
                     .any(|(_, msg)| matches!(msg, Msg::Retry))
                     .then(|| control("Retry")),
                 (in_book && self.failed.is_some()).then(|| control("Save as…")),
-                (!in_book).then(|| {
+                // A message about the book that was left takes its place for a while.
+                said.then(|| self.counter_view(false, true)),
+                (!in_book && !said).then(|| {
                     button(text("Try bilingual sample").size(14))
                         .padding([7, 9])
                         .style(move |theme, status| {
