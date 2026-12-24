@@ -10,6 +10,14 @@ A native Windows writing prototype for English and Malayalam. Rust, Iced 0.14, c
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **Try bilingual sample** to create a disposable draft. Select the English and Indic fonts independently. Use **Hide fonts** for a quieter writing surface. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Bookshelf in 0.5.0
+
+NeoFlash opens a recovered draft first, and otherwise the Bookshelf. Every text file you open or save is listed under Works in Progress. The files stay where they are, and Save writes to the original. Files with the same title show their folder.
+
+- Arrow keys or Tab move, Enter opens and Escape cancels. On the page, F6 reaches the controls and **← Bookshelf** returns. Unsaved changes are asked about first.
+- A file that was moved keeps its place and offers **Locate…** or **Remove from Bookshelf**. Removing never deletes the file. Only missing books can be removed in this version.
+- The list is `%LOCALAPPDATA%\NeoFlash\bookshelf`. If it cannot be saved, keep writing and choose **Retry**. A damaged list is never overwritten. With two NeoFlash windows open, only the first can change it.
+
 ## Typography in 0.4.0
 
 New profiles start at Georgia 22 and Rachana 28. Older profiles keep the previous shared size for both scripts until changed. Pick a size next to each font. Both scripts share a baseline and the larger setting determines line spacing throughout the draft. Compare the preview above with [Nirmala UI at the same size](docs/nirmala.png). Rachana appears smaller at equal sizes. The Indic choice applies to Malayalam, Tamil, Telugu, Kannada, Devanagari, Gujarati, Bengali, Gurmukhi, Odia and Sinhala clusters. Choose a font with the glyphs you need. Rachana is designed for Malayalam. Other scripts may use system fallback. Remaining text uses the English base font.
@@ -28,7 +36,7 @@ Ctrl+N starts a draft, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, recovery and editor code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery and editor code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. It is intended for short drafts. Performance on novel-length manuscripts remains unmeasured.
 

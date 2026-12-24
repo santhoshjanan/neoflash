@@ -393,3 +393,36 @@ Mockup only. Built-in browser at 780 × 600. Text and keys were sent by the brow
 **Differences between screens** Fonts cannot be changed from the studio, and chapter numbers are written two ways. Both are in [the outstanding choices](walkthrough.md#outstanding-choices).
 
 Not tested: closing a real app, real files, the real clipboard, daylight saving, real Malayalam input, Windows display scaling, a screen reader, a physical keyboard and native behavior. The sample book lives in one browser tab. After the caret fix, all 31 studio routes reopened in their expected state and a Darling was moved and restored again. The other earlier T2–T5 checks were not repeated. No Rust code changed, so native checks were not rerun.
+
+## N1 native results · 24 December 2026
+
+The real app, not a mockup. NeoFlash 0.5.0 release build on Windows 11, one monitor at its normal scaling. Built with `cargo build --release --locked`: 4,184,576 bytes, SHA-256 `8549C092E26B3AEE1EDCF4D2EC91ED945395E8E824FA2714758636A6A8B85D84`. Settings and files were disposable. Text and keys were sent by a tool, and file names were pasted into the real Windows file dialogs.
+
+**Automated** `./check.ps1` passed 65 tests. Lines: 88.15% overall, document 100%, editor 95.60%, library 98.87%, recovery 100%, shelf 84.21%, main 81.61%. New tests were seen failing first, except the one for opening a recovered draft first, which already passed.
+
+| Check in the app (B2, R1) | Result |
+|---|---|
+| First start with nothing saved | Pass. An empty Bookshelf with New book. |
+| Open two files both named `മഴ.txt` with different text | Pass. Two books, each with its folder. |
+| Open a book with Enter held for 1.5 seconds | Pass. No blank lines were typed into it. |
+| Edit one, go to the Bookshelf, choose Save | Pass. Only that file changed on disk. |
+| Close, start again, open both | Pass. The second one was opened with Locate, as below. |
+| Move a file outside NeoFlash, then Locate… | Pass. It kept its place, showed File not found, then opened from the new location. |
+| Write a new book, go to the Bookshelf, Save as… | Pass. It was listed after the save, with a long Malayalam name. |
+| Remove a missing book | Pass. The list entry went and the moved file stayed. |
+| Damage the list while NeoFlash runs, then open and save another file | Pass. The file saved, "Bookshelf not saved" and Retry appeared, and the damaged list was left alone. |
+| Put the good list back and choose Retry | Pass. The new book was added once and the removed one stayed removed. |
+| Second NeoFlash window | Pass. It shows the list and says it cannot save it. |
+| Smallest window | Pass. The shelf scrolls and the questions fit. |
+
+**Found and fixed**
+
+- Autosave could finish while "Save your changes first?" was open, so the question was out of date. It now says the changes are saved and offers Bookshelf. Tested, not seen on screen.
+- A long Malayalam title was broken in the middle of a word and its last word was cut off. Titles now shrink, and break only between words or whole letters. Seen failing and then correct on screen.
+
+**Choices made while building**
+
+- The question on leaving a page offers Keep writing or Save. It has no Discard. New still offers to discard.
+- Only missing books can be removed from the Bookshelf.
+
+Not tested: real Malayalam keyboard composition, 150% scaling, a screen reader, a physical keyboard, a full disk, macOS and Linux. The tool found no named controls inside the window, so a screen reader probably cannot read the Bookshelf yet. Recovered drafts, unreadable files and Save As beside an existing book were checked by automated tests only.

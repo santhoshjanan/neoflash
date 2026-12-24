@@ -1,7 +1,9 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod document;
 mod editor;
+mod library;
 mod recovery;
+mod shelf;
 mod typography;
 use document::Document;
 use editor::Editor;
@@ -9,8 +11,10 @@ use iced::widget::{
     button, column, container, operation, pick_list, row, space, text, text_editor,
 };
 use iced::{Background, Color, Element, Fill, Font, Task, Theme, color, keyboard, window};
+use library::{BookId, Library};
 use recovery::Recovery;
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
+use shelf::{Ask, Screen};
 use std::{
     io,
     path::Path,
@@ -51,7 +55,9 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
             ..Default::default()
         })
         .centered()
-        .subscription(|_| window::close_requests().map(|_| Msg::Close))
+        .subscription(|app: &App| {
+            iced::Subscription::batch([window::close_requests().map(|_| Msg::Close), app.keys()])
+        })
 }
 
 #[derive(Clone, Debug)]
@@ -71,8 +77,24 @@ enum Msg {
     IndicSize(u16),
     Indic(&'static str),
     ToggleFonts,
+    Shelf,
+    OpenBook(BookId),
+    Locate(BookId),
+    Leave,
+    Remove(BookId),
+    Retry,
+    Stay,
+    Released,
+    Key(keyboard::Key, keyboard::Modifiers, bool),
 }
 struct App {
+    screen: Screen,
+    ask: Option<Ask>,
+    focus: Option<usize>,
+    held: bool,
+    library: Library,
+    missing: Vec<BookId>,
+    shelf_problem: Option<String>,
     doc: Document,
     editor: Editor,
     dirty: bool,
@@ -91,6 +113,13 @@ struct App {
 impl Default for App {
     fn default() -> Self {
         Self {
+            screen: Screen::Page,
+            ask: None,
+            focus: None,
+            held: false,
+            library: Library::default(),
+            missing: Vec::new(),
+            shelf_problem: None,
             doc: Document::default(),
             editor: Editor::default(),
             dirty: false,
@@ -135,20 +164,20 @@ impl App {
         let app = if cfg!(test) {
             Self::default()
         } else {
-            recovery::directory()
-                .and_then(|dir| Self::resume(&dir))
+            let dir = recovery::directory();
+            dir.as_ref()
+                .map_err(|error| io::Error::other(error.to_string()))
+                .and_then(|dir| Self::resume(dir))
                 .unwrap_or_else(|error| {
                     MessageDialog::new()
                         .set_title("Recovery unavailable")
                         .set_description(format!("{error}\nSave manually in this window."))
                         .show();
-                    Self {
-                        notice: Some("Manual save only"),
-                        ..Self::default()
-                    }
+                    Self::detached(dir.as_deref().ok())
                 })
         };
-        (app, operation::focus("draft"))
+        let ready = app.settle();
+        (app, ready)
     }
     fn resume(dir: &Path) -> io::Result<Self> {
         let store = Recovery::acquire(dir)?;
@@ -164,7 +193,11 @@ impl App {
         if let Ok(data) = std::fs::read_to_string(dir.join("typography.cfg")) {
             (app.font, app.indic, app.size, app.indic_size) = typography::decode(&data);
         }
+        app.load_list(dir);
         app.settings_dir = Some(dir.to_owned());
+        if !app.dirty {
+            app.enter_shelf();
+        }
         app.store = Some(store);
         Ok(app)
     }
@@ -283,10 +316,8 @@ impl App {
         if matches!(msg, Msg::Open) {
             if let Some(path) = choose(true) {
                 let doc = Document::open(&path)?;
-                self.editor = Editor::new(&doc.text);
-                self.doc = doc;
-                self.dirty = false;
-                self.clear_checkpoint();
+                self.show(doc);
+                self.list(&path);
             }
         } else {
             let path = if matches!(msg, Msg::Save) {
@@ -298,6 +329,7 @@ impl App {
                 self.doc.save(&path, &self.editor.text())?;
                 self.dirty = false;
                 self.clear_checkpoint();
+                self.list(&path);
             }
         }
         Ok(())
@@ -310,13 +342,13 @@ impl App {
             if self.flush() {
                 return iced::exit();
             }
-            return operation::focus("draft");
+            return self.settle();
         }
         if matches!(msg, Msg::New | Msg::Sample | Msg::Open | Msg::Close)
             && self.dirty
             && !confirm()
         {
-            return operation::focus("draft");
+            return self.settle();
         }
         match msg {
             Msg::Wake => return self.tick(Instant::now()),
@@ -329,16 +361,15 @@ impl App {
                 } else {
                     ""
                 });
+                self.enter_page();
             }
-            Msg::Open | Msg::Save | Msg::SaveAs => {
-                if let Err(e) = self.file(msg.clone(), |open| {
-                    let dialog = FileDialog::new().add_filter("UTF-8 text", &["txt"]);
-                    if open {
-                        dialog.pick_file()
-                    } else {
-                        dialog.set_file_name("Untitled.txt").save_file()
-                    }
-                }) {
+            Msg::Open | Msg::Save | Msg::SaveAs | Msg::Leave => {
+                let result = if matches!(msg, Msg::Leave) {
+                    self.leave(Self::pick)
+                } else {
+                    self.file(msg.clone(), Self::pick)
+                };
+                if let Err(e) = result {
                     MessageDialog::new()
                         .set_title("Draft unchanged")
                         .set_description(format!("{e}\n\nFor Save As, choose a new filename."))
@@ -347,6 +378,10 @@ impl App {
             }
             Msg::Edit(a) => {
                 let editing = a.is_edit();
+                if !matches!(a, text_editor::Action::Scroll { .. }) {
+                    self.focus = None;
+                    self.held = false;
+                }
                 self.editor.apply(a);
                 if editing {
                     return self.changed();
@@ -360,6 +395,14 @@ impl App {
             Msg::ToggleFonts => self.show_fonts = !self.show_fonts,
             Msg::Size(s) => self.size = s,
             Msg::IndicSize(s) => self.indic_size = s,
+            Msg::Shelf => self.request_shelf(),
+            Msg::OpenBook(id) => self.open_book(id),
+            Msg::Locate(id) => self.locate(id, Self::pick),
+            Msg::Remove(id) => self.remove(id),
+            Msg::Retry => self.retry_list(),
+            Msg::Stay => self.stay(),
+            Msg::Released => self.held = false,
+            Msg::Key(key, modifiers, repeat) => return self.key(key, modifiers, repeat),
         }
         if matches!(
             msg,
@@ -370,11 +413,25 @@ impl App {
             self.notice = Some("Font settings not saved");
         }
         if matches!(msg, Msg::Undo | Msg::Redo | Msg::Sample | Msg::New) {
-            return Task::batch([self.changed(), operation::focus("draft")]);
+            return Task::batch([self.changed(), self.settle()]);
         }
-        operation::focus("draft")
+        self.settle()
+    }
+    fn pick(open: bool) -> Option<std::path::PathBuf> {
+        let dialog = FileDialog::new().add_filter("UTF-8 text", &["txt"]);
+        if open {
+            dialog.pick_file()
+        } else {
+            dialog.set_file_name("Untitled.txt").save_file()
+        }
     }
     fn view(&self) -> Element<'_, Msg> {
+        self.ask_view(match self.screen {
+            Screen::Shelf => self.shelf_view(),
+            Screen::Page => self.page_view(),
+        })
+    }
+    fn page_view(&self) -> Element<'_, Msg> {
         let name = self
             .doc
             .path
@@ -383,11 +440,37 @@ impl App {
             .and_then(|n| n.to_str())
             .unwrap_or("Untitled");
         let status = self.status();
-        let control = |label: &'static str, msg: Option<Msg>| {
+        let choices = self.controls();
+        let focus = self.focus.filter(|_| self.ask.is_none());
+        // A label without an available action is drawn disabled.
+        let control = |label: &'static str| {
+            let at = choices.iter().position(|(name, _)| name == label);
+            let focused = at.is_some() && at == focus;
+            let main = label == "Save";
             button(text(label).size(14))
-                .padding([7, 9])
-                .style(button::text)
-                .on_press_maybe(msg)
+                .padding(if main { [7, 18] } else { [7, 9] })
+                .on_press_maybe(at.map(|i| choices[i].1.clone()))
+                .style(move |theme, status| {
+                    let mut style = if main {
+                        button::Style {
+                            background: Some(Background::Color(
+                                if status == button::Status::Hovered {
+                                    color!(0x693036)
+                                } else {
+                                    WINE
+                                },
+                            )),
+                            text_color: Color::WHITE,
+                            ..button::primary(theme, status)
+                        }
+                    } else {
+                        button::text(theme, status)
+                    };
+                    if focused {
+                        style.border = iced::border::color(INK).width(2).rounded(4);
+                    }
+                    style
+                })
         };
         let top = row![
             text("NeoFlash")
@@ -395,32 +478,19 @@ impl App {
                 .size(24)
                 .color(WINE),
             space().width(12),
-            control("New", Some(Msg::New)),
-            control("Open", Some(Msg::Open)),
-            control("Save as", Some(Msg::SaveAs)),
-            button(text("Save").size(14))
-                .padding([7, 18])
-                .on_press(Msg::Save)
-                .style(|theme, status| button::Style {
-                    background: Some(Background::Color(if status == button::Status::Hovered {
-                        color!(0x693036)
-                    } else {
-                        WINE
-                    })),
-                    text_color: Color::WHITE,
-                    ..button::primary(theme, status)
-                }),
+            control("← Bookshelf"),
+            control("New"),
+            control("Open"),
+            control("Save as"),
+            control("Save"),
             space().width(Fill),
-            control("Undo", self.editor.can_undo().then_some(Msg::Undo)),
-            control("Redo", self.editor.can_redo().then_some(Msg::Redo)),
-            control(
-                if self.show_fonts {
-                    "Hide fonts"
-                } else {
-                    "Fonts"
-                },
-                Some(Msg::ToggleFonts)
-            )
+            control("Undo"),
+            control("Redo"),
+            control(if self.show_fonts {
+                "Hide fonts"
+            } else {
+                "Fonts"
+            })
         ]
         .align_y(iced::Center)
         .spacing(4)
@@ -480,7 +550,17 @@ impl App {
                 .size(13)
                 .color(if self.dirty { WINE } else { MUTED }),
             space().width(Fill),
-            control("Try bilingual sample", Some(Msg::Sample)),
+            self.shelf_problem
+                .as_ref()
+                .map(|_| text("Bookshelf not saved").size(13).color(WINE)),
+            choices
+                .iter()
+                .any(|(label, _)| label == "Retry")
+                .then(|| control("Retry")),
+            button(text("Try bilingual sample").size(14))
+                .padding([7, 9])
+                .style(button::text)
+                .on_press(Msg::Sample),
             text("·").color(MUTED),
             text(format!(
                 "{words} {}",

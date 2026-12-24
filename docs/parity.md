@@ -6,11 +6,11 @@
 
 L01 includes B1–B2 for Bookshelf and automatic text links. L04 includes B3 for separate working copies. V01 expands into O1–O4 for Options and V06 into G1–G8 for Goals. B2 and the copy-only import policy are NeoFlash decisions.
 
-All rows are pending. M rows are NeoFlash enhancements. A03 tracks mobile separately. This is a feature-family inventory. Expand each row into individual cases when porting. Source names refer to app/*.js except main.js at the repository root. Test names are leads in scripts/ with .test.js or .e2e.js omitted. A related test may cover only part of a row. No row is verified by upstream tests alone.
+L01 is partial. All other rows are pending. M rows are NeoFlash enhancements. A03 tracks mobile separately. This is a feature-family inventory. Expand each row into individual cases when porting. Source names refer to app/*.js except main.js at the repository root. Test names are leads in scripts/ with .test.js or .e2e.js omitted. A related test may cover only part of a row. No row is verified by upstream tests alone.
 
 | ID | Source | Writer-visible acceptance check | Related upstream tests | State |
 |---|---|---|---|---|
-|L01|shelf|Create, rename and reorder shelves and books, reopen and check order, cover and goal progress|firstrun load|Pending|
+|L01|shelf|Create, rename and reorder shelves and books, reopen and check order, cover and goal progress|firstrun load|Partial. [B2 on Windows](design/review.md#n1-native-results--24-december-2026): one shelf of linked text files. No shelf editing, covers or goals.|
 |L02|shelf|Duplicate, reshelve, assign pen names, bind a shelf into parts and preserve originals|tabs|Pending|
 |L03|shelf, saving, art.js (root)|Generate and reroll covers, change title and author, keep optional painted covers opt-in. [Proposed C1–C5](superpowers/specs/2026-12-23-neoflash-design.md#painted-covers--l03--proposal-for-review)|cover-text|Pending|
 |L04|main|Select, merge and move libraries, handle blocked folders and unavailable cloud files|library-folder library-move library-blocked folder-probe icloud icloud-download|Pending|

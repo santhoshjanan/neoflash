@@ -169,7 +169,7 @@ Expected results are in the tables above. "Approved" means the writer approved t
 | `index.html` without a route, `#setup-retry` | R3 | A01, M02 | Approved | 23 December 2026 | T1 |
 | `#shelf`, `#links`, `#empty` | B1–B2 | L01, S01 | Approved | 23 December 2026 | T1 |
 | `#import` | B3 | L04–05, S02 | Approved | 23 December 2026 | T1 |
-| `#manuscript`, `#save-error`, `#night`, `#quiet`, `#night-quiet` | W1 | V02–03, S01 | Approved. Revise: no way to change fonts. | 23 December 2026 | [T2](review.md#t2-walkthrough-results--23-december-2026) |
+| `#manuscript`, `#save-error`, `#night`, `#quiet`, `#night-quiet` | W1 | V02–03, S01 | Approved, with Format → Typography… to be added in N3. | 23 December 2026 | [T2](review.md#t2-walkthrough-results--23-december-2026) |
 | `#chapters` | W2 | E05–06 | Approved | 23 December 2026 | T2 |
 | `#outline` | W3 | N04 | Approved, caret fixed in T6 | 23 December 2026 | T2, [T6](review.md#t6-review-results--24-december-2026) |
 | `#notes` | W4 | N03 | Approved | 23 December 2026 | [T3](review.md#t3-walkthrough-results--23-december-2026) |
@@ -177,14 +177,16 @@ Expected results are in the tables above. "Approved" means the writer approved t
 | `#snapshots`, `#restore-error`, `#restore-error-ask` | W6 | S03 | Approved | 23 December 2026 | T3 |
 | `#options-fresh`, `#options-legacy`, `#options-notes`, `#options-notes-ask`, `#options-error`, `#options-error-ask`, `#options-mac` | O1–O4 | V01 | Approved | 23 December 2026 | [T4](review.md#t4-walkthrough-results--23-december-2026) |
 | `#goals`, `#goals-39`, `#goals-empty`, `#goals-over`, `#goals-sprint`, `#goals-characters`, `#goals-error`, `#goals-ask`, `#goals-library` | G1–G8 | V06 | Approved. Comparison with the writer's image is open. | 24 December 2026 | [T5](review.md#t5-walkthrough-results--24-december-2026) |
-| `#new-writer`, `#my-shelf`, `#return` | R2–R3, B1 | L01, A01 | Awaiting the writer | 24 December 2026 | T6 |
+| `#new-writer`, `#my-shelf`, `#return` | R2–R3, B1 | L01, A01 | Not separately approved. Shown in the T6 report. | 24 December 2026 | T6 |
 | No route | C1–C5 Painted covers | L03 | Deferred to its own review | 24 December 2026 | None |
 
 ### Outstanding choices
 
-1. **Fonts from the studio.** The studio menus have text size but no fonts, so a writer cannot change them after setup. Proposed: Format → Typography…, with the same English and Indic choices as setup. NEO has Format → Body Font. Needed by N3, not N1.
-2. **Chapter numbers.** The first screens say "Chapter One" and the studio says "Chapter 1". Proposed: "Chapter 1" everywhere, as in NEO.
-3. **N1, the first native Bookshelf.** See [the behavior to agree](../superpowers/specs/2026-12-23-neoflash-design.md#n1-behavior-to-agree).
+The writer agreed to 1, 2 and 3 on 24 December 2026. The Goals image is still open.
+
+1. **Fonts from the studio.** The studio menus have text size but no fonts, so a writer cannot change them after setup. Agreed: Format → Typography…, with the same English and Indic choices as setup. NEO has Format → Body Font. Needed by N3, not N1.
+2. **Chapter numbers.** The first screens say "Chapter One" and the studio says "Chapter 1". Agreed: "Chapter 1" everywhere, as in NEO.
+3. **N1, the first native Bookshelf.** Agreed and built. See [the behavior to agree](../superpowers/specs/2026-12-23-neoflash-design.md#n1-behavior-to-agree).
 4. **Goals image.** Compare it once the writer supplies it.
 
 ## Choices made while building T1

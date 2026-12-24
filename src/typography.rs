@@ -49,7 +49,7 @@ pub fn save(dir: &Path, english: &str, indic: &str, size: u16, indic_size: u16) 
     Ok(())
 }
 
-fn is_indic(c: char) -> bool {
+pub fn is_indic(c: char) -> bool {
     matches!(
         c.script(),
         Script::Devanagari

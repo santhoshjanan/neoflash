@@ -18,6 +18,14 @@ fn location(local: Option<PathBuf>, home: Option<PathBuf>) -> io::Result<PathBuf
     Ok(home.join("NeoFlash"))
 }
 
+pub fn replace(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    let mut temp = NamedTempFile::new_in(path.parent().unwrap())?;
+    write(temp.as_file_mut())?;
+    temp.as_file().sync_all()?;
+    temp.persist(path)?;
+    Ok(())
+}
+
 pub struct Recovery {
     path: PathBuf,
     // The OS releases the lock even if the process is killed.
@@ -79,11 +87,7 @@ impl Recovery {
         })
     }
     fn replace(&self, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-        let mut temp = NamedTempFile::new_in(self.path.parent().unwrap())?;
-        write(temp.as_file_mut())?;
-        temp.as_file().sync_all()?;
-        temp.persist(&self.path)?;
-        Ok(())
+        replace(&self.path, write)
     }
     pub fn clear(&self) -> io::Result<()> {
         match fs::remove_file(&self.path) {

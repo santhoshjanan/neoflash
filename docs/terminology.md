@@ -47,7 +47,9 @@ Approved with T4 on 23 December 2026: Explorer: blank page, Architect: outline f
 
 Approved with T5 on 24 December 2026: Each day, Show as a table, Written, Goals not saved, “Enter a whole number, or leave it blank.” and “Choose a target of at least 50.”
 
-Proposed with T6, awaiting approval: Typography… in the Format menu, and “Chapter 1” rather than “Chapter One”.
+Approved with T6 on 24 December 2026: Typography… in the Format menu, and “Chapter 1” rather than “Chapter One”.
+
+Added with N1 on 24 December 2026, for the writer to review in the build: Save your changes first?, Save this draft first?, Your changes are saved, Keep writing, Bookshelf not saved, Retry, “This window cannot save the Bookshelf” and “Removing the book never deletes the file.”
 
 ## Compatibility rule
 

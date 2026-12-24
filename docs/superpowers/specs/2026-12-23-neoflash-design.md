@@ -1,12 +1,12 @@
 # NeoFlash desktop design · 23 December 2026
 
-**Screen behavior reviewed.** The writer approved R1–R3, B1–B3, W1–W6, O1–O4 and G1–G8 as walkthroughs. [Verdicts](../../design/walkthrough.md#verdict-for-each-route) list what is open. The approved direction comes from [PRODUCT](../../../PRODUCT.md) and the writer decisions below. The first milestone and data ownership decisions below are settled. Painted covers and the N1 behavior remain open. The [plan](../plans/2026-12-23-neoflash.md) starts with visual walkthroughs. No application changes are implied by this document.
+**Screen behavior reviewed.** The writer approved R1–R3, B1–B3, W1–W6, O1–O4 and G1–G8 as walkthroughs. [Verdicts](../../design/walkthrough.md#verdict-for-each-route) list what is open. The approved direction comes from [PRODUCT](../../../PRODUCT.md) and the writer decisions below. The first milestone and data ownership decisions below are settled. Painted covers remain open. The [plan](../plans/2026-12-23-neoflash.md) starts with visual walkthroughs. No application changes are implied by this document.
 
 ## Scope and evidence
 
 Follow Hugh Howey’s [NEO 2.0.3 at d01b351](https://github.com/hughhowey/neo/tree/d01b3518900133ae846f9881454ce9a62e55ba16) for desktop behavior. Paths below are relative to `reference/neo`. [Parity](../../parity.md) tracks the full backlog. The supplied Night screenshots establish layout and entry points for chapters, Outline, Darlings, Shelf and Goals. Options was inspected in `app/options.js` and `app/core.js`. The [visual review](../../design/review.md) and HTML are design aids only.
 
-**Today** 0.4.0 edits local UTF-8 text, supports undo, recovery and independent fonts. Windows Phonetic typing, recovery and font reflow have had hands-on checks. Full library compatibility, setup, regular saved-book resume, Goals and Options remain unverified targets.
+**Today** 0.5.0 opens on a Bookshelf of linked text files, edits local UTF-8 text, and supports undo, recovery and independent fonts. Windows Phonetic typing, recovery and font reflow have had hands-on checks. Full library compatibility, setup, regular saved-book resume, Goals and Options remain unverified targets.
 
 **Settled** Native Rust, Iced and cosmic-text. Windows first, macOS and Linux later. No embedded browser or required service. Keep the approved warm paper, charcoal, restrained gold and readable bilingual typography. Keep the page, quiet save state and count during typing. Recover first, otherwise resume the last manuscript with quick access to the bookshelf. Use [Explorer, Architect and Indic](../../terminology.md).
 
@@ -100,11 +100,11 @@ Start with shelf use. Review export of the composed front cover to an image, EPU
 
 **Writer decisions, 23 December 2026** After the walkthroughs, build the working Bookshelf and library model first. Automatically add opened text files. Import NEO libraries as separate working copies and leave originals untouched.
 
-**Proposed first native slice (0.5 candidate)** Start with a persistent local catalogue and a working shelf for text files. Show Open, New and a route back to the editor. A new unsaved document remains protected by recovery. Add a link on successful Open or first Save. Save As creates a separate link while keeping the original. Use the file stem for display and expose the location for disambiguation. A link stores identity, path and shelf metadata locally. Save writes through the existing guarded text path. Removing a link never deletes the file. Locate repairs a missing link by explicit selection. A catalogue error must leave the document usable and offer Retry. No directory scanning.
+**First native slice (built in 0.5.0)** Start with a persistent local catalogue and a working shelf for text files. Show Open, New and a route back to the editor. A new unsaved document remains protected by recovery. Add a link on successful Open or first Save. Save As creates a separate link while keeping the original. Use the file stem for display and expose the location for disambiguation. A link stores identity, path and shelf metadata locally. Save writes through the existing guarded text path. Removing a link never deletes the file. Locate repairs a missing link by explicit selection. A catalogue error must leave the document usable and offer Retry. No directory scanning.
 
 ### N1 behavior to agree
 
-Proposed on 24 December 2026, awaiting the writer. It restates the slice above as the writer would meet it.
+Agreed by the writer on 24 December 2026. It restates the slice above as the writer would meet it.
 
 - NeoFlash opens a recovered draft first. Otherwise it opens on the Bookshelf. Returning straight to the last page comes with N3.
 - Opening a text file, or saving a new one, adds it to Works in Progress. The same file is never listed twice. Same-titled files show their folder.
