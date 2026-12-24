@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which is approved. Part 3 is on hold until the writer asks for it, and then needs a detailed plan of its own.
+**Status** Approved with its five choices, 24 December 2026. Part 1 is built as 0.7.0 and approved. Part 2 is approved with its five choices and built as 0.8.0, which is approved. The detailed plan for Part 3 is written and waits for review.
 
 **Goal:** Write in imported books chapter by chapter, arrange chapters, and return to the same place, without losing anything NEO stored.
 
@@ -498,21 +498,157 @@ impl History {
 
 ## Part 3 · Quiet studio and resume (0.9.0)
 
-**Status** On hold. The writer asked on 24 December 2026 not to start it. Do not plan or build it until they ask.
+**Status** Detailed plan written on 24 December 2026, after the writer asked to continue with 0.9.0. **Waiting for the writer's review. Nothing in it is built.**
 
-Files: create `src/session.rs`, `src/studio.rs` and tests. Extend `src/main.rs`, `src/typography.rs`.
+**Goal:** Reopen where the writer stopped, and keep the controls out of the way while they write, without moving the text.
 
-| Case | First failing test | Accepted when |
-|---|---|---|
-| R1–R2 Resume | `recovery_then_last_place_then_bookshelf` | A draft comes first. Otherwise the last text file or chapter opens at its caret. A stale place moves to the nearest safe one. |
-| R2 Missing | `a_missing_last_book_is_never_created` | It offers Locate… and Bookshelf. |
-| Session file | `the_last_place_is_kept_outside_the_library` | Stored in NeoFlash's own folder. A damaged file means the Bookshelf, not an error. |
-| W1 Quiet | `typing_hides_controls_without_moving_the_text` | Pointer, F6 or Escape brings them back. Save state and count stay. The text moves 0 pixels, measured. |
-| W1 Failed save | `a_failed_save_stays_in_view_while_quiet` | Not saved, Retry and Save as… remain usable. |
-| W1 Menus | `every_menu_command_works_or_is_absent` | File, Edit, Format, View, Window and Help, by mouse and keyboard, with working commands only. |
-| Typography… | `fonts_change_from_the_format_menu` | The same English and Indic choices. The row of font controls above the page goes away. |
-| Night | `night_keeps_text_readable_and_still` | Contrast at least 4.5 to 1 for page, selection and controls. |
-| Keep open | `a_pinned_list_stays_after_a_restart` | The list opens from the left edge, by keyboard, or stays open. |
+**Approach:** NeoFlash keeps each place and the two view settings in its own folder. A menu bar drawn by NeoFlash replaces the row of buttons. Anything that opens over the page (a menu, the chapter list) is drawn on top of it, so the text does not move. No new dependency, no HTML.
+
+### Choices for the writer
+
+1. **NeoFlash draws its own menu bar. Recommended.** It can hide while typing without moving the text, works from the keyboard and adds no library. The alternative is the Windows menu bar through a new library. It looks more like other Windows programs, but hiding it would shift the page.
+2. **The menus replace the row of buttons. Recommended.** Only "← Bookshelf" stays beside them. This follows the approved walkthrough.
+3. **The chapter list starts closed. Recommended.** It opens from the left edge, with F6 or View → Chapters, and Keep open pins it. This is the approved design, but it changes what you see today. The alternative is to start with it pinned.
+4. **Every book and text file keeps its own place. Recommended.** Starting NeoFlash opens the most recent one, even if you closed it from the Bookshelf. The alternative is to remember only the last one.
+5. **NeoFlash does not write your place into NEO's files. Recommended.** It already reads NEO's saved place the first time you open an imported book. The design says to keep local resume outside shared files.
+6. **New labels:** Exit, Cut, Copy, Paste, Select all, Chapters, Minimize, Maximize or restore, Keyboard shortcuts, About NeoFlash, Done, Larger and Smaller. Already approved: File, Edit, Format, View, Window, Help, Typography…, Keep open, Keep chapters open, Page: Paper and Page: Night.
+
+### What the writer will see in Part 3
+
+1. NeoFlash opens the last manuscript at its caret. An unsaved draft still comes first. If the file or book has gone, it offers Locate… and Close, which leaves the Bookshelf.
+2. File, Edit, Format, View, Window and Help. A menu lists only commands that work at that moment.
+3. Format → Typography… holds the English and Indic fonts and sizes. The font row above the page goes.
+4. View → Page: Night gives a charcoal page. It is remembered.
+5. Typing hides everything except the save state and word count. Moving the pointer, F6 or Escape brings it back. A failed save stays visible with Retry and Save as….
+
+### Rules for Part 3
+
+- Places and view settings are written only in NeoFlash's own folder, never in a library or beside a text file.
+- A damaged or missing places file means the Bookshelf, without an error. Nothing is created to fill a gap.
+- While the keyboard is composing a word, Escape, F10 and Alt belong to it.
+- Alt menu keys never respond to AltGr (Ctrl+Alt).
+- Release size and memory are measured against 0.8.0 (4,827,648 bytes, about 24 MB at start) and reported.
+- `./check.ps1` passes, with 95% of lines also required in `session`, `theme` and `menu`.
+
+### Review Focus for Part 3
+
+- **The file was shortened by another program since the last visit:** the caret lands on the nearest whole letter, and nothing is written. Task 14.
+- **The saved place is far down a long chapter:** the caret's line is on screen after reopening. Task 15.
+- **The writer types Malayalam with composition:** hiding controls starts only when words are committed, and Escape still cancels the word. Task 20.
+- **Cut over a footnote:** refused whole, and the clipboard is left as it was. Task 17.
+- **A menu or the unpinned list opens while the writer is in the middle of a long page:** the text does not move or scroll. Tasks 17 and 19.
+
+| File | Responsibility |
+|---|---|
+| Create `src/session.rs`, `src/session_tests.rs` | Places: keep, read, clamp |
+| Create `src/theme.rs`, `src/theme_tests.rs` | Paper and Night colours, view settings |
+| Create `src/menu.rs`, `src/menu_tests.rs` | The menus, their commands and keys |
+| Modify `src/main.rs`, `src/shelf.rs`, `src/studio.rs` and tests | Resume, views, dialogs, list, quiet |
+| Modify `check.ps1`, `Cargo.toml`, `Cargo.lock` | Coverage list, version |
+
+Every task follows the same cycle: write the named tests, run `cargo test --release --locked <name>` and see them fail for the stated reason, implement, run again, run `./check.ps1`, commit.
+
+### Task 14: Return to the last place
+
+**Files:** Create `src/session.rs`, `src/session_tests.rs`. Modify `src/main.rs`, `src/shelf.rs`, `src/studio.rs` and tests.
+
+**Produces:**
+
+```rust
+pub enum Spot {
+    Text { path: PathBuf, line: usize, column: usize },
+    Chapter { copy: PathBuf, folder: String, id: String, line: usize, column: usize },
+}
+pub fn read(dir: &Path) -> Vec<Spot>;                       // newest first; damaged or absent: empty
+pub fn keep(dir: &Path, spot: Spot) -> io::Result<()>;      // moves it to the front, at most 100
+pub fn nearest(text: &str, line: usize, column: usize) -> (usize, usize); // a whole-letter boundary
+impl App { fn remember(&mut self); fn return_to(&mut self, spot: Spot); }
+```
+
+The file is `places.nf`, written with `recovery::replace`, with paths escaped by `library::escape`. A place is kept when a book or file is opened, when the chapter changes, at each save checkpoint, on going to the Bookshelf, when the window loses focus and on closing.
+
+- [ ] `the_last_place_is_kept_outside_the_library`: after writing in a copy and closing, `places.nf` is in NeoFlash's folder and every file in the copy and original is as the save left it. A damaged `places.nf` gives the Bookshelf.
+- [ ] `recovery_then_last_place_then_bookshelf`: three starts, with a draft, with only a place, with neither. Each opens the expected screen, chapter, line and column.
+- [ ] `a_stale_place_moves_to_the_nearest_safe_one`: a line past the end, a column inside `ക്ഷ`, and a removed chapter (which gives the book's own start).
+- [ ] `a_missing_last_book_is_never_created`: a moved text file and a moved copy each ask with Locate…, and no file or folder appears. A book removed from the Bookshelf is not reopened.
+- [ ] `each_book_returns_to_its_own_place`: write in two books, restart, open each from the Bookshelf.
+
+### Task 15: Show the caret on return
+
+**Files:** Modify `src/main.rs`, `src/studio.rs` and tests.
+
+- [ ] `the_returned_caret_is_on_screen`: a 300-line chapter, place at line 250, laid out at 780 × 480. The caret's line is inside the page's bounds. First find out whether `Content::move_to` already scrolls. If not, send `text_editor::Action::Scroll` once after the first layout.
+- [ ] Repeat with 36 px Malayalam lines that wrap, and for a text file.
+
+### Task 16: Paper and Night
+
+**Files:** Create `src/theme.rs`, `src/theme_tests.rs`. Modify `src/main.rs`, `src/studio.rs`, `src/shelf.rs`.
+
+**Produces:** `pub struct Palette { page, desk, bar, list, now, ink, soft, faint, accent, rule, selection: Color }`, `pub fn palette(night: bool) -> Palette`, `pub fn contrast(a: Color, b: Color) -> f32`, `pub struct Prefs { pub night: bool, pub pinned: bool }` with `read(dir)` and `save(dir, prefs)` in `view.cfg`. Night colours come from the walkthrough: page `#262725`, ink `#ece6d9`, soft `#b0aa9c`, accent `#d3ae73`, rule `#4a4a45`, desk `#1b1c1b`. The Bookshelf, already dark, does not change.
+
+- [ ] `night_keeps_text_readable_and_still`: in both palettes, ink on page, ink on selection, soft on bar and list, and accent on page are at least 4.5 to 1. The page's bounds are equal in both.
+- [ ] `the_page_colour_is_remembered`: set Night, restart. A damaged `view.cfg` gives Paper.
+- [ ] Replace the colour constants in the page, list, title field and question dialogs.
+
+### Task 17: Menus
+
+**Files:** Create `src/menu.rs`, `src/menu_tests.rs`. Modify `src/main.rs`, `src/shelf.rs`.
+
+**Produces:** `pub enum Menu { File, Edit, Format, View, Window, Help }`, `pub struct Item { label: &'static str, keys: &'static str, msg: Msg, checked: bool }`, `impl App { pub fn items(&self, menu: Menu) -> Vec<Item> }`.
+
+| Menu | Commands |
+|---|---|
+| File | New (Ctrl+N), Open… (Ctrl+O), Save (Ctrl+S), Save as… (text files, or after a failed save), ← Bookshelf, Exit |
+| Edit | Undo, Redo, Cut, Copy, Paste, Select all |
+| Format | Bold and Italic (writing in a book), Typography… (Task 18) |
+| View | Chapters and Keep chapters open (in a book, Task 19), Page: Paper, Page: Night |
+| Window | Minimize, Maximize or restore |
+| Help | Keyboard shortcuts, About NeoFlash (version, credit to Hugh Howey and NEO) |
+
+Keys: F10 or Alt+F, E, O, V, W, H opens a menu. Arrows move, Enter runs, Escape returns to the page. F6 goes page, chapter list, menu bar.
+
+- [ ] `every_menu_command_works_or_is_absent`: for a new draft, a text file, a writable book and a read-only book, every listed item changes something or produces its task, by click and by keyboard. No item is listed that cannot run.
+- [ ] `cut_copy_and_paste_follow_the_typing_rules`: paste of markup stays plain text, cut over a footnote is refused and copies nothing, one Undo reverses each.
+- [ ] `alt_gr_and_composition_never_open_a_menu`.
+- [ ] `an_open_menu_does_not_move_the_text`.
+- [ ] Remove the button row. Keep "← Bookshelf". Update the existing tests that press those buttons.
+
+### Task 18: Typography…
+
+**Files:** Modify `src/main.rs`, `src/shelf.rs`, `src/menu.rs` and tests.
+
+A question dialog, `Ask::Typography`, made of buttons so that every choice works from the keyboard: four English fonts, two Indic fonts, Smaller and Larger for each size, and Done. Changes apply at once and are saved as today. Iced's drop-down lists are not used, because they cannot be worked from the keyboard.
+
+- [ ] `fonts_change_from_the_format_menu`: the same choices and sizes as 0.8.0, by keyboard alone. Caret, selection, undo and text are unchanged. Escape closes and keeps the change.
+- [ ] Remove the font row, Fonts and Hide fonts.
+
+### Task 19: A chapter list that stays out of the way
+
+**Files:** Modify `src/main.rs`, `src/studio.rs`, `src/shelf.rs` and tests.
+
+The list shows while pinned, or while opened by the pointer at the left edge, F6 or View → Chapters. It also stays during a drag or while a kind is being chosen. Choosing a chapter, typing, Escape or leaving it closes an unpinned list.
+
+- [ ] `the_list_opens_from_the_edge_and_the_keyboard`, with the text's bounds unchanged while unpinned.
+- [ ] `a_pinned_list_stays_after_a_restart`, with Keep open at the head of the list.
+- [ ] All Part 2 list tests pass pinned and unpinned: add, drag, Alt+Up and Down, remove.
+
+### Task 20: Quiet writing
+
+**Files:** Modify `src/main.rs`, `src/studio.rs`, `src/shelf.rs` and tests.
+
+A committed edit on the page or in the title sets quiet. Pointer movement (followed only while quiet), F6, Escape, F10 or any question ends it. Hidden controls leave empty space of the same size.
+
+- [ ] `typing_hides_controls_without_moving_the_text`: the page's bounds are identical before and after, pinned and unpinned, Paper and Night, at 780 × 480 and 1050 × 780. Save state and word count are drawn.
+- [ ] `a_failed_save_stays_in_view_while_quiet`: Not saved, Retry and Save as… are drawn and run.
+- [ ] `composing_does_not_hide_controls_or_lose_escape`.
+
+### Task 21: Accept and record 0.9.0
+
+- [ ] Set version 0.9.0, add `session|theme|menu` to the 95% list in `check.ps1`, run it, then `cargo build --release --locked`.
+- [ ] Try the real app with disposable data: restart and resume, menus by mouse and keyboard, Typography…, Night, pinned and unpinned list, quiet typing, failed save. Measure size and memory.
+- [ ] Record results and gaps in the review, then terminology, parity, `README.md` and the checkpoint. The writer tries 0.9.0. Do not release or push without being asked.
+
+Needs a person: Enter and Escape with a real Malayalam keyboard, a physical mouse at the left edge, 150% scaling and a screen reader.
 
 ## Not in N3
 
