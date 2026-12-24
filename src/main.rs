@@ -1,6 +1,8 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod document;
 mod editor;
+#[allow(dead_code)]
+mod import;
 mod library;
 #[allow(dead_code)]
 mod neo;
