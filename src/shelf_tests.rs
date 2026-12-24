@@ -798,7 +798,7 @@ fn a_book_that_cannot_be_made_says_why_and_lists_nothing() {
     desk.file("NeoFlash/My Library", "in the way");
     type_in(&mut app, "kept");
     let _ = app.update_with_confirmation(Msg::New, || true);
-    assert!(matches!(&app.ask, Some(Ask::Problem(why)) if why.contains("not a NeoFlash library")));
+    assert!(matches!(&app.ask, Some(Ask::NotMade(why)) if why.contains("not a NeoFlash library")));
     assert_eq!(app.library.copies().count(), 0);
     assert_eq!(app.editor.text(), "kept");
 }

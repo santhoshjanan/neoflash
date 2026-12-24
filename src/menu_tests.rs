@@ -106,7 +106,14 @@ fn every_menu_command_works_or_is_absent() {
     let (_desk, app) = page(Kind::Book, State::Undone);
     assert_eq!(
         names(&app, File),
-        ["New", "Open…", "Save", "← Bookshelf", "Exit"]
+        [
+            "New",
+            "Open…",
+            "Save",
+            "Title and author…",
+            "← Bookshelf",
+            "Exit"
+        ]
     );
     assert_eq!(names(&app, Edit), ["Redo", "Paste", "Select all"]);
     assert_eq!(names(&app, Format), ["Bold", "Italic", "Typography…"]);

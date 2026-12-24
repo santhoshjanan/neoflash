@@ -54,6 +54,12 @@ pub enum Ask {
     },
     // The chosen folder is not a NEO library.
     Refused(String),
+    NotMade(String),
+    Details {
+        title: String,
+        author: String,
+        failed: Option<String>,
+    },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Import {
@@ -288,7 +294,7 @@ impl App {
         let (dir, folder) = match made {
             Ok(made) => made,
             Err(why) => {
-                self.ask = Some(Ask::Problem(why));
+                self.ask = Some(Ask::NotMade(why));
                 self.focus = Some(0);
                 return;
             }
@@ -301,7 +307,7 @@ impl App {
                 self.open_copied(id, &folder);
             }
             Err(error) => {
-                self.ask = Some(Ask::Problem(error.to_string()));
+                self.ask = Some(Ask::NotMade(error.to_string()));
                 self.focus = Some(0);
             }
         }
@@ -490,9 +496,18 @@ impl App {
                 own("Remove from Bookshelf", Msg::Remove(*id)),
                 own("Close", Msg::Stay),
             ],
-            Some(Ask::Problem(_) | Ask::Refused(_) | Ask::Shortcuts | Ask::About) => {
+            Some(
+                Ask::Problem(_) | Ask::Refused(_) | Ask::NotMade(_) | Ask::Shortcuts | Ask::About,
+            ) => {
                 vec![own("Close", Msg::Stay)]
             }
+            // The two fields come first, so that Tab goes through them.
+            Some(Ask::Details { .. }) => vec![
+                own("Title", Msg::Stay),
+                own("Author", Msg::Stay),
+                own("Cancel", Msg::Stay),
+                own("Done", Msg::DetailsDone),
+            ],
             Some(Ask::Typography) => {
                 let mut all = Vec::new();
                 for name in ENGLISH {
@@ -618,6 +633,19 @@ impl App {
         let Key::Named(key) = key else {
             return Task::none();
         };
+        // A field keeps its own keys, and the input method keeps its Enter.
+        if self.field().is_some() {
+            match key {
+                Named::Tab | Named::ArrowUp | Named::ArrowDown => {}
+                Named::Escape | Named::Enter if self.composing => return Task::none(),
+                Named::Escape => {}
+                Named::Enter if !repeat => {
+                    self.held = true;
+                    return self.update(Msg::DetailsDone);
+                }
+                _ => return Task::none(),
+            }
+        }
         if on_page && self.drag.is_some() && key == Named::Escape {
             self.drag = None;
             return self.settle();
@@ -710,10 +738,7 @@ impl App {
             focus = next(focus);
         }
         self.focus = Some(focus);
-        if self.ask.is_none() {
-            return self.settle();
-        }
-        Task::none()
+        self.settle()
     }
     // F6 goes from the page to the chapter list, the controls and back.
     fn next_area(&self, back: bool) -> Option<usize> {
@@ -754,6 +779,9 @@ impl App {
     }
     pub fn focus_keyboard(&self) -> Task<Msg> {
         let naming = self.naming.as_ref().is_some_and(|naming| naming.active);
+        if let Some(field) = self.field() {
+            return operation::focus(field);
+        }
         operation::focus(match self.typing() {
             true if naming => "title",
             true => "draft",
@@ -841,6 +869,11 @@ impl App {
                     repeat,
                     ..
                 }) => Some(Msg::Key(key, modifiers, repeat)),
+                InputMethod(event) => match event {
+                    input_method::Event::Opened => None,
+                    input_method::Event::Preedit(text, _) => Some(Msg::Composing(!text.is_empty())),
+                    _ => Some(Msg::Composing(false)),
+                },
                 _ => None,
             })
         };
@@ -1106,6 +1139,18 @@ impl App {
                 "This book can’t be opened",
                 vec![line(problem.clone()).into()],
             ),
+            Some(Ask::NotMade(problem)) => (
+                "The book was not made",
+                vec![line(problem.clone()).into()],
+            ),
+            Some(Ask::Details {
+                title,
+                author,
+                failed,
+            }) => (
+                "Title and author",
+                self.detail_fields(title, author, failed.as_deref()),
+            ),
             Some(Ask::Refused(problem)) => (
                 "Import a NEO library",
                 vec![line(problem.clone()).color(ALERT).into()],
@@ -1155,7 +1200,12 @@ impl App {
         // The font buttons are in the lines above, and only Done is here.
         let fonts = matches!(self.ask, Some(Ask::Typography));
         let choices = self.choices();
-        let first = if fonts { choices.len() - 1 } else { 0 };
+        // So are the fields of a book's details.
+        let first = match self.ask {
+            _ if fonts => choices.len() - 1,
+            Some(Ask::Details { .. }) => 2,
+            _ => 0,
+        };
         let actions = choices
             .into_iter()
             .enumerate()

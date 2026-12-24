@@ -244,6 +244,33 @@ impl Book {
             entry.opening = first.take(80).collect();
         }
     }
+    // The title and author as typed, empty where the book only has the default.
+    pub fn details(&self) -> (String, String) {
+        let typed = |key: &str, default: &str| {
+            let words = neo::trimmed(&self.meta[key]).unwrap_or_default();
+            if words == default {
+                String::new()
+            } else {
+                words
+            }
+        };
+        (typed("title", "Untitled"), typed("author", "Anonymous"))
+    }
+    // Writes the title and author into the book's list, with NEO's defaults.
+    pub fn name(&mut self, title: &str, author: &str) -> io::Result<()> {
+        self.ready()?;
+        let (old, mut meta) = list(&self.dir)?;
+        let or = |words: &str, default: &str| match words.trim() {
+            "" => default.to_owned(),
+            words => words.to_owned(),
+        };
+        meta["title"] = or(title, "Untitled").into();
+        meta["author"] = or(author, "Anonymous").into();
+        self.write_list(&old, &meta, &mut |_| Ok(()))?;
+        self.meta = meta;
+        self.refresh();
+        Ok(())
+    }
     // The words of the story, without its other pages.
     pub fn words(&self) -> usize {
         let story = self.entries.iter().filter(|e| e.story);

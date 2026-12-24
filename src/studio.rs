@@ -11,7 +11,7 @@ pub const LIST: f32 = 236.;
 
 pub struct OpenBook {
     pub owner: BookId,
-    dir: PathBuf,
+    pub dir: PathBuf,
     pub folder: String,
     pub book: Book,
     // The chapter on the page. Empty in a book without chapters.

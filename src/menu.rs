@@ -110,6 +110,9 @@ impl App {
                 if writing && (self.book.is_none() || self.failed.is_some()) {
                     all.push(item("Save &as…", "Ctrl+Shift+S", Msg::SaveAs));
                 }
+                if self.may_detail() {
+                    all.push(item("&Title and author…", "", Msg::Details));
+                }
                 if page {
                     all.push(item("← &Bookshelf", "", Msg::Shelf));
                 } else if self.settings_dir.is_some() {

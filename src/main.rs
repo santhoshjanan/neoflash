@@ -20,6 +20,7 @@ use theme::palette;
 mod typography;
 use arrange::{Drag, Naming};
 use document::Document;
+mod details;
 use editor::Editor;
 use history::History;
 use iced::widget::{
@@ -150,6 +151,10 @@ enum Msg {
     Maximize,
     Shortcuts,
     About,
+    // The book's title and author, and what is typed for them.
+    Details,
+    Typed(usize, String),
+    DetailsDone,
     // Paper or Night.
     Night(bool),
     // Shows the chapter list and goes to it.
@@ -574,6 +579,7 @@ impl App {
             msg,
             Msg::Edit(_)
                 | Msg::Title(_)
+                | Msg::Typed(..)
                 | Msg::Composing(_)
                 | Msg::Over(..)
                 | Msg::Out(_)
@@ -771,6 +777,12 @@ impl App {
                 self.ask = Some(Ask::About);
                 self.focus = Some(0);
             }
+            Msg::Details => self.ask_details(),
+            Msg::Typed(at, words) => {
+                self.type_field(at, words);
+                return Task::none();
+            }
+            Msg::DetailsDone => self.save_details(),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,

@@ -89,8 +89,15 @@ Decided while building, as the writer asked on 2026-12-24 to continue without ap
 
 **Rules** NEO puts title, subtitle and author on a title page above the first chapter. The new book shows "Untitled" on the Bookshelf until it is named. Where the title is typed, and its label, is shown to the writer as a drawing before this task starts.
 
-- [ ] Failing tests: `a_title_is_saved_to_book_json_and_shown_on_the_bookshelf`, `a_malayalam_title_survives_a_restart`, `unknown_keys_in_book_json_are_kept`.
-- [ ] Implement, run `./check.ps1`, commit.
+- [x] Failing tests: `a_title_is_saved_to_book_json_and_shown_on_the_bookshelf`, `a_malayalam_title_survives_a_restart`, `unknown_keys_in_book_json_are_kept`.
+- [x] Implement, run `./check.ps1`, commit.
+
+Decided while building, in place of the drawing, as the writer asked on 2026-12-24 to continue without approvals:
+
+- File → "Title and author…" opens a small window over the page with two fields, "Title" and "Author", and "Cancel" and "Done". NEO's inline title page and the subtitle are not made.
+- It works for every book that can be written, imported copies too.
+- An empty field is stored as NEO's default, "Untitled" or "Anonymous".
+- A book that cannot be made is now reported under "The book was not made", not "This book can’t be opened".
 
 ### Task 25: First-run setup
 
