@@ -17,7 +17,7 @@ fn entries(dir: &Path) -> Vec<String> {
         .collect()
 }
 #[cfg(windows)]
-fn junction(link: &Path, target: &Path) {
+pub fn junction(link: &Path, target: &Path) {
     let done = std::process::Command::new("cmd")
         .args(["/c", "mklink", "/J"])
         .args([link, target])

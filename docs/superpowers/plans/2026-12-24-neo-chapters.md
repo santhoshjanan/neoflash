@@ -163,13 +163,14 @@ pub struct Protected;
 
 ```rust
 pub struct Entry { pub id: String, pub name: String, pub title: String, pub opening: String, pub story: bool, pub words: usize }
-pub enum Reason { Unmarked, Script, DamagedList, Unreadable, Unsupported }
+pub enum Reason { Unmarked, Script, DamagedList, Unreadable, Unsupported, Contents }
 pub struct Book { pub title: String, pub entries: Vec<Entry>, /* folder, book.json as read, each file as read */ }
 pub enum Saved { Done, KeptBoth { other: String } }
 impl Book {
     pub fn open(copy: &Path, folder: &str) -> io::Result<Book>;
-    pub fn start(&self) -> (String, usize, usize);              // entry, paragraph and UTF-16 offset for Chapter::place
-    pub fn chapter(&self, id: &str) -> Result<Chapter, (Reason, String)>;  // String is its text for reading
+    pub fn start(&self) -> Option<(String, usize, usize)>;      // entry, paragraph and UTF-16 offset for Chapter::place
+    pub fn expect(&mut self, id: &str, html: &str);             // what a recovered draft was based on
+    pub fn chapter(&mut self, id: &str) -> Result<Chapter, (Reason, String)>;  // String is its text for reading
     pub fn save(&mut self, id: &str, html: &str) -> io::Result<Saved>;
 }
 ```
@@ -183,7 +184,7 @@ impl Book {
 
 `book.json` is read again just before it is changed. Only the needed fields change. The previous file becomes `book.json.bak`, as in NEO (`main.js` 1016). If it cannot be read, or came from a spare, the book is Reading only. N3 Part 1 writes `book.json` in no other case, so NEO's word counts, daily counts and last position are left alone.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 | Test | Asserts |
 |---|---|
@@ -198,9 +199,9 @@ impl Book {
 | `cloud_only_and_linked_chapters_are_refused` | Uses the plain-value decision from N2. |
 | `the_book_opens_where_neo_left_it` | `lastPosition` with a Malayalam and an emoji offset, one that is out of range, and one for a missing chapter. |
 
-- [ ] **Step 2: Run them.** `cargo test --release --locked chapters::`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Enable `arbitrary_precision`. Expected: all pass, then `./check.ps1` passes.
-- [ ] **Step 4: Commit** "Save chapters inside working copies".
+- [x] **Step 2: Run them.** `cargo test --release --locked chapters::`. Expected: FAIL.
+- [x] **Step 3: Implement.** Enable `arbitrary_precision`. Expected: all pass, then `./check.ps1` passes.
+- [x] **Step 4: Commit** "Save chapters inside working copies".
 
 ### Task 4: Edit styled text
 

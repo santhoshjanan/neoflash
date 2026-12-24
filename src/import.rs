@@ -198,7 +198,7 @@ fn go_on(cancel: &AtomicBool) -> io::Result<()> {
     }
 }
 // Antivirus and sync programs can hold new files for a moment on Windows.
-fn held(step: impl Fn() -> io::Result<()>) -> io::Result<()> {
+pub fn held(step: impl Fn() -> io::Result<()>) -> io::Result<()> {
     let mut wait = 5;
     loop {
         match step() {

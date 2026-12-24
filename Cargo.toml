@@ -9,7 +9,7 @@ rfd = "0.15"
 tempfile = "3"
 unicode-segmentation = "1.12"
 unicode-script = "0.5"
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 
 [profile.release]
 strip = true

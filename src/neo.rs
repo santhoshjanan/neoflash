@@ -62,7 +62,7 @@ fn json(dir: &Path, name: &str) -> Option<Value> {
     })
 }
 // One plain name, so nothing in a library can point outside it.
-fn inside(name: &str) -> bool {
+pub fn inside(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', ':', '\0'])
 }
 fn strings(value: &Value) -> Vec<String> {
@@ -73,7 +73,7 @@ fn trimmed(value: &Value) -> Option<String> {
     let text = value.as_str()?.trim();
     (!text.is_empty()).then(|| text.to_owned())
 }
-fn book(dir: &Path, folder: &str) -> Option<Value> {
+pub fn book(dir: &Path, folder: &str) -> Option<Value> {
     if !inside(folder) {
         return None;
     }
@@ -87,7 +87,7 @@ fn book(dir: &Path, folder: &str) -> Option<Value> {
         Some(serde_json::json!({ "chapterOrder": order }))
     })
 }
-fn title(meta: &Value) -> String {
+pub fn title(meta: &Value) -> String {
     trimmed(&meta["title"]).unwrap_or_else(|| "Untitled".into())
 }
 
@@ -163,7 +163,7 @@ pub fn read_book(dir: &Path, folder: &str) -> io::Result<Reading> {
     })
 }
 
-fn kind<'a>(meta: &'a Value, order: &[String], id: &str) -> &'a str {
+fn kind(meta: &Value, order: &[String], id: &str) -> &'static str {
     let name = match meta["chapterKinds"][id].as_str().unwrap_or_default() {
         "copyright" => "Copyright",
         "dedication" => "Dedication",
@@ -193,16 +193,26 @@ fn kind<'a>(meta: &'a Value, order: &[String], id: &str) -> &'a str {
         "Chapter"
     }
 }
-// Each chapter's ID with its name as NEO shows it.
-fn headings(meta: &Value) -> Vec<(String, String)> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Heading {
+    pub id: String,
+    // As NEO's list of kinds has it, and empty for an unnumbered chapter.
+    pub kind: &'static str,
+    pub name: String,
+    pub title: String,
+}
+// Each chapter in order, named and numbered as in NEO.
+pub fn chapters(meta: &Value) -> Vec<Heading> {
     let order = strings(&meta["chapterOrder"]);
     let (mut chapters, mut parts) = (0, 0);
     order
         .iter()
         .map(|id| {
-            let title = trimmed(&meta["chapterTitles"][id]);
-            let name = match kind(meta, &order, id) {
-                "" => return (id.clone(), title.unwrap_or_else(|| "Untitled".into())),
+            let kind = kind(meta, &order, id);
+            let mut title = trimmed(&meta["chapterTitles"][id]).unwrap_or_default();
+            let name = match kind {
+                "" if title.is_empty() => "Untitled".into(),
+                "" => std::mem::take(&mut title),
                 "Chapter" => {
                     chapters += 1;
                     format!("Chapter {chapters}")
@@ -216,13 +226,27 @@ fn headings(meta: &Value) -> Vec<(String, String)> {
                 }
                 name => name.to_owned(),
             };
-            let name = match title {
-                Some(title) => format!("{name} — {title}"),
-                None => name,
-            };
-            (id.clone(), name)
+            Heading {
+                id: id.clone(),
+                kind,
+                name,
+                title,
+            }
         })
         .collect()
+}
+// Each chapter's ID with its name and title in one line.
+pub fn headings(meta: &Value) -> Vec<(String, String)> {
+    let all = chapters(meta).into_iter();
+    all.map(|h| {
+        let name = if h.title.is_empty() {
+            h.name
+        } else {
+            format!("{} — {}", h.name, h.title)
+        };
+        (h.id, name)
+    })
+    .collect()
 }
 fn roman(mut n: usize) -> String {
     let mut out = String::new();

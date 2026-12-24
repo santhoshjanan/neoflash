@@ -1,4 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+#[allow(dead_code)]
+mod chapters;
 mod document;
 mod editor;
 mod import;
