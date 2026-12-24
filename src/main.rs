@@ -1,0 +1,511 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod document;
+mod editor;
+mod recovery;
+mod typography;
+use document::Document;
+use editor::Editor;
+use iced::widget::{
+    button, column, container, operation, pick_list, row, space, text, text_editor,
+};
+use iced::{Background, Color, Element, Fill, Font, Task, Theme, color, keyboard, window};
+use recovery::Recovery;
+use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
+use std::{
+    io,
+    path::Path,
+    time::{Duration, Instant},
+};
+use typography::{ENGLISH, INDIC, SIZES};
+
+const SAMPLE: &str = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.\nജനാലയ്ക്കപ്പുറം ഇരുട്ട് പരന്നുകിടന്നു.\n\nShe opened the letter and read, “പ്രിയപ്പെട്ട മേരി,”\n\n“നീ എന്നെ ഓർക്കുന്നുണ്ടോ?”\n\nകേരളം   സ്വാതന്ത്ര്യം   ക്ഷ   ജ്ഞ   ൺ ൻ ർ ൽ ൾ ൿ";
+const INK: Color = color!(0x292a28);
+const WINE: Color = color!(0x863f44);
+const PAPER: Color = color!(0xfffdf7);
+const MUTED: Color = color!(0x696860);
+const DESK: Color = color!(0xefede6);
+
+fn draft_style(_: &Theme, _: text_editor::Status) -> text_editor::Style {
+    text_editor::Style {
+        background: PAPER.into(),
+        border: Default::default(),
+        placeholder: color!(0x97958e),
+        value: INK,
+        selection: color!(0xead0c9),
+    }
+}
+fn main() -> iced::Result {
+    application().run()
+}
+
+fn application() -> iced::Application<impl iced::Program<State = App, Message = Msg, Theme = Theme>>
+{
+    iced::application(App::boot, App::update, App::view)
+        .title("NeoFlash  /  Writing studio")
+        .font(include_bytes!("../assets/Rachana-Regular.ttf").as_slice())
+        .theme(|_: &App| Theme::Light)
+        .window(window::Settings {
+            size: iced::Size::new(1050., 780.),
+            min_size: Some(iced::Size::new(780., 480.)),
+            exit_on_close_request: false,
+            ..Default::default()
+        })
+        .centered()
+        .subscription(|_| window::close_requests().map(|_| Msg::Close))
+}
+
+#[derive(Clone, Debug)]
+enum Msg {
+    Wake,
+    New,
+    Open,
+    Save,
+    SaveAs,
+    Close,
+    Sample,
+    Undo,
+    Redo,
+    Edit(text_editor::Action),
+    Font(&'static str),
+    Size(u16),
+    IndicSize(u16),
+    Indic(&'static str),
+    ToggleFonts,
+}
+struct App {
+    doc: Document,
+    editor: Editor,
+    dirty: bool,
+    store: Option<Recovery>,
+    due: Option<Instant>,
+    limit: Option<Instant>,
+    timer_running: bool,
+    notice: Option<&'static str>,
+    indic: &'static str,
+    show_fonts: bool,
+    settings_dir: Option<std::path::PathBuf>,
+    font: &'static str,
+    size: u16,
+    indic_size: u16,
+}
+impl Default for App {
+    fn default() -> Self {
+        Self {
+            doc: Document::default(),
+            editor: Editor::default(),
+            dirty: false,
+            store: None,
+            due: None,
+            limit: None,
+            timer_running: false,
+            notice: None,
+            font: ENGLISH[0],
+            indic: INDIC[0],
+            show_fonts: true,
+            settings_dir: None,
+            size: 22,
+            indic_size: 28,
+        }
+    }
+}
+fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
+    if key.modifiers.command()
+        && !key.modifiers.alt()
+        && matches!(key.status, text_editor::Status::Focused { .. })
+        && let keyboard::Key::Character(c) = &key.key
+    {
+        let shift = key.modifiers.shift();
+        let msg = match c.as_str() {
+            "z" if shift => Msg::Redo,
+            "z" => Msg::Undo,
+            "y" => Msg::Redo,
+            "s" if shift => Msg::SaveAs,
+            "s" => Msg::Save,
+            "n" => Msg::New,
+            "o" => Msg::Open,
+            _ => return text_editor::Binding::from_key_press(key),
+        };
+        return Some(text_editor::Binding::Custom(msg));
+    }
+    text_editor::Binding::from_key_press(key)
+}
+
+impl App {
+    fn boot() -> (Self, Task<Msg>) {
+        let app = if cfg!(test) {
+            Self::default()
+        } else {
+            recovery::directory()
+                .and_then(|dir| Self::resume(&dir))
+                .unwrap_or_else(|error| {
+                    MessageDialog::new()
+                        .set_title("Recovery unavailable")
+                        .set_description(format!("{error}\nSave manually in this window."))
+                        .show();
+                    Self {
+                        notice: Some("Manual save only"),
+                        ..Self::default()
+                    }
+                })
+        };
+        (app, operation::focus("draft"))
+    }
+    fn resume(dir: &Path) -> io::Result<Self> {
+        let store = Recovery::acquire(dir)?;
+        let mut app = Self::default();
+        if let Some((text, line, column)) = store.read()? {
+            app.editor = Editor::new(&text);
+            let mut cursor = app.editor.content.cursor();
+            cursor.position = text_editor::Position { line, column };
+            app.editor.content.move_to(cursor);
+            app.dirty = true;
+            app.notice = Some("Recovered draft");
+        }
+        if let Ok(data) = std::fs::read_to_string(dir.join("typography.cfg")) {
+            (app.font, app.indic, app.size, app.indic_size) = typography::decode(&data);
+        }
+        app.settings_dir = Some(dir.to_owned());
+        app.store = Some(store);
+        Ok(app)
+    }
+    fn status(&self) -> &'static str {
+        if let Some(msg) = self.notice {
+            msg
+        } else if self.dirty {
+            "Unsaved changes"
+        } else if self.doc.path.is_some() {
+            "Saved"
+        } else {
+            "New draft"
+        }
+    }
+    fn clear_checkpoint(&mut self) {
+        self.limit = None;
+        self.due = None;
+        self.notice = match &self.store {
+            None => Some("Manual save only"),
+            Some(store) if store.clear().is_err() => Some("Old recovery copy remains"),
+            _ => None,
+        };
+    }
+    // At most one sleeping timer. Later edits move its deadline without
+    // polling the event loop or creating a new thread for every keypress.
+    fn arm(&mut self, now: Instant) -> Task<Msg> {
+        if let Some(due) = self.due
+            && !self.timer_running
+        {
+            self.timer_running = true;
+            let delay = due.saturating_duration_since(now);
+            return Task::perform(
+                async move {
+                    let (send, recv) = iced::futures::channel::oneshot::channel();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(delay);
+                        let _ = send.send(());
+                    });
+                    let _ = recv.await;
+                },
+                |()| Msg::Wake,
+            );
+        }
+        Task::none()
+    }
+    fn changed(&mut self) -> Task<Msg> {
+        self.dirty = self.editor.text() != self.doc.text;
+        if !self.dirty {
+            self.clear_checkpoint();
+            return Task::none();
+        }
+        if self.store.is_none() {
+            return Task::none();
+        }
+        self.notice = None;
+        let now = Instant::now();
+        let limit = *self.limit.get_or_insert(now + Duration::from_secs(10));
+        self.due = Some(limit.min(now + Duration::from_secs(2)));
+        self.arm(now)
+    }
+    fn tick(&mut self, now: Instant) -> Task<Msg> {
+        self.timer_running = false;
+        if self.due.is_some_and(|due| now >= due) {
+            self.flush();
+        }
+        self.arm(now)
+    }
+    // A failed file save still leaves a recoverable copy outside the book.
+    fn flush(&mut self) -> bool {
+        self.limit = None;
+        self.due = None;
+        if !self.dirty {
+            return true;
+        }
+        let Some(store) = &self.store else {
+            return false;
+        };
+        let text = self.editor.text();
+        let p = self.editor.content.cursor().position;
+        let protected = store.write(&text, p.line, p.column).is_ok();
+        if let Some(path) = self.doc.path.clone() {
+            if self.doc.save(&path, &text).is_ok() {
+                self.dirty = false;
+                self.clear_checkpoint();
+                return true;
+            }
+            self.notice = Some(if protected {
+                "File not saved · Save as"
+            } else {
+                "Save failed · Save as"
+            });
+        } else {
+            self.notice = Some(if protected {
+                "Draft saved locally"
+            } else {
+                "Recovery failed · Save as"
+            });
+        }
+        protected
+    }
+    fn confirm_discard() -> bool {
+        MessageDialog::new()
+            .set_title("Unsaved changes")
+            .set_description(
+                "Discard changes to this draft? Choose No to keep editing and save first.",
+            )
+            .set_buttons(MessageButtons::YesNo)
+            .show()
+            == MessageDialogResult::Yes
+    }
+    fn file(
+        &mut self,
+        msg: Msg,
+        choose: impl FnOnce(bool) -> Option<std::path::PathBuf>,
+    ) -> std::io::Result<()> {
+        if matches!(msg, Msg::Open) {
+            if let Some(path) = choose(true) {
+                let doc = Document::open(&path)?;
+                self.editor = Editor::new(&doc.text);
+                self.doc = doc;
+                self.dirty = false;
+                self.clear_checkpoint();
+            }
+        } else {
+            let path = if matches!(msg, Msg::Save) {
+                self.doc.path.clone()
+            } else {
+                None
+            };
+            if let Some(path) = path.or_else(|| choose(false)) {
+                self.doc.save(&path, &self.editor.text())?;
+                self.dirty = false;
+                self.clear_checkpoint();
+            }
+        }
+        Ok(())
+    }
+    fn update(&mut self, msg: Msg) -> Task<Msg> {
+        self.update_with_confirmation(msg, Self::confirm_discard)
+    }
+    fn update_with_confirmation(&mut self, msg: Msg, confirm: impl FnOnce() -> bool) -> Task<Msg> {
+        if matches!(msg, Msg::Close) && self.dirty && self.store.is_some() {
+            if self.flush() {
+                return iced::exit();
+            }
+            return operation::focus("draft");
+        }
+        if matches!(msg, Msg::New | Msg::Sample | Msg::Open | Msg::Close)
+            && self.dirty
+            && !confirm()
+        {
+            return operation::focus("draft");
+        }
+        match msg {
+            Msg::Wake => return self.tick(Instant::now()),
+            Msg::Close => return iced::exit(),
+            Msg::New | Msg::Sample => {
+                self.clear_checkpoint();
+                self.doc = Document::default();
+                self.editor = Editor::new(if matches!(msg, Msg::Sample) {
+                    SAMPLE
+                } else {
+                    ""
+                });
+            }
+            Msg::Open | Msg::Save | Msg::SaveAs => {
+                if let Err(e) = self.file(msg.clone(), |open| {
+                    let dialog = FileDialog::new().add_filter("UTF-8 text", &["txt"]);
+                    if open {
+                        dialog.pick_file()
+                    } else {
+                        dialog.set_file_name("Untitled.txt").save_file()
+                    }
+                }) {
+                    MessageDialog::new()
+                        .set_title("Draft unchanged")
+                        .set_description(format!("{e}\n\nFor Save As, choose a new filename."))
+                        .show();
+                }
+            }
+            Msg::Edit(a) => {
+                let editing = a.is_edit();
+                self.editor.apply(a);
+                if editing {
+                    return self.changed();
+                }
+                return Task::none();
+            }
+            Msg::Undo => self.editor.undo(),
+            Msg::Redo => self.editor.redo(),
+            Msg::Font(f) => self.font = f,
+            Msg::Indic(f) => self.indic = f,
+            Msg::ToggleFonts => self.show_fonts = !self.show_fonts,
+            Msg::Size(s) => self.size = s,
+            Msg::IndicSize(s) => self.indic_size = s,
+        }
+        if matches!(
+            msg,
+            Msg::Font(_) | Msg::Indic(_) | Msg::Size(_) | Msg::IndicSize(_)
+        ) && let Some(dir) = &self.settings_dir
+            && typography::save(dir, self.font, self.indic, self.size, self.indic_size).is_err()
+        {
+            self.notice = Some("Font settings not saved");
+        }
+        if matches!(msg, Msg::Undo | Msg::Redo | Msg::Sample | Msg::New) {
+            return Task::batch([self.changed(), operation::focus("draft")]);
+        }
+        operation::focus("draft")
+    }
+    fn view(&self) -> Element<'_, Msg> {
+        let name = self
+            .doc
+            .path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or("Untitled");
+        let status = self.status();
+        let control = |label: &'static str, msg: Option<Msg>| {
+            button(text(label).size(14))
+                .padding([7, 9])
+                .style(button::text)
+                .on_press_maybe(msg)
+        };
+        let top = row![
+            text("NeoFlash")
+                .font(Font::with_name("Georgia"))
+                .size(24)
+                .color(WINE),
+            space().width(12),
+            control("New", Some(Msg::New)),
+            control("Open", Some(Msg::Open)),
+            control("Save as", Some(Msg::SaveAs)),
+            button(text("Save").size(14))
+                .padding([7, 18])
+                .on_press(Msg::Save)
+                .style(|theme, status| button::Style {
+                    background: Some(Background::Color(if status == button::Status::Hovered {
+                        color!(0x693036)
+                    } else {
+                        WINE
+                    })),
+                    text_color: Color::WHITE,
+                    ..button::primary(theme, status)
+                }),
+            space().width(Fill),
+            control("Undo", self.editor.can_undo().then_some(Msg::Undo)),
+            control("Redo", self.editor.can_redo().then_some(Msg::Redo)),
+            control(
+                if self.show_fonts {
+                    "Hide fonts"
+                } else {
+                    "Fonts"
+                },
+                Some(Msg::ToggleFonts)
+            )
+        ]
+        .align_y(iced::Center)
+        .spacing(4)
+        .padding([14, 22]);
+        let fonts = self.show_fonts.then(|| {
+            let label = |name: &'static str| text(name).color(MUTED).size(13);
+            let controls = row![
+                label("English"),
+                pick_list(ENGLISH, Some(self.font), Msg::Font)
+                    .text_size(14)
+                    .padding(6),
+                pick_list(SIZES, Some(self.size), Msg::Size)
+                    .text_size(14)
+                    .padding(6),
+                space().width(12),
+                label("Indic"),
+                pick_list(INDIC, Some(self.indic), Msg::Indic)
+                    .text_size(14)
+                    .padding(6),
+                pick_list(SIZES, Some(self.indic_size), Msg::IndicSize)
+                    .text_size(14)
+                    .padding(6)
+            ]
+            .spacing(9)
+            .align_y(iced::Center);
+            container(controls)
+                .center_x(Fill)
+                .padding([7, 10])
+                .style(|_| container::background(DESK))
+        });
+        let draft = text_editor(&self.editor.content)
+            .id("draft")
+            .on_action(Msg::Edit)
+            .key_binding(binding)
+            .height(Fill)
+            .font(Font::with_name(self.font))
+            .size(f32::from(self.size))
+            .line_height(typography::line_height(self.size, self.indic_size))
+            .padding(0)
+            .placeholder("Begin writing…")
+            .style(draft_style)
+            .highlight_with::<typography::Indic>((self.indic, self.indic_size), typography::format);
+        let paper = container(draft)
+            .width(Fill)
+            .max_width(810)
+            .padding([54, 64])
+            .style(|_| container::Style {
+                background: Some(PAPER.into()),
+                border: iced::border::color(color!(0xdedbd2)).width(1).rounded(4),
+                ..Default::default()
+            });
+        let words = self.editor.words;
+        let bottom = row![
+            text(name).size(14).color(INK),
+            text("·").color(MUTED),
+            text(status)
+                .size(13)
+                .color(if self.dirty { WINE } else { MUTED }),
+            space().width(Fill),
+            control("Try bilingual sample", Some(Msg::Sample)),
+            text("·").color(MUTED),
+            text(format!(
+                "{words} {}",
+                if words == 1 { "word" } else { "words" }
+            ))
+            .size(14)
+            .color(INK),
+            text("UTF-8").size(12).color(MUTED)
+        ]
+        .spacing(12)
+        .align_y(iced::Center)
+        .padding([6, 24]);
+        column![
+            container(top).style(|_| container::background(PAPER)),
+            fonts,
+            container(paper)
+                .padding([12, 30])
+                .center_x(Fill)
+                .height(Fill)
+                .style(|_| container::background(DESK)),
+            container(bottom).style(|_| container::background(PAPER))
+        ]
+        .into()
+    }
+}
+#[cfg(test)]
+#[path = "main_tests.rs"]
+mod tests;

@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NeoFlash · Design study</title>
+<style>
+@font-face{font-family:Rachana;src:url(../../assets/Rachana-Regular.ttf)}
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--gold:#e4be80;--muted:#bbb9b1;--line:#4c4a45;--paper:#fcf9f1;--ink:#28251f;--latin:Georgia;--indic:Rachana;--en:21px;--ml:28px}
+body{margin:0;background:#1b1c1b;color:#f6f1e7;font:16px/1.45 "Segoe UI",sans-serif}
+h1,h2,p{margin:0}h1,h2{font:normal 38px/1.2 Georgia;letter-spacing:-1px}h1+p{margin:10px 0 26px;color:var(--muted)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:9px 13px;border-radius:5px}button:hover{background:#ffffff0c;color:var(--gold)}button:focus-visible,select:focus,input:focus{outline:2px solid var(--gold);outline-offset:2px}
+.primary{font-weight:600;background:var(--gold);color:#221f18;padding:11px 24px}.primary:hover{background:#f0d19b;color:#181817}
+small,.soft{font-size:14px;color:var(--muted)} .soft{margin-left:6px;font-weight:400}
+.setup{min-height:100vh;display:grid;place-items:center;padding:40px}
+.spread{display:grid;grid-template-columns: minmax(255px,357px) minmax(380px,438px);gap:clamp(50px,8vw,108px);align-items:center;max-width:100%}
+.cover{width:100%;box-shadow:1px 3px #b8b29e,2px 5px #8c8775,3px 8px #0e2c28,7px 22px 35px #0006;border-radius:4px 2px 2px 4px}
+label,.label{display:block;font-size:15px;font-weight:600;margin:18px 0 8px}
+input,select{display:block;background:#262725;border:1px solid #565650;width:100%;border-radius:5px;padding:10px 13px}input::placeholder{color:#aaa9a2}
+.choice{display:flex;align-items:center;gap:14px;text-align:left;width:100%;border:1px solid var(--line);margin-bottom:10px;padding:13px 16px}
+.choice strong,.choice small{display:block}.choice strong{font-weight:600}.choice:before{content:'';width:14px;height:14px;border:1px solid #aaa;border-radius:50%}
+.choice[aria-pressed=true]{background:#302d25;border-color:#c5a16a}.choice[aria-pressed=true]:before{background:var(--gold);box-shadow:inset 0 0 0 3px #302d25;border-color:var(--gold)}
+.actions,header,footer,.between{display:flex;align-items:center;justify-content:space-between;gap:8px}.actions{margin-top:27px}.actions>button:first-child{margin-left:-12px;color:var(--muted)}
+#looks .spread{grid-template-columns:minmax(330px,385px) minmax(380px,480px);gap:6vw}
+.pair{display:grid;grid-template-columns:1fr 86px;gap:10px}
+.page{background:var(--paper);color:var(--ink);font:var(--en)/1.65 var(--latin),serif;box-shadow:0 12px 38px #0003;border-radius:2px}
+.page p+p{text-indent:1.6em}.page span:lang(ml){font:var(--ml)/1.25 var(--indic)}
+.chapter{text-align:center;font:normal 34px/1.3 Georgia;letter-spacing:-.6px;margin:0 0 36px}
+.num{text-align:center;font:15px Georgia;letter-spacing:3px;color:#795d33;margin-bottom:14px}
+#preview{min-height:530px;padding:70px 42px 46px;display:flex;flex-direction:column;justify-content:center}
+.initial .opening:first-letter{float:left;font-size:3.35em;line-height:.86;margin:.09em .084em 0 0;color:#5c472a}
+#studio{min-height:100vh;padding:64px 0 58px}header,footer{position:fixed;width:100%;background:#1b1c1b;color:#d4d2c9;font-size:14px;z-index:2;padding:0 22px;transition:opacity .18s}header{top:0;height:60px}footer{bottom:0;height:50px}
+.center{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}header .center{font:18px Georgia}footer .active{color:var(--gold);border-bottom:2px solid var(--gold);border-radius:0}
+#sheet{width:min(750px,calc(100% - 50px));margin:auto;padding:clamp(50px,9vh,86px) clamp(36px,7vw,84px);min-height:calc(100vh - 122px)}
+#bodytext:focus{outline:none}.saved{color:#c5c5ba;font-variant-numeric:tabular-nums;margin-left:auto} .saved b{color:#a4c5a1;font-weight:400}
+.writing header,.writing footer nav,.writing footer button{opacity:0}.writing header:is(:hover,:focus-within),.writing footer:is(:hover,:focus-within) :is(nav,button){opacity:1}
+
+#outline{padding:30px 0}#outline p{border-bottom:1px solid #cec8ba;padding:16px 0;text-indent:0}
+@media(max-width:820px){.setup{padding:32px 24px}.spread,#looks .spread{grid-template-columns:1fr;gap:26px;max-width:470px}.cover{display:none}#preview{min-height:320px;padding:32px}footer .center{position:static;transform:none}button{padding:8px}.saved{font-size:13px}}
+@media(max-height:675px){.setup{padding:18px 22px}h1{font-size:31px}h1+p{margin:7px 0 13px}label,.label{margin-top:11px!important}.actions{margin-top:14px}.choice{padding:10px 14px}#preview{padding:32px;min-height:380px}}
+@media(max-width:630px){header .center{display:none}footer{padding:4px;flex-wrap:wrap;height:auto}footer .center{order:3;width:100%;text-align:center}#studio{padding-bottom:100px}#sheet{width:100%;padding:35px 22px}.chapter{font-size:28px}}
+.indicText{font:var(--ml)/1.35 var(--indic)}#studio header .center{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Georgia,Rachana,serif}</style><link rel="stylesheet" href="shelf.css">
+<main id="welcome" class="setup"><div class="spread"><img class="cover" src="cover.svg" alt=""><section>
+<h1>Welcome to NeoFlash</h1><p>Set up your writing space. You can change these choices later.</p>
+<label for="author">Author name</label><input id="author" placeholder="Anonymous" autocomplete="off">
+<label for="pen">Pen name <span class="soft">Optional · used on title pages</span></label><input id="pen" autocomplete="off">
+<div class="label" style="margin-top:26px">How do you like to begin a book?</div>
+<button class="choice" aria-pressed="true" onclick="choose(false)"><span><strong>Explorer</strong><small>Start with a blank page and see where it goes.</small></span></button>
+<button class="choice" aria-pressed="false" onclick="choose(true)"><span><strong>Architect</strong><small>Open the outline and plan the story first.</small></span></button>
+<div class="actions"><button onclick="go('studio')">Skip setup</button><button class="primary" onclick="go('looks')">Continue &nbsp; →</button></div>
+</section></div></main>
+<main id="looks" class="setup" hidden><div class="spread"><section><h1>Make the page yours</h1><p>See how both scripts read on the same page.</p>
+<label for="latin">English</label><div class="pair"><select id="latin"><option>Georgia</option><option>Times New Roman</option><option>Segoe UI</option></select><select id="en" aria-label="English size"></select></div>
+<label for="indic">Indic</label><div class="pair"><select id="indic"><option>Rachana</option><option>Nirmala UI</option></select><select id="ml" aria-label="Indic size"></select></div>
+<label for="cap">Drop cap</label><select id="cap"><option>Literary</option><option>None</option></select>
+<div class="actions"><button id="back" onclick="go(returnTo)">← &nbsp; Back</button><button class="primary" id="start" onclick="go('studio')">Start writing</button></div>
+</section><article class="page" id="preview"></article></div></main>
+<main id="studio" hidden><header><button onclick="go('shelf')">← &nbsp; Bookshelf</button><div class="center">The Last Ferry</div><div><button onclick="go('looks')">Aa &nbsp; Typography</button><button onclick="go('welcome')" title="Replay setup">Setup</button></div></header>
+<article class="page" id="sheet"><div id="heading"><div class="num">CHAPTER ONE</div><h2 class="chapter">The Letter</h2></div>
+<div id="bodytext" contenteditable="true" spellcheck="false"><p class="opening">The last ferry left at six. By half past, the only sound on the water was the soft knock of a loose oar against the landing.</p><p>Meera turned the envelope over. Her father had written just one line on the back.</p><p><span lang="ml">“മഴ പെയ്യും മുമ്പ് നീ വീട്ടിലെത്തണം.”</span></p><p>She read it twice. He had been gone eleven years, and still he worried that she might get caught in the rain.</p><p>Across the river, a light came on.</p></div>
+<div id="outline" hidden><p>1 &nbsp; The Letter</p><p>2 &nbsp; Across the River</p><p>3 &nbsp; The House on the Hill</p></div><div id="scratch" hidden></div>
+</article>
+<footer><span></span><nav class="center"></nav><div class="saved"><b>✓</b> <span id="state">Saved</span> &nbsp; · &nbsp; <span id="count"></span></div></footer></main>
+<main id="shelf" hidden><div class="between"><h1>Bookshelf</h1>
+<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" id="query" placeholder="Find a book" aria-label="Find a book"></div>
+<button class="byline" id="by" onclick="editAuthor()"></button><button class="add" onclick="createShelf()">＋ New shelf</button></div>
+<div id="racks"></div><dialog id="editItem"></dialog></main>
+<script>
+const $=id=>document.getElementById(id),nav=document.querySelector('nav'),tabs=['Manuscript','Notes','Outline','Darlings'];
+let plot=false,returnTo='welcome',tab=0,view='welcome';
+function choose(p){plot=p;tab=p?2:0;document.querySelectorAll('.choice').forEach((el,i)=>el.setAttribute('aria-pressed',p===!!i));$('start').textContent=p?'Open outline':'Start writing'}
+function go(id){
+ if(id==='looks'){returnTo=view==='studio'?'studio':'welcome';$('start').textContent=returnTo==='studio'?'Done':plot?'Open outline':'Start writing'}
+ view=id;document.querySelectorAll('main').forEach(el=>el.hidden=el.id!==id);
+ if(id==='shelf')renderShelf();
+ $('studio').classList.remove('writing');window.scrollTo(0,0);showTab(tab)
+}
+function showTab(t){tab=t;[...nav.children].forEach((e,i)=>e.classList.toggle('active',i===t));$('bodytext').hidden=t!==0;$('outline').hidden=t!==2;$('scratch').hidden=t===0||t===2;$('heading').hidden=t!==0;$('scratch').textContent=t===1?'Notes for '+document.querySelector('#studio header .center').textContent:'Passages you set aside will appear here.';count()}
+function count(){$('count').textContent=[...$('bodytext').childNodes].map(n=>n.textContent).join(' ').trim().split(/\s+/).filter(Boolean).length+' words'}
+tabs.forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=()=>showTab(i);nav.append(b)});
+for(const id of ['en','ml'])for(const n of [16,18,20,22,24,28,32,36])$(id).add(new Option(n,n,false,n===(id==='en'?22:28)));
+$('preview').innerHTML=$('heading').innerHTML+'<p class="opening">The last ferry left at six. By half past, the river had gone quiet.</p><p>Meera turned the envelope over.</p><p><span lang="ml">“മഴ പെയ്യും മുമ്പ് നീ വീട്ടിലെത്തണം.”</span></p>';
+function format(){for(const id of ['en','ml','latin','indic'])document.body.style.setProperty('--'+id,$(id).value+(id.length===2?'px':''));document.body.classList.toggle('initial',$('cap').value!=='None')}
+document.onchange=format;format();
+$('bodytext').oninput=()=>{if(current)current.content=$('bodytext').innerHTML;$('studio').classList.add('writing');$('state').textContent='Preview only';count()};
+document.onmousemove=()=>{$('studio').classList.remove('writing')};
+document.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)$('studio').classList.remove('writing')};
+</script><script src="shelf.js"></script><script>
+function editAuthor(){promptName('Writing as',author(),name=>{$('pen').value=name;renderShelf()},'Apply')}
+go(['#empty','#compact'].includes(location.hash)?'shelf':['looks','studio','shelf'].includes(location.hash.slice(1))?location.hash.slice(1):'welcome');
+if(location.hash==='#focus'){go('studio');$('studio').classList.add('writing')}
+</script></html>
+
+
+
+

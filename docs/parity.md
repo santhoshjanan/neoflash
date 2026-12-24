@@ -1,0 +1,53 @@
+# Feature parity register
+
+[Baseline and review procedure](discovery.md) · [Evidence requirements](testing.md)
+
+[Delivery process](superpowers/README.md) · [Desktop acceptance cases](superpowers/specs/2026-12-23-neoflash-design.md) · [Terminology](terminology.md)
+
+L01 includes B1–B2 for Bookshelf and automatic text links. L04 includes B3 for separate working copies. V01 expands into O1–O4 for Options and V06 into G1–G8 for Goals. B2 and the copy-only import policy are NeoFlash decisions.
+
+All rows are pending. M rows are NeoFlash enhancements. A03 tracks mobile separately. This is a feature-family inventory. Expand each row into individual cases when porting. Source names refer to app/*.js except main.js at the repository root. Test names are leads in scripts/ with .test.js or .e2e.js omitted. A related test may cover only part of a row. No row is verified by upstream tests alone.
+
+| ID | Source | Writer-visible acceptance check | Related upstream tests | State |
+|---|---|---|---|---|
+|L01|shelf|Create, rename and reorder shelves and books, reopen and check order, cover and goal progress|firstrun load|Pending|
+|L02|shelf|Duplicate, reshelve, assign pen names, bind a shelf into parts and preserve originals|tabs|Pending|
+|L03|shelf, saving, art.js (root)|Generate and reroll covers, change title and author, keep optional painted covers opt-in. [Proposed C1–C5](superpowers/specs/2026-12-23-neoflash-design.md#painted-covers--l03--proposal-for-review)|cover-text|Pending|
+|L04|main|Select, merge and move libraries, handle blocked folders and unavailable cloud files|library-folder library-move library-blocked folder-probe icloud icloud-download|Pending|
+|L05|main|Recover missing metadata and orphan chapters, keep deleted words recoverable|filesystem chapter-recovery|Pending|
+|E01|typing|One, two and three Enters create paragraph, section and chapter. Check undo and IME confirmation|typing-rules caret|Pending|
+|E02|typing-rules|Check smart quotes, dashes, ellipses, capitalization and Markdown emphasis while typing and pasting|quotes incoming-quotes dashes emphasis|Pending|
+|E03|paragraphs|Preserve poetry, flush lines, nonbreaking marks, fonts, emphasis and alignment through whole-book edits|book-align carried-align format-menu non-breaking-marks typing-style spans|Pending|
+|E04|typing-rules|Open chapters with punctuation and drop caps, verify caret placement and selection|dropcap break-words|Pending|
+|E05|nav|Reorder and renumber chapters, mark prologue and epilogue, navigate without losing position|nav-scroll|Pending|
+|E06|undo|Undo and redo across structural edits, paste and selection replacement|undo|Pending|
+|E07|find|Find, replace and navigate matches across chapters without persisting highlights|find|Pending|
+|E08|vim|Check modal navigation, insert mode, command shortcuts and alternate keyboard layouts|key-letter|Pending|
+|E09|litrpg|Create, edit and export fixed-width LitRPG boxes preserving spaces|litrpg|Pending|
+|E10|screenplay|Create scripts, tab between elements, paste, import Fountain and Final Draft and export scripts|screenplay screenplay-paste new-script script-keys|Pending|
+|N01|tabs|Move a passage to Darlings and restore it to its original location|darlings-drag|Pending|
+|N02|footnotes|Insert and renumber footnotes, resolve placeholders and review sticky notes|footnotes|Pending|
+|N03|tabs|Switch book and chapter notes, resize panes, preserve concurrent edits|notes notes-conflict tabs panes|Pending|
+|N04|cards|Paste outline lists, create loose cards, reorder scenes, undo and check ghost paragraphs|outline-paste tabs|Pending|
+|V01|options|Toggle each optional feature, restart and restore previous choices|features options|Pending|
+|V02|editor|Check themes, fonts, zoom, page widths, two-page mode, fullscreen and window restoration|pages zoom-rules fullscreen-keys window-size|Pending|
+|V03|spellcheck|Typewriter scrolling and sentence or paragraph focus follow the caret|typewriter|Pending|
+|V04|spellcheck|Run on-demand spellcheck, change dictionary and retain custom words|spellcheck custom-dictionary danish|Pending|
+|V05|undo|Read selection aloud, stop and look up selected words|look-up|Pending|
+|V06|saving, spellcheck, core|Check words, characters, goals, sprints, daily totals and paste rules across midnight|words char-count daily-words|Pending|
+|S01|saving|Autosave changed chapters only, retry failed writes and survive interrupted replacement|blocked-write double-save power-loss|Pending|
+|S02|saving|Edit from two devices, retain conflicting versions and recover stale sync copies|twodevices chapter-recovery|Pending|
+|S03|saving|Create, compare, restore, prune and delete snapshots without losing the current draft|snapshots snapshot-order snapshot-thinning snapshot-comparison snapshot-delete|Pending|
+|S04|main|Restore from daily ZIP and verify retention and unreadable-file handling|filesystem|Pending|
+|X01|find|Import DOCX, Markdown and text, detect chapters and breaks, insert chapters in an existing book|import import-chapters|Pending|
+|X02|print|Export and reopen EPUB, Word, HTML, Markdown and plain text, compare structure and notes|footnotes manuscript|Pending|
+|X03|print|Check manuscript and paperback PDF, trim sizes, margins, bookmarks, pagination and embedded fonts|print trims manuscript|Pending|
+|X04|main|Prepare timestamped PDF email draft and check fingerprint without sending|email-draft|Pending|
+|A01|menu|Exercise translated menus, keyboard reference, accessibility, first run and release notes|whats-new window-icon|Pending|
+|A02|main|Check installer, portable and AppImage update behavior in disposable environments|updater-appimage updater-portable|Pending|
+|A03|core|Track mobile Pocket behavior separately for later scope review|pocket pocket-page pocket-keyboard-room|Pending|
+|M01|typing|Confirm or cancel Malayalam composition, edit surrounding text and undo exactly once|—|Pending|
+|M02|editor|Verify fallback, conjuncts, chillus, mixed-script wrapping, selection and hit testing|—|Pending|
+|M03|print|Compare Malayalam after save, reopen and export, including chapter openings|—|Pending|
+
+For each verified case link the Rust test, manual evidence where needed, platform, NeoFlash revision and upstream revision. Record deliberate improvements with the original behavior and reason for the difference. Reopen affected cases when upstream changes.

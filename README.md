@@ -1,0 +1,39 @@
+# NeoFlash
+
+[Delivery process](docs/superpowers/README.md) · [Desktop design](docs/superpowers/specs/2026-12-23-neoflash-design.md) · [Implementation plan](docs/superpowers/plans/2026-12-23-neoflash.md) · [Terminology](docs/terminology.md)
+
+A native Windows writing prototype for English and Malayalam. Rust, Iced 0.14, cosmic-text and the tiny-skia software renderer. No embedded browser.
+
+![Windows writing sample](docs/preview.png)
+
+## Try it
+
+Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **Try bilingual sample** to create a disposable draft. Select the English and Indic fonts independently. Use **Hide fonts** for a quieter writing surface. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
+
+## Typography in 0.4.0
+
+New profiles start at Georgia 22 and Rachana 28. Older profiles keep the previous shared size for both scripts until changed. Pick a size next to each font. Both scripts share a baseline and the larger setting determines line spacing throughout the draft. Compare the preview above with [Nirmala UI at the same size](docs/nirmala.png). Rachana appears smaller at equal sizes. The Indic choice applies to Malayalam, Tamil, Telugu, Kannada, Devanagari, Gujarati, Bengali, Gurmukhi, Odia and Sinhala clusters. Choose a font with the glyphs you need. Rachana is designed for Malayalam. Other scripts may use system fallback. Remaining text uses the English base font.
+
+The executable embeds unmodified [Rachana Regular from Swathanthra Malayalam Computing](https://smc.org.in/fonts/rachana/) under the SIL Open Font License 1.1. Keep [the upstream license and attribution](assets/Rachana-License.txt) with distributed builds. The other typefaces use locally installed fonts.
+
+Ctrl+N starts a draft, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves a copy under a new name. Ctrl+Z undoes and Ctrl+Y redoes. Use copies of your work. This version supports plain text only. Keep independent backups. Mixed line endings are normalized on save. Save As refuses existing destinations. A disk check before replacement detects external edits but cannot lock out concurrent writers.
+
+## Autosave and recovery in 0.2.0
+
+- Opened .txt files are updated **in place** after two seconds without edits. Continuous typing triggers a checkpoint after ten seconds. The timer tracks committed edits, including undo and redo. Work since the last successful checkpoint can be lost in a crash.
+- Untitled drafts stay on this device in `%LOCALAPPDATA%\NeoFlash\draft.nf`. This is unencrypted UTF-8 with a one-line header. Close the window to save the latest unsaved text and caret immediately. Relaunch to resume. Undo history, selection, scrolling and font choices are session-only. Saved files can be reopened with Ctrl+O.
+- If the file changed externally, **Save as** to a new filename. When local recovery succeeds, closing and reopening restores your version as untitled. A failed local and file save keeps the window open. If the app reports **Manual save only**, another instance may hold the recovery lock or recovery storage may be unavailable. Save manually before closing.
+- There is one recovery slot. Saving successfully or confirming discard and switching drafts clears it. If a damaged file prevents recovery, make a copy of draft.nf before attempting to retrieve the text after the first line.
+- The interrupted-write tests use temporary files. The forced-termination test stops only its own test child process after a real timer checkpoint.
+
+## Check the build
+
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, recovery and editor code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+
+The prototype uses bounded whole-text undo snapshots and recounts words after edits. It is intended for short drafts. Performance on novel-length manuscripts remains unmeasured.
+
+## Manual input checks
+
+The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot uses a preloaded sample. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. macOS and Linux have not been tested.
+
+See [discovery](docs/discovery.md) and [upstream parity](docs/parity.md) for the longer-term scope.

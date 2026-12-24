@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 510">
+<defs>
+<pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0H4" stroke="#ebd198" stroke-width=".7"/></pattern>
+<pattern id="water" width="91" height="12" patternUnits="userSpaceOnUse"><path d="M0 2h21m6 0h55M6 6h68m-42 4h24m14 0h21" stroke="#e4bf7d" stroke-width=".8"/></pattern>
+<pattern id="cloth" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H3V3" fill="none" stroke="#ffffff" opacity=".063"/></pattern>
+<path id="peak" d="M0 320l23-6 35-16 19 3 24-10 10 3 54-32 24 6 11-5 26 13 35-8 32 8 30-14 37-15v118H0Z"/>
+<g id="tree"><path d="M0 0Q12-76-18-153Q18-96 6 0Z"/>
+<path d="M-18-153Q-50-175-83-122Q-62-142-54-141L-49-148L-50-143Q-39-150-18-153Q-56-144-47-97Q-39-124-35-123L-34-132L-33-128Z
+M-18-153Q-38-188-77-162Q-55-166-52-162L-47-165L-48-161Q-31-161-18-153Q-24-190-46-198Q-17-197-18-153Q-6-192 33-181Q3-175-1-165L-5-170L-5-164Z
+M-18-153Q28-174 56-130L36-143L33-150L32-145Q8-155-18-153Q26-147 23-96Q17-116 9-120L7-130L6-126Q-4-142-18-153Q-3-122-14-109Q-14-128-22-134Z"/></g>
+</defs>
+<path fill="#173e39" d="M0 0H360V510H0Z"/>
+<circle cx="222" cy="263" r="56" fill="#e7bc71"/>
+<use href="#peak" fill="#34594d"/><use href="#peak" fill="url(#lines)"/>
+<path d="M0 285l65-20 24 12 13-2 36 22 25-6 65 27 50-19 25 4 57-33v135H0Z" fill="#173e39"/>
+<path d="M0 285l65-20 24 12 13-2 36 22 25-6 65 27 50-19 25 4 57-33M0 322h360" stroke="#d2ac68" fill="none"/>
+<path d="M0 322H360V510H0Z" fill="url(#water)"/>
+<path d="M213 325h22m-33 5h44m-54 6h49m-32 5h16m-25 7h41m-59 4h60m-39 9h25" stroke="#f3cf89" stroke-width="2"/>
+<g fill="#0b2825"><use href="#tree" transform="translate(41 372) scale(1.05)"/><use href="#tree" transform="translate(58 368) scale(-.82 .85)"/><use href="#tree" transform="translate(16 354) scale(-.6 .62)"/>
+<path d="M0 346q64-5 137 40L0 398ZM360 312q-20-4-56 11l56 5Z"/>
+<use href="#tree" transform="translate(332 325) scale(.34)"/><use href="#tree" transform="translate(349 324) scale(-.47 .47)"/>
+<path d="M0 411Q80 399 118 433L246 423L360 395V510H0Z"/></g>
+<g stroke="#eac986" fill="none" stroke-width="1.4"><path d="M152 203q10-3 14 6 5-8 15-6m8-16q6 0 8 5 3-6 10-6m-91 45q6-2 10 4 3-5 9-5"/><path d="M200 381q46 6 86-5-8 14-67 13Z" fill="#0b2825"/><path d="M251 362l12 35m-19-14 3-16 8 6" stroke="#0b2825" stroke-width="3"/><circle cx="248" cy="363" r="3" fill="#0b2825" stroke="none"/></g>
+<path d="M0 0H360V510H0Z" fill="url(#cloth)"/>
+<path d="M12 0V510" stroke="#061a17" opacity=".6" stroke-width="4"/>
+<rect x="25" y="19" width="318" height="472" fill="none" stroke="#dbbb78" stroke-width="1"/>
+<path d="M35 54V29H60m248 0h25v25M35 456v25h25m248 0h25v-25" stroke="#dbbb78" fill="none"/>
+<g text-anchor="middle" fill="#f1d399"><text x="184" y="113" font-family="Georgia" font-size="52" letter-spacing="-2">NeoFlash</text><path d="M133 138h42l9-5 9 5h42m-60 0 9 5 9-5" stroke="#daba78" fill="none"/><text x="184" y="464" font-family="Georgia" font-size="13" letter-spacing="3">VOL. I</text></g></svg>

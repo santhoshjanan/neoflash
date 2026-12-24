@@ -1,0 +1,44 @@
+#shelf{max-width:1160px;padding:42px clamp(30px,6vw,76px) 38px;margin:auto}
+#shelf .between{gap:14px;flex-wrap:wrap}
+#shelf h1{font-size:36px;margin-right:auto}
+#shelf button{font-size:15px}
+#shelf .add{padding:9px 16px;border:1px solid #756447;color:var(--gold)}
+#shelf .byline{color:#dbd5c8}
+#shelf .byline:after{content:'⌄';margin-left:10px;color:var(--gold)}
+#shelf .search{display:flex;align-items:center;width:175px;border-bottom:1px solid #555752;color:#c5c4ba}
+.search input{background:none;border:0;padding:9px;font-size:14px}
+#shelf .rack{margin-top:38px}
+#shelf .labelrow{display:flex;align-items:center;gap:13px;margin-bottom:20px}
+#shelf .name{font:23px/1.4 Georgia,Rachana,serif;text-align:left;padding:0;overflow-wrap:anywhere}
+#shelf .total{color:#b4b3a9;font-size:13px}
+.labelrow:after{content:'';height:1px;background:#ffffff17;flex:1}
+#shelf .more{order:1;padding:2px 6px;color:#ccc6bb;letter-spacing:2px}
+.books{display:flex;align-items:end;flex-wrap:wrap;gap:32px clamp(20px,3vw,42px);padding:0 19px 7px;position:relative;border-bottom:6px solid #70563b;box-shadow:0 2px #33291e,0 13px 12px -10px #000b}
+.books:after{position:absolute;content:'';left:0;right:0;bottom:-2px;height:2px;background:#ad8961}
+.books.over{border-color:var(--gold)}
+.tile{width:clamp(117px,13.4vw,155px);position:relative;aspect-ratio:150/215;container-type:inline-size}
+#shelf .jacket,#shelf .blank{display:flex;flex-direction:column;align-items:center;position:relative;height:100%;width:100%;padding:0;border-radius:2px 5px 5px 2px;transition:transform .16s ease-out}
+#shelf .jacket{color:var(--type,#fff1d2);background-size:cover;background-position:center;box-shadow:2px 2px #e2ceb0,3px 4px #392a1d,5px 6px 10px #0009}
+.jacket:before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#0003,transparent 3%,#0003 5%,#ffffff13 7%,transparent 10%),repeating-linear-gradient(0deg,#fff0 0 2px,#fff1 2px 3px);box-shadow:inset 0 0 1px #fffa}
+#shelf .jacket:is(:hover,:focus-visible),#shelf .blank:hover{transform:translateY(-5px)}
+.jacket .ttl{position:relative;font:normal 16cqw/1.03 Georgia,serif;letter-spacing:-.035em;display:flex;align-items:center;justify-content:center;width:85%;height:36%;padding-top:7%;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance}
+.jacket .ttl.ml{font:normal 19cqw/1.1 Rachana;letter-spacing:0}
+.jacket .by{position:absolute;bottom:7.8%;font:normal 7.6cqw/1.2 Georgia,Rachana,serif;max-width:83%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.jacket .progress{position:absolute;height:3px;background:#ffffff42;bottom:3%;left:9%;width:82%}
+.progress i{background:#f3d28b;display:block;height:100%}
+.mark{position:absolute;right:11%;top:-4px;width:10%;height:12%;background:#e3b367;clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%)}
+#shelf .blank{border:1px dashed #777265;color:#d1c8b7;justify-content:center;gap:8px}
+.blank span{color:var(--gold);font:32px Georgia}
+#shelf .blank:hover{color:var(--gold);border-color:var(--gold)}
+#shelf .emptyInfo{align-self:center;max-width:370px;margin:15px 0 30px}
+#shelf .emptyInfo h2{font-size:27px;letter-spacing:-.5px;margin-bottom:12px}
+#shelf .emptyInfo p{color:var(--muted);line-height:1.6}
+#shelf dialog{color:inherit;background:#252623;border:1px solid #54544b;border-radius:8px;padding:28px;width:min(420px,90vw);box-shadow:0 16px 50px #0008}
+#shelf dialog::backdrop{background:#0008}
+#shelf dialog h2{font-size:27px;margin-bottom:16px}
+#shelf .shelf-edit{width:100%;margin:8px 0;text-align:left;border:1px solid #666}
+#shelf .shelf-edit:disabled{opacity:.5;cursor:default}
+#shelf .noresults{margin-top:72px;text-align:center;color:#d5cebd}
+@media(max-width:880px){#shelf{padding:28px 25px}.tile{width:clamp(103px,15.5vw,136px)}.books{padding-inline:8px;column-gap:2.1vw}#shelf .search{width:150px}}
+@media(max-width:660px){#shelf h1{font-size:29px}#shelf .search{width:100%;order:3}#shelf .byline{display:none}.tile{width:clamp(112px,34vw,150px)}.books{gap:26px 22px}#shelf .name{font-size:21px}}
+@media(prefers-reduced-motion:reduce){#shelf *{transition:none!important}}

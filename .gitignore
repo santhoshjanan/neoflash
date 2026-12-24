@@ -1,0 +1,16 @@
+# Build output, coverage and reports
+/target/
+*.profraw
+*.profdata
+
+# Pinned upstream NEO checkout with its own history. See docs/discovery.md.
+/reference/
+
+# Local tool and OS files
+/.claude/settings.local.json
+/.claude/worktrees/
+/.vs/
+/.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

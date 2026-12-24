@@ -1,0 +1,44 @@
+# NeoFlash terminology
+
+Use this register for interface copy, design reviews, help and tests. Hugh’s terms remain searchable in the [parity register](parity.md) and source fixtures. Approval applies only to the rows marked settled. The [design](superpowers/specs/2026-12-23-neoflash-design.md) defines behavior.
+
+| Hugh’s NEO | NeoFlash | Decision and meaning |
+|---|---|---|
+| NEO | NeoFlash | Settled product name. Retain NEO in attribution and compatibility references. |
+| Pantser | Explorer | Settled. Begin on a blank manuscript page. Keep `writingStyle = "pantser"`. |
+| Plotter | Architect | Settled. Begin in Outline. Keep `writingStyle = "plotter"`. |
+| Blank Page / Outline First in Options | Explorer — blank page / Architect — outline first | Proposed explanatory labels for the same two choices. Retain “New books open to”. |
+| Body typeface | English and Indic | Settled separate font and size controls. “Indic” replaces the prototype’s “Malayalam” selector. Malayalam remains a language name for keyboards, testing and dictionaries. |
+| Your name | Author name | Proposed setup copy. Retain Pen name and Anonymous. |
+| ← Shelf | ← Bookshelf | Proposed navigation to the whole collection. A shelf remains one named group. |
+| + Shelf / + tile | New shelf / New book | Proposed explicit action labels and accessible names. |
+| NEO application menu | NeoFlash | Platform convention on macOS. Keep File on Windows. |
+
+## Retained vocabulary
+
+- Keep Works in Progress, Import, Manuscript, Notes, Outline, Darlings and Snapshots. A Darling is a passage deliberately set aside. A snapshot is a historical version.
+- Keep Goals, Daily goal, Book goal, Day ends at, Sprint, Start sprint, End sprint and Today. “Progress” is the book dialog heading. Count chooses Words or Characters in Options.
+- Keep Options, Features, Writing, Language and size and the [twelve feature labels](superpowers/specs/2026-12-23-neoflash-design.md#options--v01). Focus mode dims surrounding prose. Hiding controls while typing is separate.
+- Preserve the insertion order and storage mapping from `app/core.js CHAPTER_KINDS`.
+
+| Display | Key |
+|---|---|
+| Copyright | copyright |
+| Dedication | dedication |
+| Epigraph | epigraph |
+| Contents | contents |
+| Prologue | prologue |
+| Part | part |
+| Chapter | chapter |
+| Unnumbered Chapter | unnumbered |
+| Epilogue | epilogue |
+| Acknowledgments | acknowledgments |
+| About the Author | about |
+
+## NeoFlash additions
+
+Proposed **Linked text file** identifies a Bookshelf entry that saves to the original text path. **Working copy** identifies an imported NEO library that saves separately. **Remove from Bookshelf** removes a link only. These labels have no upstream storage mapping.
+
+## Compatibility rule
+
+Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.
