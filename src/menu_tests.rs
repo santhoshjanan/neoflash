@@ -128,6 +128,7 @@ fn every_menu_command_works_or_is_absent() {
     assert_eq!(
         names(&app, View),
         [
+            "Snapshots…",
             "Chapters",
             "Keep chapters open",
             "Page: Paper",

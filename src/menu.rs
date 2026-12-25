@@ -100,6 +100,21 @@ impl App {
         let writing = page && self.writing();
         let front = page && self.front.is_some();
         let selected = page && !front && self.editor.content.selection().is_some();
+        // An earlier version is only looked at.
+        if self.screen == Screen::Versions && self.ask.is_none() {
+            match menu {
+                Menu::File => all.push(item("E&xit", "Alt+F4", Msg::Close)),
+                Menu::Edit if self.may_copy_version() => {
+                    all.push(item("&Copy", "Ctrl+C", Msg::Versions(versions::Act::Copy)));
+                }
+                Menu::Window => {
+                    all.push(item("Mi&nimize", "", Msg::Minimize));
+                    all.push(item("Ma&ximize or restore", "", Msg::Maximize));
+                }
+                _ => {}
+            }
+            return all;
+        }
         // A question waits for its answer before anything else is done.
         if self.ask.is_some() && !matches!(menu, Menu::File | Menu::Window) {
             return all;
@@ -167,6 +182,7 @@ impl App {
                     all.push(item("&Title page", "", Msg::TitlePage));
                 }
                 if self.book.is_some() {
+                    all.push(item("&Snapshots…", "", Msg::Versions(versions::Act::Open)));
                     all.push(item("&Chapters", "F6", Msg::Chapters));
                     let mut keep = item("Keep chapters &open", "", Msg::KeepChapters);
                     keep.checked = Some(self.prefs.pinned);
@@ -205,7 +221,7 @@ impl App {
             self.items(menu).into_iter().map(row).collect::<Vec<_>>()
         };
         Model {
-            night: self.prefs.night && self.screen == Screen::Page,
+            night: self.prefs.night && self.screen != Screen::Shelf,
             hidden: self.quiet(),
             menus: MENUS
                 .iter()

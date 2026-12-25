@@ -241,6 +241,40 @@ impl Highlighter for Page {
         runs.into_iter()
     }
 }
+// One stretch of a line in one face.
+pub struct Run {
+    pub range: Range<usize>,
+    pub face: SizedFont,
+    pub gray: bool,
+}
+// The same faces for lines that are only read. Every letter is in one run.
+pub fn runs(look: &Look, lines: &[&str]) -> Vec<Vec<Run>> {
+    let mut page = Page::new(look);
+    let plain = page.face(false, false);
+    let every = lines.iter().map(|line| {
+        let (mut all, mut at) = (Vec::new(), 0);
+        for (range, (face, gray)) in page.highlight_line(line) {
+            if at < range.start {
+                all.push(Run {
+                    range: at..range.start,
+                    face: plain,
+                    gray: false,
+                });
+            }
+            at = range.end;
+            all.push(Run { range, face, gray });
+        }
+        if at < line.len() {
+            all.push(Run {
+                range: at..line.len(),
+                face: plain,
+                gray: false,
+            });
+        }
+        all
+    });
+    every.collect()
+}
 pub fn format(&(font, gray): &(SizedFont, bool), theme: &Theme) -> Format<Font> {
     let night = *theme != Theme::Light;
     Format {

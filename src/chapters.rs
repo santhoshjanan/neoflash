@@ -132,7 +132,7 @@ impl fmt::Display for Reason {
 }
 pub type Watch<'a> = &'a mut dyn FnMut(&Path) -> io::Result<()>;
 
-fn shown(html: &str) -> String {
+pub fn shown(html: &str) -> String {
     Chapter::parse(html).map_or_else(
         || canonical(&neo::plain_text(html)),
         |chapter| chapter.text(),
@@ -858,14 +858,32 @@ impl Book {
         }
         Ok(now)
     }
+    // The same as far as this window knows it, for looking only.
+    pub fn known(&self) -> Version {
+        let all = |field: &str| self.meta[field].as_object().cloned().unwrap_or_default();
+        Version {
+            order: self.entries.iter().map(|e| e.id.clone()).collect(),
+            titles: all("chapterTitles"),
+            kinds: all("chapterKinds"),
+            summaries: all("chapterNotes"),
+            texts: self.files.clone(),
+        }
+    }
+    // The chapters of a version, named and numbered as they were.
+    pub fn headings(&self, version: &Version) -> Vec<neo::Heading> {
+        neo::chapters(&serde_json::json!({
+            "chapterOrder": version.order,
+            "chapterTitles": version.titles,
+            "chapterKinds": version.kinds,
+            "restartNumbering": self.meta["restartNumbering"],
+        }))
+    }
     pub fn snapshot_on(&self, day: i64) -> io::Result<bool> {
         snapshots::taken_on(&self.dir, day)
     }
-    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
     pub fn snapshots(&self) -> io::Result<Vec<snapshots::Snapshot>> {
         snapshots::list(&self.dir)
     }
-    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
     pub fn earlier(&self, all: &[snapshots::Snapshot], at: usize) -> io::Result<Version> {
         snapshots::read(&self.dir, all, at)
     }

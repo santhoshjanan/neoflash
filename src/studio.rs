@@ -776,23 +776,27 @@ fn at(mut editor: Editor, line: usize, column: usize) -> Editor {
     editor.content.move_to(cursor);
     editor
 }
-fn is_indic(words: &str) -> bool {
+pub fn is_indic(words: &str) -> bool {
     words.chars().any(typography::is_indic)
 }
-fn label_font(words: &str) -> Font {
+pub fn label_font(words: &str) -> Font {
     if is_indic(words) {
         Font::with_name("Nirmala UI")
     } else {
         Font::DEFAULT
     }
 }
+// The name of a chapter with its title, as the list shows it.
+pub fn label(name: &str, title: &str) -> String {
+    match (name.strip_prefix("Chapter "), title) {
+        (_, "") => name.to_owned(),
+        (Some(number), title) => format!("{number} · {title}"),
+        (None, title) => format!("{name}: {title}"),
+    }
+}
 impl Entry {
     pub fn label(&self) -> String {
-        match (self.name.strip_prefix("Chapter "), &self.title[..]) {
-            (_, "") => self.name.clone(),
-            (Some(number), title) => format!("{number} · {title}"),
-            (None, title) => format!("{}: {title}", self.name),
-        }
+        label(&self.name, &self.title)
     }
     pub fn preview(&self) -> &str {
         match &self.opening[..] {

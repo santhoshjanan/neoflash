@@ -78,6 +78,19 @@ pub fn local(at: i64) -> (i64, u8, u8) {
     let day = count(year, month, time.tm_mday.into());
     (day, time.tm_hour as u8, time.tm_min as u8)
 }
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+// Dec 18, and the year when it is not this one.
+pub fn short(day: i64, today: i64) -> String {
+    let (year, month, number) = date(day);
+    let name = MONTHS[(month - 1) as usize];
+    if year == date(today).0 {
+        format!("{name} {number}")
+    } else {
+        format!("{name} {number}, {year}")
+    }
+}
 // 10:14 PM
 pub fn time((_, hour, minute): (i64, u8, u8)) -> String {
     let half = if hour < 12 { "AM" } else { "PM" };

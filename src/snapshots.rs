@@ -197,7 +197,6 @@ fn names(book: &Path) -> io::Result<Vec<Snapshot>> {
     Ok(all)
 }
 // Oldest first. One that is still being written is left out.
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
 pub fn list(book: &Path) -> io::Result<Vec<Snapshot>> {
     let mut all = names(book)?;
     all.retain(|snapshot| finished(book, snapshot));
@@ -248,12 +247,10 @@ impl<'a> Holders<'a> {
         found.map(|at| all[at].name.clone())
     }
 }
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
 fn map(value: &Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 // The book as it was. What is missing is an error, never an empty chapter.
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
 pub fn read(book: &Path, all: &[Snapshot], at: usize) -> io::Result<Version> {
     let snapshot = all
         .get(at)

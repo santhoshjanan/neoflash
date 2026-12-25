@@ -40,6 +40,7 @@ mod goals;
 mod setup;
 mod setup_view;
 mod versions;
+mod versions_view;
 use editor::Editor;
 use front::Front;
 use history::History;
@@ -200,6 +201,8 @@ enum Msg {
     Count(progress::Unit),
     CountSure,
     Outline(outline::Act),
+    // Earlier versions of the book.
+    Versions(versions::Act),
     // Paper or Night.
     Night(bool),
     // Shows the chapter list and goes to it.
@@ -277,6 +280,8 @@ struct App {
     over: Option<String>,
     drag: Option<Drag>,
     naming: Option<Naming>,
+    // The earlier versions, while they are shown.
+    past: Option<versions::Past>,
     // The title page, while it is shown in place of a chapter.
     front: Option<Front>,
     dirty: bool,
@@ -357,6 +362,7 @@ impl Default for App {
             over: None,
             drag: None,
             naming: None,
+            past: None,
             front: None,
             dirty: false,
             store: None,
@@ -992,6 +998,7 @@ impl App {
             Msg::Count(unit) => self.ask_count(unit),
             Msg::CountSure => self.change_count(),
             Msg::Outline(ref act) => self.outline(act.clone()),
+            Msg::Versions(act) => return self.versions(act),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,
@@ -1100,7 +1107,7 @@ impl App {
     }
     // The Bookshelf is dark already and keeps its own colours.
     fn theme(&self) -> Theme {
-        theme::theme(self.prefs.night && self.screen == Screen::Page)
+        theme::theme(self.prefs.night && self.screen != Screen::Shelf)
     }
     fn keep_list(&mut self, pinned: bool) {
         self.prefs.pinned = pinned;
@@ -1125,13 +1132,14 @@ impl App {
             self.notice = Some("Page colour not saved");
         }
     }
-    fn paint(&self) -> theme::Palette {
+    pub fn paint(&self) -> theme::Palette {
         palette(self.prefs.night)
     }
     fn view(&self) -> Element<'_, Msg> {
         self.with_bar(self.ask_view(match self.screen {
             Screen::Shelf => self.shelf_view(),
             Screen::Page => self.page_view(),
+            Screen::Versions => self.versions_view(),
         }))
     }
     fn page_view(&self) -> Element<'_, Msg> {

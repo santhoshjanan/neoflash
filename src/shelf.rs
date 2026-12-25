@@ -37,6 +37,8 @@ const CLOTH: [Color; 5] = [
 pub enum Screen {
     Page,
     Shelf,
+    // Earlier versions of the book on the page.
+    Versions,
 }
 // A question that waits in front of the current screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -615,6 +617,9 @@ impl App {
     pub fn controls(&self) -> Vec<(String, Msg)> {
         let mut all = Vec::new();
         let mut add = |label: &str, msg| all.push((label.to_owned(), msg));
+        if self.screen == Screen::Versions {
+            return self.version_choices();
+        }
         if self.screen == Screen::Shelf {
             add("Open…", Msg::Open);
             if self.settings_dir.is_some() {
@@ -698,6 +703,9 @@ impl App {
         // Windows opens the menu for Alt and its letter by itself.
         if menu::opened_by(&key, modifiers).is_some() {
             return Task::none();
+        }
+        if let Some(done) = self.versions_key(&key, modifiers, repeat) {
+            return done;
         }
         if key == Key::Character(",".into())
             && modifiers == keyboard::Modifiers::COMMAND
@@ -1249,7 +1257,7 @@ impl App {
         let line = |s: String| text(s).size(15).wrapping(Wrapping::WordOrGlyph);
         // A question over the page takes the page's colours.
         let look = match self.screen {
-            Screen::Page => Look::of(self.paint()),
+            Screen::Page | Screen::Versions => Look::of(self.paint()),
             Screen::Shelf => Look::SHELF,
         };
         let progress = self.goals_title();
@@ -1646,7 +1654,7 @@ impl Look {
         rule: color!(0x54544b),
         ring: GOLD,
     };
-    fn of(colours: Palette) -> Self {
+    pub fn of(colours: Palette) -> Self {
         Self {
             card: colours.page,
             text: colours.ink,

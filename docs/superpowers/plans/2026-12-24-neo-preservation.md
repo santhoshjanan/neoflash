@@ -154,7 +154,7 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 - A version that cannot be read says "This version cannot be read." with the reason, and the list stays.
 - Below 900 wide, the list takes the place of the chapters' list on the left. At 780 × 480 everything can be reached by keys.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `gone_words_are_those_neo_marks`: old "The ferry left at six.", "Meera turned the blue envelope over.", "Gone line here." and "", now "The  ferry left at six." and "Meera turned the envelope over twice.", gives nothing, words 3 and 5, all, and nothing. From NEO's own code.
   - `times_are_said_as_the_writer_reads_them`: with midnight, noon and a change to summer time.
   - `the_list_is_grouped_and_newest_first`, `an_empty_list_says_how_to_begin`.
@@ -162,8 +162,17 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
   - `keys_reach_everything_and_escape_returns_to_the_caret`.
   - `looking_writes_nothing`: the folder's hashes before and after.
   - `an_unreadable_version_keeps_the_list`.
-- [ ] Implement. Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night, with Malayalam in the text.
-- [ ] Run the checks on both systems, tick, commit.
+- [x] Implement. Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night, with Malayalam in the text.
+- [x] Run the checks on both systems, tick, commit.
+
+**Result, 24 December 2026.** View, Snapshots… lists the snapshots and shows the book as it was. 483 tests pass on Windows and 473 on Ubuntu. Six failed with four rules broken on purpose. The expected gone words come from running NEO's own `wordsGone`. Looked at by keys on Windows at 1050 by 780 and 780 by 480, in Paper and Night, with English and Malayalam.
+
+- Up and Down in the list show a snapshot at once. Tab goes on to the chapters, then to the buttons. Page Up, Page Down and Space scroll the old page. Escape returns to the manuscript at the same place.
+- Words that are gone are underlined and shaded, and a line at the top says what that means. Words that now stand in another chapter are not marked.
+- Below 900 wide, both lists share the left side.
+- **Differs from NEO:** the old page is drawn, not an editor, because the editor cannot underline. So a part of it cannot be selected with the keys or the mouse. Edit, Copy (Ctrl+C) copies the whole open chapter.
+- An unreadable version keeps the list usable. An unreadable `snapshots` folder has its own message, "The snapshots cannot be read."
+- Looking also showed an older fault on the writing page, repaired in a commit of its own: since 0.11.0 the separate size for Malayalam and the other Indic scripts was not used there.
 
 ### Task 49: Restore a chapter or the book
 
