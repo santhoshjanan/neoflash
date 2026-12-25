@@ -58,7 +58,8 @@ fn a_book_lists_its_chapters_as_neo_does() {
         ]
     );
     let one = &book.entries[2];
-    assert_eq!((&one.opening[..], one.words), ("One two†", 2));
+    // Marks are none of the words.
+    assert_eq!((&one.opening[..], one.words), ("One two", 2));
     let story: Vec<_> = book.entries.iter().map(|e| e.story).collect();
     assert_eq!(story, [true, false, true, true, false, true]);
     assert_eq!(book.words(), 4);
@@ -81,8 +82,17 @@ fn saving_changes_one_file_only() {
         chapter.html()
     );
     let one = &book.entries[2];
-    assert_eq!((&one.opening[..], one.words), ("മഴ two†", 2));
+    assert_eq!((&one.opening[..], one.words), ("മഴ two", 2));
     assert_eq!(salt(&copy).chapter("c1").unwrap().text(), chapter.text());
+}
+#[test]
+fn a_chapter_with_only_a_flag_is_not_called_empty() {
+    let (_root, copy) = working_copy();
+    let html = "<p><span class=\"ph-mark\" data-sid=\"s\">⚑</span></p>";
+    fs::write(file(&copy, "c1"), html).unwrap();
+    let book = salt(&copy);
+    let one = &book.entries[2];
+    assert_eq!((one.preview(), one.words), ("⚑", 0));
 }
 #[test]
 fn an_unchanged_chapter_is_not_written() {

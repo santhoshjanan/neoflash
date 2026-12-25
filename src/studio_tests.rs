@@ -383,7 +383,7 @@ fn contents_is_built_from_the_chapters() {
     assert!(!app.dirty && app.editor.text() == "Chapter 1\n2 · The Ferry");
     let entries = &app.book.as_ref().unwrap().book.entries;
     assert_eq!(entries[1].preview(), "Built from your chapters");
-    assert_eq!(entries[2].preview(), "One two†");
+    assert_eq!(entries[2].preview(), "One two");
 }
 #[test]
 fn a_refused_edit_is_explained_until_the_next_one() {

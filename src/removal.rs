@@ -49,7 +49,7 @@ impl App {
         }
         let mut parts = Vec::new();
         if let Some(chapter) = chapter.as_ref().filter(|chapter| !chapter.is_empty()) {
-            parts.push((Part::Words, chapter.html(), chapter.text()));
+            parts.push((Part::Words, chapter.html(), chapter.said()));
         }
         let sections = open.book.sections(id);
         let sections = sections.iter().filter_map(|s| s["text"].as_str());
@@ -64,7 +64,7 @@ impl App {
         }
         let notes = open.book.notes_page(id).map_err(|_| NOTES.to_owned())?;
         if let Some(html) = notes {
-            let text = chapters::shown(&html);
+            let text = chapters::said(&html);
             parts.push((Part::Notes, html, text));
         }
         Ok(Holds { chapter, parts })

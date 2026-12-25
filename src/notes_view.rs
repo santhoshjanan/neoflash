@@ -63,7 +63,7 @@ pub fn peek(book: &Path, page: &Page, unit: Unit) -> Option<Peek> {
     };
     Some(Peek {
         first: chapter
-            .text()
+            .said()
             .lines()
             .find_map(start)
             .unwrap_or_else(|| WORDLESS.into()),

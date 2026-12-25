@@ -147,6 +147,10 @@ pub fn shown(html: &str) -> String {
         |chapter| chapter.text(),
     )
 }
+// The same without footnotes and flags, for other programs.
+pub fn said(html: &str) -> String {
+    Chapter::parse(html).map_or_else(|| shown(html), |chapter| chapter.said())
+}
 // The same without the gray lines of an outline.
 pub fn counted(html: &str) -> String {
     Chapter::parse(html).map_or_else(|| shown(html), |chapter| chapter.counted())
@@ -318,13 +322,20 @@ impl Book {
     }
     // The opening words and the count of one chapter in the list.
     fn describe(&mut self, id: &str) {
-        let text = self.files.get(id).map(|html| counted(html));
-        let text = text.unwrap_or_default();
+        let html = self.files.get(id).map_or("", |html| &html[..]);
+        // A file that cannot be written is shown as plain text.
+        let (text, first) = match Chapter::parse(html) {
+            Some(chapter) => (chapter.counted(), chapter.opening()),
+            None => {
+                let text = shown(html);
+                let first = text.lines().find(|line| !line.trim().is_empty());
+                let first = first.unwrap_or_default().trim().to_owned();
+                (text, first)
+            }
+        };
         for entry in self.entries.iter_mut().filter(|e| e.id == id) {
             entry.words = count(&text, self.unit);
-            let first = text.split('\n').find(|line| !line.trim().is_empty());
-            let first = first.unwrap_or_default().trim().graphemes(true);
-            entry.opening = first.take(80).collect();
+            entry.opening = first.graphemes(true).take(80).collect();
         }
     }
     // The title, subtitle and author for the title page, as NEO shows them there.

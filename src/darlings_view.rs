@@ -101,8 +101,7 @@ impl App {
     fn darling_list<'a>(&'a self, page: &'a Page) -> Element<'a, Msg> {
         let colours = self.paint();
         let rows = page.all.iter().enumerate().map(|(at, darling)| {
-            let first = darling.text().lines().find(|line| !line.trim().is_empty());
-            let first = first.unwrap_or_default().trim().chars().take(80).collect();
+            let first = darling.opening().chars().take(80).collect();
             let (from, size) = self.about_darling(page, at);
             let now = at == page.at;
             let ink = if now { colours.accent } else { colours.ink };

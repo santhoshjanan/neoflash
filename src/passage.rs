@@ -164,7 +164,7 @@ impl Chapter {
                 .strip_prefix("<p>")
                 .and_then(|h| h.strip_suffix("</p>"));
             passage.html = html.unwrap_or_default().to_owned();
-            passage.text = words.text;
+            passage.text = words.said();
             passage.joins = [true; 2];
             let stays = Para::new(&upper.open, with(left, &right));
             next.paras[first] = under(upper.before.clone(), stays);
@@ -197,7 +197,7 @@ impl Chapter {
                 tail: String::new(),
             };
             passage.html = gone.html();
-            passage.text = gone.text();
+            passage.text = gone.said();
             gone.checked().ok_or(Protected)?;
         }
         let next = next.whole()?;

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Not yet approved.** Nothing in it is built.
+**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Task 61 is built. The writer starts each task.
 
 **Goal:** A writer can add footnotes, leave a "come back to this" note at any place in the story, and turn the finished book into an EPUB or a Word file.
 
@@ -113,13 +113,22 @@ Each has a `_tests.rs` file beside it. All new ones except `jotter`, `stickies_p
 - `counted`, `Passage::text`, `chapters::shown`, a new Darling's `text` and the chapter list's first words all use `said`.
 - `is_empty` stays as it is: a chapter with only a mark is not empty.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_footnote_is_read_with_its_words`: `data-note="A &quot;quoted&quot; &amp; note"` gives `A "quoted" & note`, also with the attributes in the other order, as Chromium writes them.
   - `marks_are_no_words_and_no_characters`: `<p>The[mark] scale ⚑ rose</p>` with a real footnote and flag has 3 words and 12 characters. Today the characters are 14.
   - `the_mark_beside_the_caret_is_found`: before, after, between two marks, and not two letters away.
   - `plain_words_have_no_marks`: a Darling's `text` and a copied Malayalam sentence with a footnote in the middle of it.
-- [ ] Implement.
-- [ ] Break two rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Break two rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. Two things differ from the text above, both to keep words safe or lists clear:
+
+- `chapters::shown` still has the marks, because earlier versions are compared with it, and a version that differs only by a footnote must count as different. The new `chapters::said` leaves them out, and Darlings use it.
+- A chapter, or a Darling, with nothing but a mark shows that mark as its first words in the list. Without this a chapter with only a footnote was called “Empty”. `Chapter::opening` and `Darling::opening` do it.
+
+Copy and Cut on the page still put `†` and `⚑` on the clipboard. That is part of Task 64.
+
+**Checked** 644 tests on Windows and 634 on Ubuntu pass, with 94.38% line coverage and 100% of `footnote.rs`. Eleven rules were broken on purpose, and each time a test failed. Not looked at in the running program: the only change to see is in the lists of chapters and Darlings and in counts of characters.
 
 ### Task 62: Numbers on the page
 

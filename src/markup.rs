@@ -1006,16 +1006,12 @@ impl Chapter {
         let blank = |p: &Rc<Para>| p.kind == Kind::Ghost || p.is_blank();
         self.paras.iter().all(blank)
     }
-    // The words to count, which leave out gray lines.
-    pub fn counted(&self) -> String {
-        let written = self.paras.iter().filter(|p| p.kind != Kind::Ghost);
-        let written: Vec<_> = written.map(|p| p.text.as_str()).collect();
-        written.join("\n")
-    }
     pub fn count(&self, unit: Unit) -> usize {
         progress::count(&self.counted(), unit)
     }
 }
+#[path = "footnote.rs"]
+mod footnote;
 #[path = "ghosts.rs"]
 mod ghosts;
 #[path = "passage.rs"]

@@ -41,6 +41,22 @@ fn drop(id: &str) -> Edit {
 }
 
 #[test]
+fn a_darling_with_only_a_footnote_has_a_name_in_the_list() {
+    let html = "<p><span class=\"fn\" data-note=\"One\">\u{200b}</span></p>";
+    let first = |html: &str, text: &str| {
+        let passage = Passage {
+            html: html.into(),
+            text: text.into(),
+            ..Passage::default()
+        };
+        Darling::new(&passage, None, "", None, 0).opening()
+    };
+    assert_eq!(first(html, ""), "†");
+    assert_eq!(first(html, "\u{200b}"), "†");
+    assert_eq!(first("<p>x</p>", "\n  Two\nthree"), "Two");
+    assert_eq!(first("", ""), "");
+}
+#[test]
 fn a_darling_is_kept_as_neo_keeps_it() {
     let book = tempdir().unwrap();
     assert_eq!(list(book.path()).unwrap(), []);

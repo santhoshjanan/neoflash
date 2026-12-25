@@ -96,7 +96,7 @@ impl Darling {
     pub fn of_notes(chapter: &str, html: &str, at: i64) -> Self {
         let passage = Passage {
             html: html.into(),
-            text: shortened(chapters::shown(html).trim()).into(),
+            text: shortened(chapters::said(html).trim()).into(),
             ..Passage::default()
         };
         Self::new(&passage, None, &format!("{NOTES}{chapter}"), None, at)
@@ -128,13 +128,24 @@ impl Darling {
     pub fn text(&self) -> &str {
         self.words("text").unwrap_or_default()
     }
+    // The first line for a list. One with nothing but marks shows them.
+    pub fn opening(&self) -> String {
+        // What NEO writes for a footnote alone cannot be seen.
+        let words = |c: char| !c.is_whitespace() && c != '\u{200b}';
+        let first = self.text().lines().find(|line| line.contains(words));
+        if let Some(first) = first {
+            return first.trim().into();
+        }
+        let page = Chapter::parse(self.html().unwrap_or_default());
+        page.map(|page| page.opening()).unwrap_or_default()
+    }
     // All of its words. NEO shortens the text of a chapter that was removed.
     pub fn whole(&self) -> String {
         let text = self.text();
         let html = self
             .html()
             .filter(|_| text.encode_utf16().count() + 1 >= SHORT);
-        html.map_or_else(|| text.to_owned(), chapters::shown)
+        html.map_or_else(|| text.to_owned(), chapters::said)
     }
     pub fn chapter(&self) -> Option<&str> {
         self.words("chapterId")
