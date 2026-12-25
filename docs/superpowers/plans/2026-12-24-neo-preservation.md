@@ -216,10 +216,15 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 
 ### Task 50: Accept and record 0.14.0
 
-- [ ] Extend `tools/check-neo-copy.js`. NEO's own code lists and reads the snapshots that NeoFlash took, and NeoFlash reads some that NEO took. Compare every chapter's text.
-- [ ] Set the version to 0.14.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
-- [ ] By keys in the real program, with a made-up book: write, Ctrl+S, change two chapters, look at the earlier version, restore one, undo, restore the book, close and open again. Make the snapshots folder read-only and try a restore.
-- [ ] Record results, size and memory in [review](../../design/review.md). Update parity (S03), terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+- [x] Extend `tools/check-neo-copy.js`. NEO's own code lists and reads the snapshots that NeoFlash took, and NeoFlash reads some that NEO took. Compare every chapter's text.
+- [x] Set the version to 0.14.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [x] By keys in the real program, with a made-up book: write, Ctrl+S, change two chapters, look at the earlier version, restore one, undo, restore the book, close and open again. Make the snapshots folder read-only and try a restore.
+- [x] Record results, size and memory in [review](../../design/review.md). Update parity (S03), terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+
+**Result, 24 December 2026.** 0.14.0 is built, checked and [recorded](../../design/review.md#n6-build-1-native-results--24-december-2026). NEO's own code and NeoFlash put together the same versions of a book, with snapshots taken by both programs. The walk by keys passed, with a snapshots folder that refused writing.
+
+- `tools/check-neo-copy.js --snapshots` works on a duplicate and prints what NEO put together. The ignored test `versions_match_what_neo_put_together` compares it with NeoFlash.
+- A restore takes no new safety snapshot when the last one already holds the book exactly.
 
 ## Build 2 · Darlings (0.15.0)
 

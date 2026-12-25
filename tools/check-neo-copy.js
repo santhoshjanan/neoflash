@@ -11,6 +11,9 @@
 // every book on a shelf, read every chapter as it is on disk, and repair nothing.
 // With --days <library> <book>, NEO's own code opens a book, writes today's count, takes in
 // its own list as another device's, and must leave every note on the days before.
+// With --snapshots <library> <book> <new folder>, NEO's own code takes two more snapshots
+// of a book in a duplicate, which stays in the new folder. Then it puts together every
+// version of the book, from its own snapshots and NeoFlash's, for NeoFlash to compare.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -177,6 +180,57 @@ async function days(library, book) {
   }
 }
 
+async function snapshots(library, book, folder) {
+  if (fs.existsSync(folder)) throw new Error('The new folder is there already');
+  const before = hashes(library);
+  fs.cpSync(library, folder, { recursive: true, preserveTimestamps: true });
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const call = loadNeo(folder, temp);
+    const to = (name) => (...args) => call(name, ...args);
+    const neo = { snapshotList: to('snapshot:list'), snapshotRead: to('snapshot:read'), snapshotWrite: to('snapshot:write'), snapshotRemove: to('snapshot:remove'), logError(why) { throw new Error(why); } };
+    const meta = await call('book:readMeta', book);
+    const texts = {};
+    for (const id of meta.chapterOrder) texts[id] = await call('chapter:read', book, id);
+    const context = vm.createContext({
+      window: { neo },
+      book: meta,
+      chapterHTML: texts,
+      renderSnapList() {},
+      htmlWords: (html) => html.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length
+    });
+    // Its word count needs a page in a window. Only the number in a folder's name uses it.
+    const rules = from('saving.js', 'const SNAP_KEPT', 'let snapShown');
+    const counting = /^const htmlWords = .*$/m;
+    if (!counting.test(rules)) throw new Error("NEO's saving.js has changed");
+    vm.runInContext([
+      rules.replace(counting, ''),
+      from('saving.js', 'async function snapshotBook', 'async function showSnapshot')
+    ].join('\n'), context);
+    const run = (code) => vm.runInContext(code, context);
+    const had = (await run('loadSnaps(book.id)')).map((snap) => snap.name);
+    if (!had.length) throw new Error('The book has no snapshots');
+    // NEO knows that nothing changed since NeoFlash's last snapshot, or what did.
+    const first = await run("takeSnapshot('k')");
+    console.log(first.same ? 'NEO: nothing changed since the last snapshot' : `NEO: ${first.snap.changed} changed since the last snapshot`);
+    const last = meta.chapterOrder[meta.chapterOrder.length - 1];
+    texts[last] = `${texts[last] || ''}<p>\u0d2e\u0d34, written in NEO.</p>`;
+    const second = await run("takeSnapshot('k')");
+    if (second.same || second.snap.changed !== 1) throw new Error('NEO did not see one changed chapter');
+    const all = await run('loadSnaps(book.id, true)');
+    if (all.uncertain) throw new Error('NEO is not certain of the order');
+    for (const name of had) if (!all.some((snap) => snap.name === name)) console.log(`NEO let go of an old one: ${name}`);
+    for (const snap of all) {
+      const shown = await run(`snapshotBook(book.id, ${JSON.stringify(snap.name)})`);
+      const chapters = shown.chapters.map(({ chId, html }) => [chId, html]);
+      console.log(`NEO snapshot\t${JSON.stringify({ name: snap.name, chapters, titles: shown.meta.chapterTitles, kinds: shown.meta.chapterKinds })}`);
+    }
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // NEO's names for chapters live in its window, so only those functions are loaded.
 function neoNames(meta) {
   const other = { copyright: 'Copyright', dedication: 'Dedication', epigraph: 'Epigraph', prologue: 'Prologue', part: 'Part', epilogue: 'Epilogue', acknowledgments: 'Acknowledgments', about: 'About the Author' };
@@ -219,6 +273,7 @@ function listFile(dir, book, keys = LIST) {
 async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
   if (original === '--created' && copy) return created(copy);
+  if (original === '--snapshots' && copy && rest.length === 2) return snapshots(copy, ...rest);
   if (original === '--days' && copy && rest.length === 1) return days(copy, rest[0]);
   if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...');
   const { changed, arranged } = named(rest);

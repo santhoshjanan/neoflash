@@ -77,6 +77,8 @@ Added in 0.13.0 with the approved plan of N5 Build 2: Written over the last 30 d
 
 Added to 0.13.0 with the repair of Save As, not yet approved: “A file with this name is already there. Choose Save As and a new filename.” and “NeoFlash cannot write in this folder. Choose Save As and another folder.”, which also names Controlled folder access.
 
+Added in 0.14.0 with the approved N6 plan: Snapshots…, Earlier version, Today, Yesterday, Taken by you, Start of the day, Before a restore, The whole book, Same as now, Differs from now, Restore This Chapter, Restore Whole Book and “This version cannot be read.”
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.

@@ -16,7 +16,7 @@ NeoFlash follows [NEO](https://github.com/hughhowey/neo), the distraction-free w
 
 That is about the platform, not about NEO, whose ideas are the reason NeoFlash exists. NEO starts from a simple idea: you are writing a book, so everything else should stay out of the way. NeoFlash keeps that idea and builds it again as a native program, with English and Malayalam as equals from the first day.
 
-- **Light as a feather.** NeoFlash is written in Rust and has no browser inside. The whole Windows program is one file of about 5 MB.
+- **Light as a feather.** NeoFlash is written in Rust and has no browser inside. The whole Windows program is one file of less than 6 MB.
 - **Every script deserves a good page.** A novelist may use English and Malayalam in one sentence. Each script has its own font and size, and typing Malayalam should feel as natural as typing English.
 - **Your words are yours.** Manuscripts stay on your computer, in files that other programs can read. There is no account, and NeoFlash needs no network to work.
 - **Nothing you wrote should be lost.** Work is saved as you write and recovered after a crash. Original NEO libraries are never changed. When NeoFlash cannot do something safely, it refuses and says why.
@@ -25,6 +25,13 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 ## Try it
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
+
+## Snapshots in 0.14.0, not released yet
+
+- Ctrl+S saves and takes a snapshot of the whole book. The first change of a day also keeps the book as the day found it.
+- View, then **Snapshots…**, shows the book as it was. Words that are gone since are underlined. Arrow keys and Tab move, and Escape returns to the page.
+- **Restore This Chapter** and **Restore Whole Book** ask first, and keep the book as it is now in a snapshot of its own. Ctrl+Z takes a restore back.
+- Snapshots are in NEO's format, and each program reads the other's. NeoFlash never deletes one. Text files have no snapshots.
 
 ## Goals and sprints in 0.13.0, not released yet
 
@@ -95,12 +102,12 @@ Import a library, then open a book. Its chapters are listed on the left, and one
 **Import…** on the Bookshelf makes a complete, separate copy of a NEO library. NeoFlash only reads the original. Close NEO first: if anything changes during the copy, nothing is imported.
 
 - Choose the folder that contains `library.json`. The copy goes to `NeoFlash` in your home folder, or where you choose with **Change…**. An existing folder is never replaced. A second import becomes "NEO Library 2".
-- Your NEO shelves appear below Works in Progress in NEO's order. Notes, snapshots and covers are kept in the copy but not shown yet.
+- Your NEO shelves appear below Works in Progress in NEO's order. Notes and covers are kept in the copy but not shown yet.
 - Later changes in NEO do not reach the copy. Import again for a fresh one.
 - Files that are still only in OneDrive or iCloud stop the import. Make the folder available offline first.
 - Once a library is imported, NeoFlash 0.5.0 reports the Bookshelf list as damaged and leaves it alone.
 
-`node tools/check-neo-copy.js <original> <copy>` compares both folders, then reads duplicates of them with NEO's own code from `reference/neo`. Add `--changed <book>/<chapter>` for each chapter you edited, and `--arranged <book>` for each book whose chapters you added, moved, named or removed.
+`node tools/check-neo-copy.js <original> <copy>` compares both folders, then reads duplicates of them with NEO's own code from `reference/neo`. Add `--changed <book>/<chapter>` for each chapter you edited, and `--arranged <book>` for each book whose chapters you added, moved, named or removed. `--snapshots <library> <book> <new folder>` compares snapshots instead, on a duplicate.
 
 ## Bookshelf in 0.5.0
 
@@ -128,7 +135,7 @@ Ctrl+N starts a book, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves 
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup, chapters, ghosts, menu, options, outline, own, session, setup and theme code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup, chapters, chart, clock, goals, menu, options, outline, own, progress, restore, session, setup, snapshots, sprint, theme, today and versions code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. A book of 95,000 words with one 20,000-word chapter was [measured](docs/design/review.md#n3-part-1-native-results--24-december-2026). A single text file of that length was not.
 

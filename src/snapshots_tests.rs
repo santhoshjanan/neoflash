@@ -288,3 +288,31 @@ fn chapters_are_found_with_and_without_the_names_written_down() {
         assert_eq!(read(book.path(), &all, 1).unwrap(), taken[2].1);
     }
 }
+
+// For acceptance: tools/check-neo-copy.js --snapshots <library> <book> <folder>
+//   NEOFLASH_COPY=<folder>/<book> NEOFLASH_NAMES=<its output> cargo test versions_match -- --ignored
+#[test]
+#[ignore = "needs a copy and the output of tools/check-neo-copy.js"]
+fn versions_match_what_neo_put_together() {
+    let var = |name| std::env::var_os(name).expect("both variables are set");
+    let book = std::path::PathBuf::from(var("NEOFLASH_COPY"));
+    let printed = fs::read_to_string(var("NEOFLASH_NAMES")).unwrap();
+    let theirs = printed
+        .lines()
+        .filter_map(|l| l.strip_prefix("NEO snapshot\t"));
+    let theirs: Vec<Value> = theirs.map(|l| serde_json::from_str(l).unwrap()).collect();
+    let all = list(&book).unwrap();
+    assert!(theirs.len() > 1);
+    assert_eq!(all.len(), theirs.len());
+    for (at, neo) in theirs.iter().enumerate() {
+        assert_eq!(all[at].name, neo["name"]);
+        let own = read(&book, &all, at).unwrap();
+        let chapters = own
+            .order
+            .iter()
+            .map(|id| serde_json::json!([id, own.texts[id]]));
+        assert_eq!(Value::Array(chapters.collect()), neo["chapters"]);
+        assert_eq!(Value::Object(own.titles), neo["titles"]);
+        assert_eq!(Value::Object(own.kinds), neo["kinds"]);
+    }
+}

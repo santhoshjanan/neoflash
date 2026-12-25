@@ -815,3 +815,36 @@ NeoFlash had no icon of its own. The writer asked for one inspired by NEO's naut
 **Checks** On Windows 435 tests pass, with 93.22% of lines. In Ubuntu 425 pass. Windows took every size from the built program, and the title bar showed the icon.
 
 **Known limits** The taskbar and Alt+Tab were not looked at. On Linux the icon was not looked at either, and Wayland takes it only from an installed desktop file, which NeoFlash does not have yet. macOS has no icon.
+
+## N6 Build 1 native results · 24 December 2026
+
+Snapshots, built as 0.14.0 from Tasks 46 to 50 of the [plan](../superpowers/plans/2026-12-24-neo-preservation.md). The writer has not tried it yet. Not released.
+
+**What it does** Ctrl+S saves and takes a snapshot of the book. The first change of a day keeps the book as the day found it. View, then Snapshots…, shows each version beside the list of its chapters, marks the words that are gone, and restores one chapter or the whole book. A safety snapshot comes first, and one Ctrl+Z takes the restore back. The files are NEO's own, in the book's `snapshots` folder.
+
+**Automated** On Windows 504 tests pass, with 93.44% of lines. In Ubuntu 494 pass, and Clippy reports nothing on either.
+
+**With NEO's own code** `node tools/check-neo-copy.js --snapshots <library> <book> <new folder>` works on a duplicate. It was run twice. In the middle of the walk NEO's code saw which chapters had changed since NeoFlash's snapshot, and took two of its own within one second, which made six versions. After the walk it found nothing changed since NeoFlash's last snapshot and took one, which made nine: five from NeoFlash, one from NEO and three made by hand in NEO's shape. Each time NeoFlash read the same versions as NEO, with the same order, titles, kinds and text in every chapter. With one letter changed in NEO's answer, the comparison failed as it should. NEO's word count needs a browser page, so the numbers of words were not compared.
+
+**By keys in the built program** The book was made up, at 1050 by 780.
+
+| Step | Result |
+|---|---|
+| Write, then File, Save and take snapshot | "Snapshot taken, 8:35 PM: 2 chapters changed." |
+| Change two chapters and open Snapshots… | Those two say Differs from now, the others Same as now |
+| Restore This Chapter, then Undo | Only that chapter went back, and Undo returned the newer words |
+| Restore Whole Book with the snapshots folder closed to writing | "The safety snapshot could not be taken. Nothing was changed." with the reason. No file changed. |
+| Open the folder and choose Retry | The safety snapshot was taken, one chapter left the book and one returned |
+| Close NeoFlash and open it again | The restored book at the same place |
+
+**Build** `neoflash.exe` is 5,758,976 bytes, 214,016 more than with the icon. SHA-256 `E76C5CCAC7F214BE9245FC906C0EE64ECC045E4DD396A175022985BEDD645BFF`. Memory was 28 MB after the start and 29 MB after the walk.
+
+**Repaired on the way** The size chosen for Malayalam and other Indic scripts had no effect on the writing page from 0.11.0 to 0.13.0. The page used the English size for both. Undo of a step that changed several chapters took back only the first.
+
+**Known limits**
+
+- Ctrl+S was sent through the menu here, because posted keys cannot hold Ctrl. The key itself is tested in code.
+- An earlier version cannot be selected with the mouse. Copy takes the whole chapter that is shown.
+- Snapshots cannot be deleted in NeoFlash. NEO still removes its own automatic ones after 30 days when it opens the book.
+- No screen reader was used, and Snapshots was not looked at on Linux.
+- In Ubuntu 5 of 20 repeated runs failed with "Recovery is busy", and none of 40 without the one test that starts a second process. It is a fault of the tests.
