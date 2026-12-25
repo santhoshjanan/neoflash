@@ -1,0 +1,474 @@
+# N7 · Footnotes, sticky notes and export: Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
+
+**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Not yet approved.** Nothing in it is built.
+
+**Goal:** A writer can add footnotes, leave a "come back to this" note at any place in the story, and turn the finished book into an EPUB or a Word file.
+
+**Architecture:** Footnotes and flags stay the marks that NEO writes in a chapter's own file. `src/markup.rs` already keeps those marks whole. It now also reads, numbers, adds and removes them. Both kinds are typed in one small box at the foot of the window. Export is separate from the editor: `src/manuscript.rs` turns a book's files into plain sections and paragraphs, and `src/epub.rs` and `src/word.rs` write those into a ZIP file made by `src/zip.rs`.
+
+**Tech Stack:** Rust 2024, Iced 0.14, `serde_json`. No new crate. `tools/check-export.py` uses only Python's standard library and is never part of the program.
+
+**Spec:** Rows N02, X02 and M03 of [parity](../../parity.md), the Footnotes switch in O1 and the export rule in the [design](../specs/2026-12-23-neoflash-design.md). NEO at [d01b351](../../discovery.md): `app/footnotes.js`; `app/typing.js` lines 655–705 and 815–905; `app/export.js` lines 1–215; `app/print.js` lines 810–880, 1036–1525 and 1776–1858; `main.js` lines 1700–1720 and 1812–1858; `scripts/footnotes.e2e.js`.
+
+## Three builds
+
+| Build | Version | Adds |
+|---|---|---|
+| 1. Footnotes | 0.17.0 | Ctrl+Shift+N, numbers on the page, changing and removing a footnote, and footnotes that survive cut and paste |
+| 2. Sticky notes | 0.18.0 | Ctrl+Shift+X, View → Sticky notes, Go to and Resolve, and joining or removing a chapter that has flags |
+| 3. Export | 0.19.0 | Export as EPUB… and Export as Word… in File |
+
+A version number here marks a build. None is released until the writer asks. The full steps of all three builds are below, so one approval can cover them all.
+
+## What it is like to use
+
+**A footnote** Press Ctrl+Shift+N in a sentence. A small raised number appears there, and a box opens at the foot of the window. Type the note and press Enter. The caret is back in the sentence, just past the number. With the caret beside a number, the same keys open that note again. In the box, Page Up and Page Down go to the footnote before or after it in the chapter.
+
+```
+ The ferry left at dusk.³ Nobody waved.
+ ────────────────────────────────────────────────────────────
+ Footnote 3   Tally clerks recorded weight in stone.▏
+                                             Enter to go back
+```
+
+**A sticky note** Press Ctrl+Shift+X. A ⚑ appears, and the same box asks "What needs doing here?". Enter goes back to the page, just past the flag. Shift+Enter adds a line. View → Sticky notes lists every open note in the book. There Enter goes to the place, and Delete resolves the note, which also takes the flag off the page.
+
+**Export** File → Export as EPUB… or Export as Word… opens the usual save window. The status line then says "Exported: The-Seawall.epub".
+
+## Choices for the writer
+
+1. **Footnotes, then sticky notes, then export. Recommended.** The exports have to carry footnotes and leave flags out, so they come out right the first time. The alternative puts export first, if you need a file for readers soon. Footnotes that are already in a NEO book would be exported either way.
+2. **Raised numbers on the page, one series through the whole book. Recommended.** NEO and both exports number that way. The numbers are never saved. The alternative keeps today's † on the page.
+3. **The words are typed in a box at the foot of the window. Recommended.** NEO puts the box under the sentence and lists a chapter's footnotes under its last line. NeoFlash's page is one native text field, and nothing can stand between its lines. The page stays in view, and Page Up and Page Down take the place of the list. The alternative is a page of its own for footnotes, like Notes, which takes you away from the sentence.
+4. **Footnotes has a switch in Options, off at first. Recommended.** NEO and your approved Options design have it. A footnote that is already in a book always shows and can always be changed. Sticky notes and export need no switch, as in NEO. The alternative has Ctrl+Shift+N on from the start.
+5. **A deleted footnote always sends its words to Darlings. Recommended.** NEO does this when you delete the number itself. When you delete a passage that has one in it, NEO relies on Ctrl+Z alone. The alternative follows NEO exactly.
+6. **A resolved or deleted sticky note is gone, except for Ctrl+Z. Recommended.** NEO does the same. Such a note is a reminder and not part of the story. The alternative sends its words to Darlings too.
+7. **The EPUB's cover is your own picture, or there is none. Recommended.** NEO draws a cover when a book has no picture. The approved design says that NeoFlash never puts generated art into an export without asking. Most stores take the cover as a separate file. The alternative makes a plain cover from the title and your name.
+8. **A book with Malayalam carries the Rachana font inside its EPUB. Recommended.** Many reading apps have no good Malayalam font. It adds 0.3 MB, only to those books, and its licence allows this. A reader can still choose another font. The alternative leaves it to the reading app. In Word, the file names your two fonts and does not carry them.
+9. **The files are not compressed. Recommended.** An EPUB or Word file is a ZIP file, and a ZIP file may hold its parts as they are. Our own writer for that is about 100 lines. A novel then takes about 0.8 MB, where a compressed one takes 0.3 MB. The alternative adds a compression library to the program.
+
+New labels: **Footnotes** in Options with NEO's "Numbered notes at the foot of the page.", **Footnote** in Edit, "Footnote 3", "Enter to go back", "Footnote removed. Its words are in Darlings. Ctrl+Z brings it back.", "A footnote goes into the story. Click into a line of it first.", **Sticky note** in Edit, **Sticky notes** in View, "What needs doing here?", "Sticky note removed. Ctrl+Z brings it back.", "No sticky notes", "Not on a page", **Go to**, **Resolve**, "Sticky notes cannot be read.", **Export as EPUB…** and **Export as Word…** in File, "Exported: " with the filename, "Not exported · " with the reason, and "There’s nothing in this book to export yet." In the messages with several footnotes, "Footnote" becomes "2 footnotes" and "Its" becomes "Their".
+
+The stored names stay NEO's: `fn`, `data-note`, `ph-mark`, `data-sid`, `stickies.json`, `features.footnotes`, `uuid` and `coverImage`.
+
+## Global Constraints
+
+- Never write an original NEO library. Only marked copies and NeoFlash's own library are written. A book that is Reading only shows its footnotes and flags, takes no new ones, and can be exported.
+- A mark that is not touched keeps its exact bytes. A new one has NEO's exact form: `<span class="fn" data-note="…" contenteditable="false">` with U+200B inside, and `<span class="ph-mark" data-sid="…" contenteditable="false">⚑</span>`.
+- Opening, reading and numbering write nothing and are no change to undo.
+- Marks are never counted as words or characters, never searched as text, and never leave NeoFlash as a stray ⚑, † or raised number in another program.
+- Text is never replaced, moved or deleted before a copy of it is safely on disk. What gains words is written first.
+- Words that only move or come back are not new words for today, the sprint or the daily goal. A footnote's own words are not counted at all, as in NEO.
+- An export only reads the book. The one exception is `uuid`, which NEO also writes once. An export that fails leaves an older file of the same name as it was.
+- Every action has a keyboard route, on Windows, Linux and macOS. System windows come only from `src/dialog.rs`.
+- NeoFlash never displays HTML. The EPUB's pages are only written.
+- No new crate. Compare size with 6,135,296 bytes, and memory with 28 MB at the start and 30 MB after a walk through every screen.
+- Use only made-up books in tests and checks.
+
+## Review Focus
+
+1. Ctrl+Shift+N opens a new book today, and Ctrl+Shift+X is not guarded either. A slip must never throw the page away or cut a passage. Pinned in Tasks 63 and 67.
+2. A tenth footnote makes the number wider, and one added in Chapter 1 moves every later number. The caret, undo and the saved place must not slip, and no later chapter may count as changed. Pinned in Task 62.
+3. NeoFlash is stopped while a note is being typed. The words must be there at the next start. Pinned in Task 63.
+4. A passage with a footnote is cut, something else is copied in another program, and the passage is pasted. The old passage must not come back in place of the new words. Pinned in Task 64.
+5. A long bilingual novel with odd NEO formatting is exported while the old file is open in Word. No word may go missing without being named, and the old file must stay whole. Pinned in Tasks 70 and 73.
+
+## Files
+
+| File | What it is for |
+|---|---|
+| `src/markup.rs`, new `src/footnote.rs` in it, as `ghosts.rs` is | Marks in a chapter: read, number, add, change, take out |
+| New `src/jotter.rs` | The box at the foot of the window, for footnotes and sticky notes |
+| New `src/carried.rs` | What was cut or copied in NeoFlash, with its styles and marks |
+| New `src/sidecar.rs` | The list files beside a book, taken out of `src/darlings.rs` |
+| New `src/stickies.rs` | `stickies.json`, and pairing its notes with flags |
+| New `src/stickies_page.rs` | The Sticky notes screen |
+| New `src/manuscript.rs` | A book as sections, paragraphs and runs, for any export |
+| New `src/zip.rs`, `src/epub.rs`, `src/word.rs` | The files themselves |
+| New `src/export.rs` | The commands, the save window and the messages |
+| New `tools/check-export.py` | Reads an exported file again, without our code |
+
+Each has a `_tests.rs` file beside it. All new ones except `jotter`, `stickies_page` and `export` go on the 95% list in `check.ps1` and in the README's copy of it.
+
+## Build 1 · Footnotes (0.17.0)
+
+### Task 61: Read footnotes, and count without marks
+
+**Files** Create `src/footnote.rs`, `src/footnote_tests.rs`. Extend `src/markup.rs`, `src/passage.rs`, `src/chapters.rs`, `check.ps1`.
+
+**Consumes** `Piece::mark`, `neo::next_tag`, `neo::decode`, `progress::count`.
+
+**Produces**
+
+- `pub enum Mark { Note(String), Flag(String) }`: a footnote's words, or a flag's `data-sid`, both decoded
+- `Chapter::marks(&self) -> Vec<(Place, Mark)>`, in reading order. The place is just before the mark.
+- `Chapter::mark_at(&self, at: Place) -> Option<(Place, Mark)>`: the mark that ends or starts at this place. The one before the caret wins.
+- `Chapter::said(&self) -> String`: the text without marks. It is used for counting and for everything that leaves the page as plain words.
+
+**Rules**
+
+- A `span` counts as a mark only as it does now, by its class. A missing `data-note` or `data-sid` is an empty string.
+- `counted`, `Passage::text`, `chapters::shown`, a new Darling's `text` and the chapter list's first words all use `said`.
+- `is_empty` stays as it is: a chapter with only a mark is not empty.
+
+- [ ] Failing tests:
+  - `a_footnote_is_read_with_its_words`: `data-note="A &quot;quoted&quot; &amp; note"` gives `A "quoted" & note`, also with the attributes in the other order, as Chromium writes them.
+  - `marks_are_no_words_and_no_characters`: `<p>The[mark] scale ⚑ rose</p>` with a real footnote and flag has 3 words and 12 characters. Today the characters are 14.
+  - `the_mark_beside_the_caret_is_found`: before, after, between two marks, and not two letters away.
+  - `plain_words_have_no_marks`: a Darling's `text` and a copied Malayalam sentence with a footnote in the middle of it.
+- [ ] Implement.
+- [ ] Break two rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+
+### Task 62: Numbers on the page
+
+**Files** Extend `src/footnote.rs`, `src/markup.rs`, `src/editor.rs`, `src/typography.rs`, `src/studio.rs`, `src/chapters.rs`, `src/history.rs`, `src/session.rs`, `src/versions.rs`, `src/darlings_view.rs`.
+
+**Consumes** Task 61.
+
+**Produces**
+
+- `pub fn raised(n: usize) -> String`: the digits `⁰¹²³⁴⁵⁶⁷⁸⁹`
+- `Chapter::numbered(&self, first: usize, places: &mut [Place]) -> Chapter`: every footnote's shown text is its number from `first`. The places move so that they stay beside the same letters.
+- `Book::footnotes_before(&self, id: &str) -> usize`, from the texts in memory
+- `Editor::steady(&mut self)`: puts the caret, and each end of a selection, outside a number. It goes on in the direction it was moving, or to the nearer side after a click.
+- `Shown::mark: bool`: the page draws a mark in the accent colour, in one font for all digits
+
+**Rules**
+
+- The shown text of a mark is not part of the file. `html` does not change, `Para::source` stays, and two chapters that differ only in their numbers are the same chapter. `checked` compares the text without numbers.
+- A chapter is numbered when it is opened, after each step that adds or takes a footnote, and after a change of the chapter list. Other chapters are not opened for it.
+- A step in the history keeps the numbers of its own time. When it is undone, its chapter and caret are numbered again first.
+- An earlier version and a Darling are numbered from 1.
+
+- [ ] Failing tests:
+  - `numbers_run_through_the_book`: two in Chapter 1 and one in Chapter 2, also when Chapter 2 is moved up.
+  - `numbering_changes_no_file`: opening and leaving a chapter that starts at 12 writes nothing, adds no step, and shows no unsaved mark.
+  - `the_caret_never_stands_in_a_number`: Left, Right, Up, Down, a click and a selection with Shift, at `¹²`.
+  - `the_tenth_footnote_moves_no_caret`: 9 footnotes, a tenth before the caret, undo and redo. The caret stays between the same letters.
+  - `a_place_is_found_again`: `places.nf` from today's version still leads to the same letter when the number has two digits.
+- [ ] Implement.
+- [ ] By keys: numbers 1 to 12 in an English and a Malayalam sentence, on Paper and on Night, at three font sizes. If a font lacks some digits, use the font of the menus for all of them. Then break three rules on purpose, run the checks, tick, commit.
+
+### Task 63: Write, change and remove a footnote
+
+**Files** Create `src/jotter.rs`, `src/jotter_tests.rs`. Extend `src/footnote.rs`, `src/main.rs`, `src/menu.rs`, `src/options.rs`, `src/studio.rs`, `src/aside.rs`, `src/recovery.rs`.
+
+**Consumes** Tasks 61 and 62, `history::Step`, `darlings::Edit::Add`, `chapters::write`.
+
+**Produces**
+
+- `Chapter::add_mark(&self, at: Place, mark: &Mark) -> Result<(Chapter, Place), Protected>`: the place is just past it
+- `Chapter::set_note(&self, at: Place, words: &str) -> Option<Chapter>`: only the value of `data-note` changes
+- `Chapter::without_mark(&self, at: Place) -> Option<Chapter>`
+- `Chapter::marks_in(&self, a: Place, b: Place) -> Vec<Mark>`
+- `pub struct Jotter { pub at: Place, pub what: Mark, pub page: Editor, before: Chapter, new: bool }` as `App::jotter: Option<Jotter>`
+- `Msg::Footnote`, `Msg::Jot(Action)`, `Msg::JotDone`, `Msg::JotTurn(bool)`
+- `App::footnotes: bool`, read and written as `features.footnotes`
+
+**Rules**
+
+- The menu item is `&Footnote`, with Ctrl+Shift+N, after Paste. With Shift, `n` is `Msg::Footnote` and never `Msg::New`. With the switch off, the keys do nothing, and Edit does not list Footnote. A number under the caret still opens.
+- A selection is kept. The mark goes to its end, as in NEO. A gray line, a section break, a part that NeoFlash cannot change, a title and a page of Notes take no footnote. The message says where one goes.
+- A new line, a tab or several of them in a footnote become one space. Its ends are trimmed when the box closes.
+- Each change in the box is put into the chapter at once, so that saving and recovery need nothing new. All of it is one step in the history. A new footnote that is left empty leaves no step at all.
+- The box closes with Enter or Escape, when the page is clicked, and before anything that leaves the page. It does not close when another window comes to the front. Enter that belongs to a Malayalam composition does not close it.
+- In the box, Ctrl+Z undoes only what was typed there. Page Up and Page Down keep what was typed and go to the next footnote of the chapter.
+- When Backspace, Delete, typing or pasting takes marks from the page, their words go to Darlings first. This is one step with the change on the page. The entry has NEO's label `Footnote`, the chapter's id and `<p>words</p>`. If Darlings cannot be saved, the page stays as it is and says why. An empty footnote just goes.
+- `Msg::Cut` and Move to Darlings take footnotes along, and add no entry for them.
+
+- [ ] Failing tests:
+  - `the_keys_open_no_new_book`: Ctrl+Shift+N with the switch on, off, and in a text file. The page and its unsaved words stay.
+  - `a_footnote_has_the_form_of_neo`: the exact bytes, with `&`, `<`, `>`, `"` and a no-break space.
+  - `an_open_note_is_changed_in_place`: other attributes and their order stay.
+  - `an_empty_note_leaves_nothing`: a new one and an old one that is emptied.
+  - `one_undo_takes_a_whole_footnote`, and redo brings it back with its number.
+  - `what_is_typed_in_the_box_is_recovered`: stop after a change, start again.
+  - `deleted_footnotes_go_to_darlings`: Backspace, Delete, a selection with two, and one undo that takes both out of Darlings again.
+  - `darlings_that_cannot_be_saved_keep_the_footnote`.
+  - `a_footnote_is_not_counted_today`: 40 words in a note change neither the total nor today.
+  - `enter_ends_a_composition_first`.
+- [ ] Implement.
+- [ ] By keys in the real program: add three, change one, turn through them, remove one, undo, close and open. Try it in a window of 780 by 480 and with the chapter list kept open.
+- [ ] Break four rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+
+### Task 64: Cut, copy and paste keep footnotes and styles
+
+**Files** Create `src/carried.rs`, `src/carried_tests.rs`. Extend `src/passage.rs`, `src/menu.rs`, `src/main.rs`, `src/editor.rs`.
+
+**Consumes** `Chapter::cut`, `Chapter::put`, `Chapter::said`, `App::note_cut`.
+
+**Produces**
+
+- `Chapter::copied(&self, a: Place, b: Place) -> Option<Passage>`
+- `pub struct Carried { words: String, passage: Passage }` and `App::carried: Option<Carried>`
+- `Carried::matches(&self, pasted: &str) -> bool`, after `document::canonical` on both
+- `Chapter::paste(&self, a: Place, b: Place, passage: &Passage) -> Result<(Chapter, Place), Protected>`
+
+**Rules**
+
+- The clipboard gets plain words without marks, as other programs need. NeoFlash keeps the styled passage beside it until something else is cut or copied, or the program ends.
+- When what is pasted is exactly those words, the styled passage goes in, also in another chapter or another book. Anything else goes in as plain words, as now.
+- A pasted passage joins the line it is put into, as plain words do now. It does not become paragraphs of its own.
+- A passage that cannot go in as it is goes in as plain words, and its footnotes go to Darlings with the message for removed footnotes.
+- Ctrl+C and Ctrl+X in the editor widget go through `Msg::Copy` and `Msg::Cut`, so the keys and the menu do the same.
+- Pages of Notes keep their styles in the same way. Footnotes and flags are left out there. A text file takes plain words.
+
+- [ ] Failing tests:
+  - `a_footnote_travels_with_its_sentence`: in the same line, another chapter and another book.
+  - `bold_and_italic_come_along`.
+  - `the_clipboard_has_only_words`: `The scale`, with no number.
+  - `newer_words_win`: copy, change the clipboard outside, paste.
+  - `a_passage_pastes_into_the_middle_of_a_line` with one paragraph and with three.
+  - `what_moved_is_not_new_today`: cut and paste a passage of 50 words with a footnote.
+  - `a_text_file_gets_plain_words`.
+- [ ] Implement.
+- [ ] Break three rules on purpose, run the checks on both systems, tick, commit.
+
+### Task 65: Accept and record 0.17.0
+
+- [ ] Extend `tools/check-neo-copy.js` with `--footnotes <library> <book> <new folder>`. NEO's own code reads the marks that NeoFlash wrote with the same words and numbers. NeoFlash reads those that NEO wrote.
+- [ ] Set the version to 0.17.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [ ] By keys in the real program, with a made-up bilingual book: everything in Tasks 62 to 64 in one go, a restart in the middle of a note, a snapshot and a restore with footnotes, a chapter with footnotes moved and removed, and a Reading only book.
+- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+
+## Build 2 · Sticky notes (0.18.0)
+
+### Task 66: Read and write `stickies.json`
+
+**Files** Create `src/sidecar.rs`, `src/stickies.rs` and their tests. Change `src/darlings.rs`. Extend `src/history.rs`, `src/carry.rs`, `src/chapters.rs`.
+
+**Consumes** `darlings::{all, change, make, mended}`, `chapters::{write, id, Watch}`, `Chapter::marks`.
+
+**Produces**
+
+- `sidecar::read(book: &Path, name: &str, unread: &str) -> io::Result<Vec<Value>>` and `sidecar::write(book: &Path, name: &str, all: &[Value], at: Watch<'_>) -> io::Result<()>`. Darlings use them with the same behavior as now.
+- `pub struct Sticky(Value)` with `id`, `chapter`, `text` and `resolved`. Fields that NeoFlash does not know stay.
+- `pub enum Edit { Put { at: usize, sticky: Sticky }, Drop { id: String } }`. `Put` replaces the note with the same id.
+- `stickies::list(book)`, `stickies::change(book, edits, at) -> io::Result<Vec<Edit>>`, as for Darlings
+- `stickies::pair(all: &[Sticky], pages: &[(String, Vec<String>)], fresh: &mut dyn FnMut() -> String) -> Paired`: NEO's `reconcileMarks`. `Paired` has the edits, and the flags that need another id.
+- `Step::stickies` and `Step::stickies_back`, turned and applied as Darlings are
+
+**Rules**
+
+- A new note is `{"id":"s-…","chapterId":"…","text":"","resolved":false}` at the end of the list, with `chapters::id`.
+- Pairing gives a copied flag an id and a copy of the words of its own, corrects the chapter of a flag that moved, and gives a flag without a note an empty one. A note without a flag stays. Pairing is written with the next change, never when a book is only opened.
+- A file that cannot be read is never written over. Its message is "Sticky notes cannot be read."
+
+- [ ] Failing tests:
+  - `darlings_read_and_write_as_before`: the existing tests pass unchanged on the shared code.
+  - `a_list_from_neo_is_read`, with a field that NeoFlash does not know, and a resolved entry.
+  - `a_copied_flag_gets_its_own_note`, `a_moved_flag_belongs_to_its_new_chapter`, `a_flag_without_a_note_gets_an_empty_one`.
+  - `opening_a_book_writes_no_list`.
+  - `a_damaged_list_is_kept`, `a_failed_write_changes_nothing` at every write in turn.
+- [ ] Implement.
+- [ ] Break three rules on purpose, run the checks on both systems, tick, commit.
+
+### Task 67: Leave a flag and write its note
+
+**Files** Extend `src/jotter.rs`, `src/footnote.rs`, `src/main.rs`, `src/menu.rs`, `src/studio.rs`, `src/recovery.rs`.
+
+**Consumes** Tasks 63 and 66.
+
+**Produces** `Msg::Sticky`, and `Jotter` for `Mark::Flag`. `Chapter::without_flag(&self, at: Place) -> Option<Chapter>`, which also tidies the spaces.
+
+**Rules**
+
+- The menu item is `Sticky &note`, with Ctrl+Shift+X, after Footnote. With Shift, `x` is `Msg::Sticky` and never cuts. The flag and one space after it go in at the caret, or at the end of a selection.
+- The note belongs to the list file and not to the chapter. The chapter with the flag is saved first, then the note. While the box is open, the note is saved with the same timer as the page, and at once when the box closes.
+- Words in the box that are not saved yet are in the recovery draft, with the id of their flag.
+- Enter goes to just past the flag and its space. Shift+Enter adds a line. An empty note keeps its flag, as in NEO.
+- Backspace and Delete at a flag, and any change that takes a flag from the page, drop its note in the same step, with the message. `Msg::Cut` and Move to Darlings leave the note in the list.
+- Removing a flag between two spaces leaves one. A no-break space that NEO put beside it becomes a plain one.
+
+- [ ] Failing tests:
+  - `the_keys_cut_nothing`: Ctrl+Shift+X with a selection.
+  - `a_flag_has_the_form_of_neo`, with the space after it.
+  - `the_note_is_saved_beside_the_book`, with two lines and Malayalam.
+  - `one_undo_takes_flag_and_note`, and redo brings both back with the words.
+  - `backspace_on_a_flag_drops_its_note`, `a_cut_flag_keeps_its_note`.
+  - `a_note_is_recovered`: stop while typing in the box.
+  - `a_list_that_cannot_be_saved_says_so`: the words stay in the box, and Retry works.
+- [ ] Implement. Try it by keys, break three rules on purpose, run the checks, tick, commit.
+
+### Task 68: The Sticky notes screen, and chapters with flags
+
+**Files** Create `src/stickies_page.rs`, `src/stickies_page_tests.rs`. Extend `src/shelf.rs` (`Screen::Stickies`), `src/menu.rs`, `src/studio.rs`, `src/carry.rs`, `src/removal.rs`, `src/chapters.rs`, `src/arrange.rs`, `src/outline.rs`, `src/restore.rs`.
+
+**Consumes** Tasks 66 and 67.
+
+**Produces** `stickies_page::Act { Open, Leave, Pick(usize), GoTo, Resolve, Travel(bool) }` and `Msg::Stickies(Act)`.
+
+**Rules**
+
+- The menu item is `Stick&y notes`, after Notes in View.
+- The screen lists the open notes in the order of the book. Each row has the chapter's name, the note's words and the words around its flag. Notes without a flag come last, under "Not on a page". They can only be resolved.
+- Up and Down choose, Enter or Go to opens the chapter with the box on that note, and Delete or Resolve takes flag and note away. Ctrl+Z works there, as in Darlings. Escape goes back to the page and its caret.
+- The chapter list shows ⚑ after a chapter that has a flag on its page.
+- Flags no longer stop a chapter from being joined, folded or removed. `has_flags` goes, with its messages. A joined chapter's notes get the id of the chapter above in the same step. The notes of a removed chapter wait under "Not on a page" and find their flags again when it comes back.
+- A restored version may have a flag whose note is gone. It gets an empty one with the next change.
+
+- [ ] Failing tests:
+  - `notes_are_listed_in_the_order_of_the_book`, `a_note_without_a_flag_can_only_be_resolved`.
+  - `go_to_opens_the_right_flag`: two flags in one line, in another chapter.
+  - `resolve_and_undo_from_the_list`, in a chapter that is not open.
+  - `joining_takes_the_flags_along`, `removing_and_undoing_pairs_them_again`: compare both files to the byte after undo.
+  - `a_restore_with_an_old_flag_loses_nothing`.
+  - `an_empty_list_says_so`, `an_unreadable_list_says_so`.
+- [ ] Implement. By keys, with 40 notes in 12 chapters and a window of 780 by 480. Break four rules on purpose, run the checks, tick, commit.
+
+### Task 69: Accept and record 0.18.0
+
+- [ ] Extend `tools/check-neo-copy.js` with `--stickies <library> <book> <new folder>`. NEO's `mergeSidecar` and `reconcileMarks` find nothing to correct in what NeoFlash wrote, and NeoFlash reads a list that NEO wrote.
+- [ ] Set the version to 0.18.0. Run all checks and rebuild. By keys: leave three flags, write, restart, go to each, resolve one, undo, join and remove a chapter with a flag, undo both, and close `stickies.json` to writing.
+- [ ] Record everything as in Task 65. Commit. Ask the writer to try it.
+
+## Build 3 · Export (0.19.0)
+
+### Task 70: The book as sections and paragraphs
+
+**Files** Create `src/manuscript.rs`, `src/manuscript_tests.rs`. Extend `src/chapters.rs`, `src/main.rs`.
+
+**Consumes** `Book::version`, `neo::{chapters, decode, next_tag}`, `Book::lone`.
+
+**Produces**
+
+```rust
+pub struct Manuscript {
+    pub title: String, pub subtitle: String, pub author: String,
+    pub language: String, pub uuid: String,
+    pub cover: Option<(Vec<u8>, &'static str)>, // the picture, and png, jpg or webp
+    pub sections: Vec<Section>, pub contents: bool,
+}
+pub struct Section {
+    pub kind: &'static str, // as in neo::KINDS
+    pub heading: String, pub own: String, // the writer's own title, at the end of the heading
+    pub in_part: bool, pub front: bool, pub paras: Vec<Para>,
+}
+pub enum Set { Prose, Flush, Poetry, Box, Break, Blank }
+pub struct Para { pub set: Set, pub align: Align, pub runs: Vec<Run>, pub language: Option<&'static str> }
+pub enum Align { Natural, Center, Right }
+pub enum Run { Text { words: String, bold: bool, italic: bool, under: bool, strike: bool }, Line, Note(String) }
+```
+
+- `manuscript::paras(html: &str, story: bool) -> Vec<Para>`
+- `Book::keep_uuid(&mut self) -> String`: the book's `uuid`, written once
+- `Book::manuscript(&self, uuid: String) -> Result<Manuscript, String>`: it only reads, and the error is what the writer reads
+
+**Rules** These are NEO's, from `parasFromHtml` and `exportChapters`.
+
+- It reads the file and not the editor's model, because the editor protects formatting that an export has to understand. Words outside a paragraph, in a table, a list or an unknown tag become paragraphs. No word is ever dropped.
+- Flags, gray outline lines and the section breaks that NEO planted for them are left out. Empty lines in the story become one blank line, and none at the top or the end of a chapter. On other pages they are left out.
+- An italic inside an italic is upright. No-break spaces beside another space or at the edge of a paragraph become plain ones, and all others stay. Characters that XML forbids are left out.
+- A book with one chapter has no heading. A heading is "Chapter 7 — Holston", with an en dash in German, Dutch, Polish, Romanian, French, Italian and Hungarian. `exportCustomChapterTitles` in the book's library gives the title alone. A part's first line is its title. An empty front or back page is left out. The Contents entry marks the place of the contents.
+- The language is the library's `spellLanguage`. Without one, it is the language of the script that has most of the letters, such as `ml` for Malayalam and `hi` for Devanagari, and `en` for Latin letters. A paragraph that is mostly in another script has a language of its own.
+- A chapter that cannot be read stops the export: "Chapter 3 cannot be read." with the reason. No cover is used when its name is not NEO's `cover-<number>` with `png`, `jpg` or `webp`, or when the picture is not what its name says.
+- A book without `uuid` gets one, written to `book.json` before the file is made. When the book may not be written, the number is made from its folder's name and its first chapter's id, so it is the same each time.
+
+- [ ] Failing tests:
+  - `no_words_are_lost`: a chapter with a `div`, a table, a list, loose text, `<br>`, an unknown tag and a damaged end. All its words come out in order.
+  - `flags_and_gray_lines_stay_home`, `blank_lines_come_out_as_on_the_page`.
+  - `emphasis_in_emphasis_is_upright`, `no_break_spaces_of_the_writer_stay`.
+  - `headings_are_neos`: numbered, titled, unnumbered, prologue, parts with restarted numbers, one chapter, and titles only.
+  - `front_pages_come_first`, with and without Contents.
+  - `the_language_follows_the_letters`: English, Malayalam, an English book with one Malayalam paragraph, and `spellLanguage`.
+  - `an_unreadable_chapter_stops_the_export`.
+  - `the_number_of_a_book_stays`: two exports, and a Reading only book, whose folder is unchanged to the byte.
+- [ ] Implement.
+- [ ] Break four rules on purpose, run the checks on both systems, tick, commit.
+
+### Task 71: Write an EPUB
+
+**Files** Create `src/zip.rs`, `src/epub.rs`, their tests, and `tools/check-export.py`.
+
+**Consumes** Task 70, the Rachana font already in the program.
+
+**Produces** `zip::pack(parts: &[(String, Cow<'_, [u8]>)]) -> io::Result<Vec<u8>>` and `epub::pack(book: &Manuscript, modified: &str) -> io::Result<Vec<u8>>`
+
+**Rules**
+
+- The ZIP file is stored, with CRC-32, UTF-8 names and a fixed date of 1 January 1980. `mimetype` comes first, without extra fields. More than 65,535 parts or 4 GB is an error.
+- The parts, their names, the reading order, the style sheet and the footnotes are those of `buildEpubEntries` and `chapterXhtml` in NEO, with these differences:
+  - Without a cover there is no cover page and no mention of one.
+  - Each page and `content.opf` has the book's `xml:lang`, and a paragraph with a language of its own has that.
+  - With Malayalam in the book, `fonts/Rachana-Regular.ttf` and its licence are inside. Only paragraphs with `lang="ml"` name it.
+  - A LitRPG box uses the reader's own fixed-width font.
+- A footnote is a link that a reading app shows in place, and its words stand at the end of the chapter with a link back. Numbers run through the book.
+
+- [ ] Failing tests:
+  - `a_zip_is_read_by_others`: known CRC-32 values, sizes and offsets, a Malayalam name, an empty part.
+  - `the_type_comes_first_and_as_it_is`: bytes 30 to 58 of the file are `mimetypeapplication/epub+zip`.
+  - `every_part_is_listed_once`: the manifest, the reading order and the contents name the same chapters.
+  - `footnotes_lead_there_and_back`, across two chapters.
+  - `special_letters_are_safe`: `&`, `<`, `"`, an emoji and a forbidden control character in the title, a heading, a note and the text.
+  - `only_a_malayalam_book_has_the_font`, `no_cover_leaves_no_trace`.
+- [ ] Implement.
+- [ ] Write `tools/check-export.py <file> <book folder>`: it opens the file with Python's `zipfile`, reads every part as XML, follows every link, and compares the words with those in the chapter files, by code that shares nothing with ours. See it fail on a file with one word changed and one link broken.
+- [ ] Look at a chapter, a footnote, a part page and Malayalam in the browser pane, as a check only. Break three rules on purpose, run the checks, tick, commit.
+
+### Task 72: Write a Word file
+
+**Files** Create `src/word.rs`, `src/word_tests.rs`. Extend `tools/check-export.py`, `Cargo.toml` (feature `Win32_Globalization` of `windows-sys`, already downloaded).
+
+**Consumes** Task 70, `zip::pack`, `App::font`, `App::indic`.
+
+**Produces** `word::pack(book: &Manuscript, font: &str, indic: &str, paper: Paper) -> io::Result<Vec<u8>>` and `pub enum Paper { Letter, A4 }` with `Paper::here() -> Paper`
+
+**Rules**
+
+- The parts and the styles are those of `docxEntriesOf` in NEO: Title, Subtitle, Author, Heading 1 to 3, Body Text, Body Text No Indent, Poetry, Scene Break, Emphasis, Strong and real Word footnotes. An editor can restyle the book, and Word's navigation pane shows its chapters.
+- Word sets Malayalam with a second set of properties, which NEO leaves out. Each run and style therefore also has `w:cs` with the Indic font, `w:szCs`, `w:bCs`, `w:iCs` and `w:lang` with `w:bidi`. Without them, bold Malayalam is not bold in Word.
+- The paper is Letter where the computer's region uses it, and A4 elsewhere and when it is unknown.
+- A cover is not part of a Word file, as in NEO.
+
+- [ ] Failing tests:
+  - `properties_are_in_the_order_word_wants`: compare whole runs and paragraphs as text.
+  - `footnotes_are_words_own`: the numbers 1 to n, the two separators, and no footnote part in a book without any.
+  - `bold_malayalam_is_bold`, `each_script_has_its_font`.
+  - `a_chapter_starts_a_page`, also the only one, which has no heading.
+  - `a_box_is_one_box`: three LitRPG lines, with their spaces.
+- [ ] Implement.
+- [ ] Extend `tools/check-export.py` for `.docx`. Then let Word, which is on this computer, open the file without showing it, count paragraphs and footnotes, read the styles, and close without saving. Use an own Word process and end only that one.
+- [ ] Break three rules on purpose, run the checks, tick, commit.
+
+### Task 73: Export from the File menu
+
+**Files** Create `src/export.rs`, `src/export_tests.rs`. Extend `src/main.rs`, `src/menu.rs`, `src/dialog.rs`, `src/shelf.rs`.
+
+**Consumes** Tasks 70 to 72, `recovery::replace`.
+
+**Produces** `pub enum Kind { Epub, Word }`, `Msg::Export(Kind)`, `Msg::Exported(Kind, Result<PathBuf, String>)`, `export::name(title: &str) -> String`
+
+**Rules**
+
+- The menu items are `&Export as EPUB…` and `Export as &Word…`, before Goals. Both commands are in File when a book is open on its page. A text file and the Bookshelf do not have them.
+- An open box is closed and the page saved first. If that fails, nothing is exported, and the page says why.
+- The suggested name is the title with letters of every script, digits and `-` for spaces: `കടൽ-The-Seawall.epub`. The window opens in the folder of the last export on this computer, and the first time in `NeoFlash` in the home folder, because Windows blocks NeoFlash in Documents on some computers. A name without the right ending gets it.
+- The file is made in another thread, so that the page can be written on. A second export waits until the first is done. It is written beside the old one and then takes its place. The filename must not be inside any known library folder.
+- When Windows refuses because the file is open in Word, the message is "Not exported · Close The-Seawall.docx in the other program and try again."
+- Leaving the save window changes nothing and says nothing. A book number that was not saved does not stop the export.
+
+- [ ] Failing tests:
+  - `the_newest_words_are_exported`: type, then export without waiting.
+  - `a_failed_export_keeps_the_old_file`: at every write in turn.
+  - `a_library_is_never_overwritten`: `book.json` and a chapter's folder as the target.
+  - `names_keep_malayalam`, and a title of only punctuation gives `Untitled`.
+  - `leaving_the_window_changes_nothing`, `an_empty_book_says_so`.
+  - `the_menu_has_export_only_in_a_book`.
+- [ ] Implement.
+- [ ] By keys in the real program: both exports of a bilingual book with footnotes and flags, again over the old files, and with the file open in Word. Measure a book of 100 chapters and 300,000 words: the page must take keys all the time, and the file should be ready within 3 seconds.
+- [ ] Break three rules on purpose, run the checks on both systems, tick, commit.
+
+### Task 74: Accept and record 0.19.0
+
+- [ ] Set the version to 0.19.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [ ] Run `tools/check-export.py` on both files of three made-up books: a bilingual novel with parts, front pages and footnotes; one short story without chapters; and a copy with damaged and unknown formatting.
+- [ ] Compare the Malayalam chapter openings, conjuncts and chillus in both files with the page, for row M03.
+- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README and the [handoff notes](../README.md). Say that no EPUB store or reading device has been tried. Commit. Ask the writer to open both files in the programs they use.
+
+## Not in this plan
+
+PDF, the KDP paperback, NEO's Manuscript Format, plain text, Markdown and web pages, Chapter titles only in Options, exporting one chapter or a shelf, making a cover, importing Word files, and email. They can use `src/manuscript.rs` later. Also left out are clicking a number to open it, a list of footnotes under the chapter, and sticky notes beside Notes.
+
+NEO opens a footnote with a click. In NeoFlash a click only places the caret beside the number, and Ctrl+Shift+N opens it.
