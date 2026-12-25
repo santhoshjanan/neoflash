@@ -228,7 +228,7 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 
 ## Build 2 · Darlings (0.15.0)
 
-**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Tasks 51 to 54 are built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
+**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Tasks 51 to 55 are built, as 0.15.0. The writer has not tried it yet. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
 
 **What the writer gets** Select a passage and press Ctrl+Shift+D. It leaves the page and waits in Darlings, which opens from View. From there it goes back to its old place, or to a place the writer chooses. A chapter that has writing can be removed from the list, and its words wait in Darlings too.
 
@@ -421,10 +421,12 @@ The [global constraints](#global-constraints) hold, with these.
 
 ### Task 55: Accept and record 0.15.0
 
-- [ ] Extend `tools/check-neo-copy.js` with `--darlings <library> <book> <new folder>`. NEO's own `mergeSidecar` keeps what NeoFlash wrote, with its field. NEO's `findDarlingPosition` finds the same place for every Darling that NeoFlash calls certain, and NeoFlash reads one that NEO wrote.
-- [ ] Set the version to 0.15.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
-- [ ] By keys in the real program, with a made-up book: move part of a paragraph and two whole ones, close, open, restore each, undo, change the wording and restore again, delete one forever and undo, remove a chapter, undo. Close `darlings.json` to writing and try a move.
-- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+- [x] Extend `tools/check-neo-copy.js` with `--darlings <library> <book> <new folder>`. NEO's own `mergeSidecar` keeps what NeoFlash wrote, with its field. NEO's `findDarlingPosition` finds the same place for every Darling that NeoFlash calls certain, and NeoFlash reads one that NEO wrote.
+- [x] Set the version to 0.15.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [x] By keys in the real program, with a made-up book: move part of a paragraph and two whole ones, close, open, restore each, undo, change the wording and restore again, delete one forever and undo, remove a chapter, undo. Close `darlings.json` to writing and try a move.
+- [x] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+
+**Accepted** on 25 December 2026, for the writer to try. Results are in [review](../../design/review.md#n6-build-2-native-results--25-december-2026). The Keyboard shortcuts window also names Delete in the chapter list.
 
 ## Build 3 · Notes (0.16.0)
 

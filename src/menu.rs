@@ -43,7 +43,10 @@ pub const KEYS: &[(&str, &str)] = &[
     ("Ctrl+B, Ctrl+I", "Bold, italic"),
     ("Ctrl+Shift+D", "Move the selected passage to Darlings"),
     ("Ctrl+,", "Goals"),
-    ("Alt+Up, Alt+Down", "Move a chapter in the list"),
+    (
+        "Alt+Up, Alt+Down, Delete",
+        "Move a chapter in the list, or remove it",
+    ),
 ];
 
 // The same, as this computer's keyboard names them.

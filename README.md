@@ -26,6 +26,13 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Darlings in 0.15.0, not released yet
+
+- When a passage you love no longer fits, select it and press Ctrl+Shift+D. It leaves the page and waits in Darlings.
+- View, then **Darlings**, shows them. **Restore** puts one back exactly where it was. If the wording there has changed, NeoFlash asks where it should go. **Delete forever** asks first.
+- Delete in the chapter list now also removes a chapter that has writing, after a question. Its words, Outline lines and notes go to Darlings.
+- Ctrl+Z takes back each of these. Darlings are in NEO's format, and each program reads the other's. Text files have no Darlings.
+
 ## Snapshots in 0.14.0, not released yet
 
 - Ctrl+S saves and takes a snapshot of the whole book. The first change of a day also keeps the book as the day found it.
@@ -84,7 +91,7 @@ These follow NEO, and replace the matching lines of 0.10.0 below.
 - Press Enter once for a paragraph, twice for a section break and three times for a new chapter. Holding Enter only makes paragraphs.
 - Backspace at the very start of a chapter joins it to the one above. A chapter with a title or notes is not joined, and the status line says why.
 - Choose the faint **+** between two chapters to add a chapter, part, prologue or other page there.
-- Drag a chapter to move it, or focus it with F6 and press Alt+Up or Alt+Down. Backspace or Delete there removes an entry that is empty.
+- Drag a chapter to move it, or focus it with F6 and press Alt+Up or Alt+Down. Backspace or Delete there removes an entry that is empty. From 0.15.0 it also removes one with writing, after a question.
 - Type a chapter's title above the page.
 - Undo and redo cover the whole book until you close it. NeoFlash never deletes a chapter's file.
 
@@ -108,7 +115,7 @@ Import a library, then open a book. Its chapters are listed on the left, and one
 - Files that are still only in OneDrive or iCloud stop the import. Make the folder available offline first.
 - Once a library is imported, NeoFlash 0.5.0 reports the Bookshelf list as damaged and leaves it alone.
 
-`node tools/check-neo-copy.js <original> <copy>` compares both folders, then reads duplicates of them with NEO's own code from `reference/neo`. Add `--changed <book>/<chapter>` for each chapter you edited, and `--arranged <book>` for each book whose chapters you added, moved, named or removed. `--snapshots <library> <book> <new folder>` compares snapshots instead, on a duplicate.
+`node tools/check-neo-copy.js <original> <copy>` compares both folders, then reads duplicates of them with NEO's own code from `reference/neo`. Add `--changed <book>/<chapter>` for each chapter you edited, and `--arranged <book>` for each book whose chapters you added, moved, named or removed. `--snapshots <library> <book> <new folder>` compares snapshots instead, on a duplicate, and `--darlings` with the same three compares Darlings.
 
 ## Bookshelf in 0.5.0
 
@@ -136,13 +143,13 @@ Ctrl+N starts a book, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves 
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, editor, history, neo, import, markup, chapters, chart, clock, goals, menu, options, outline, own, progress, restore, session, setup, snapshots, sprint, theme, today and versions code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, removal, editor, history, neo, import, markup, passage, chapters, chart, clock, aside, darlings, darlings_page, goals, menu, options, outline, own, progress, restore, session, setup, snapshots, sprint, theme, today and versions code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. A book of 95,000 words with one 20,000-word chapter was [measured](docs/design/review.md#n3-part-1-native-results--24-december-2026). A single text file of that length was not.
 
 ## Manual input checks
 
-The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot shows a made-up book that was not typed by hand. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. On Linux the menu bar, setup, new books and the file windows were tried by hand on one computer. Malayalam keyboards were not tried there. macOS has no menu bar yet and has not been tested.
+The first Windows Phonetic field test confirmed basic typing, cursor positioning and Backspace. Live composition during autosave still needs verification. The screenshot shows a made-up book that was not typed by hand. Tests replay committed text, not actual keyboard composition. Follow the [Malayalam review sheet](docs/testing.md) with Windows Malayalam Phonetic, Keyman and KeyMagic. Record each keyboard version, font and scale. Check confirmation with Enter, cancellation, candidate placement, backspace, cursor movement, undo and save/reopen. Compare output with a fluent reader. On Linux the menu bar, setup, new books and the file windows were tried by hand on one computer. Malayalam keyboards were not tried there. On macOS the menu bar was tried, and typing by hand was not.
 
 See [discovery](docs/discovery.md) and [upstream parity](docs/parity.md) for the longer-term scope.
 

@@ -77,6 +77,7 @@ fn a_chapter_with_writing_asks_and_goes_to_darlings() {
     assert_eq!((app.focus, listing(&book) == before), (Some(0), true));
     let shown = drawn(&app);
     assert!(shown.iter().any(|line| line == "Remove this chapter?"));
+    assert!(menu::KEYS.iter().any(|(keys, _)| keys.ends_with("Delete")));
     press(&mut app, Named::Tab);
     press(&mut app, Named::Enter);
     assert!(app.ask.is_none() && !ids(&app).contains(&"c2"));

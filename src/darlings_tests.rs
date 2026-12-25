@@ -285,3 +285,39 @@ fn a_change_happens_whole_or_not_at_all() {
     rights.set_readonly(false);
     fs::set_permissions(&file, rights).unwrap();
 }
+// For acceptance: tools/check-neo-copy.js --darlings <library> <book> <folder>
+//   NEOFLASH_COPY=<folder>/<book> NEOFLASH_NAMES=<its output> cargo test darlings_match -- --ignored
+#[test]
+#[ignore = "needs a copy and the output of tools/check-neo-copy.js"]
+fn darlings_match_what_neo_finds() {
+    let var = |name| std::env::var_os(name).expect("both variables are set");
+    let book = std::path::PathBuf::from(var("NEOFLASH_COPY"));
+    let printed = fs::read_to_string(var("NEOFLASH_NAMES")).unwrap();
+    let theirs = printed
+        .lines()
+        .filter_map(|l| l.strip_prefix("NEO darling\t"));
+    let theirs: Vec<Value> = theirs.map(|l| serde_json::from_str(l).unwrap()).collect();
+    let all = list(&book).unwrap();
+    // The two that NEO added are read, and the half of an emoji is left out.
+    assert_eq!((all[0].id(), all[1].id()), ("d-other", "d-own"));
+    assert_eq!(all[1].text(), "Written in NEO മഴ");
+    assert_eq!(all[1].0["anchorSuffix"], "cut ");
+    let mut certain = 0;
+    for neo in theirs {
+        let darling = all.iter().find(|d| d.id() == neo["id"]).unwrap();
+        let page = book.join(format!("chapters/{}.html", darling.chapter().unwrap()));
+        let chapter = fs::read_to_string(page).ok().map(|html| read(&html));
+        let Home::Sure((line, column)) = home(chapter.as_ref(), darling) else {
+            println!("asks: {}, NEO {}", darling.id(), neo["at"]);
+            continue;
+        };
+        // NEO counts UTF-16 units through the page, without its line ends.
+        let text = chapter.unwrap().text();
+        let lines: Vec<_> = text.split('\n').collect();
+        let before = lines[..line].concat() + &lines[line][..column];
+        assert_eq!(neo["at"], before.encode_utf16().count(), "{}", darling.id());
+        certain += 1;
+    }
+    println!("the same place in both: {certain}");
+    assert!(certain > 1);
+}

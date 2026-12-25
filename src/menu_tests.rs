@@ -466,7 +466,7 @@ fn shortcuts_are_named_as_on_the_keyboard() {
     let mac = names(true);
     assert_eq!(mac[0], "F6");
     assert!(mac.contains(&"Cmd+Z, Cmd+Shift+Z".into()));
-    assert!(mac.contains(&"Option+Up, Option+Down".into()));
+    assert!(mac.contains(&"Option+Up, Option+Down, Delete".into()));
     assert!(
         !mac.iter()
             .any(|keys| keys.contains("Ctrl") || keys.contains("Alt"))

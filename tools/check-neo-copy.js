@@ -14,6 +14,9 @@
 // With --snapshots <library> <book> <new folder>, NEO's own code takes two more snapshots
 // of a book in a duplicate, which stays in the new folder. Then it puts together every
 // version of the book, from its own snapshots and NeoFlash's, for NeoFlash to compare.
+// With --darlings <library> <book> <new folder>, NEO's own code finds the place of every
+// Darling in a duplicate, takes in one from another device, adds one of its own and writes
+// the list. The duplicate stays in the new folder, for NeoFlash to compare.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -231,6 +234,65 @@ async function snapshots(library, book, folder) {
   }
 }
 
+// The words of a page as a browser gives them, for code that only walks through its text.
+function textNodes(html) {
+  const letters = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' };
+  return html.replace(/<!--[\s\S]*?-->/g, '').split(/<[^>]*>/).filter(Boolean).map((words) => ({
+    textContent: words.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex, number, name) => {
+      if (name) {
+        if (!(name in letters)) throw new Error(`Unknown letter: ${all}`);
+        return letters[name];
+      }
+      return String.fromCodePoint(hex ? parseInt(hex, 16) : Number(number));
+    })
+  }));
+}
+
+async function darlings(library, book, folder) {
+  if (fs.existsSync(folder)) throw new Error('The new folder is there already');
+  const before = hashes(library);
+  fs.cpSync(library, folder, { recursive: true, preserveTimestamps: true });
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const call = loadNeo(folder, temp);
+    const mine = await call('json:read', book, 'darlings');
+    if (!Array.isArray(mine) || !mine.some((entry) => entry.neoflash)) throw new Error('NeoFlash wrote no Darlings here');
+    const context = vm.createContext({
+      NodeFilter: { SHOW_TEXT: 4 },
+      document: { createTreeWalker: (nodes) => { let at = 0; return { nextNode: () => nodes[at++] || null }; } }
+    });
+    vm.runInContext([
+      from('tabs.js', 'function bodyPlainText', 'function textPosToRange'),
+      from('tabs.js', 'function findDarlingPosition', '// The one move shared'),
+      from('cards.js', 'function mergeSidecar', 'function writeSidecar')
+    ].join('\n'), context);
+    const run = (name, ...args) => {
+      context.args = args;
+      return vm.runInContext(`${name}(...args)`, context);
+    };
+    for (const entry of mine) {
+      if (!entry.chapterId) continue;
+      const html = await call('chapter:read', book, entry.chapterId);
+      if (html === null) continue;
+      const at = run('findDarlingPosition', textNodes(html), entry);
+      console.log(`NEO darling\t${JSON.stringify({ id: entry.id, at })}`);
+    }
+    // In NEO's shape. The second has half an emoji, as NEO cuts one.
+    const made = (id, text, suffix) => ({ id, html: `<p>${text} <i>\u0d2e\u0d34</i></p>`, text: `${text} \u0d2e\u0d34`, chapterId: null, chapterLabel: 'deleted Chapter 9', anchorPrefix: null, anchorSuffix: suffix, date: '2026-12-25T10:00:00.000Z' });
+    const other = made('d-other', 'From another device', null);
+    const own = made('d-own', 'Written in NEO', 'cut \ud83d');
+    const all = run('mergeSidecar', mine, [own, ...mine], [other, ...mine], true);
+    await call('json:write', book, 'darlings', JSON.parse(JSON.stringify(all)));
+    const now = await call('json:read', book, 'darlings');
+    if (JSON.stringify(now.slice(0, 2)) !== JSON.stringify([other, own])) throw new Error('NEO did not add its own');
+    if (JSON.stringify(now.slice(2)) !== JSON.stringify(mine)) throw new Error('NEO changed what NeoFlash wrote');
+    console.log(`Kept by NEO: ${mine.length} Darlings, ${mine.filter((entry) => entry.neoflash).length} with NeoFlash's field`);
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // NEO's names for chapters live in its window, so only those functions are loaded.
 function neoNames(meta) {
   const other = { copyright: 'Copyright', dedication: 'Dedication', epigraph: 'Epigraph', prologue: 'Prologue', part: 'Part', epilogue: 'Epilogue', acknowledgments: 'Acknowledgments', about: 'About the Author' };
@@ -274,6 +336,7 @@ async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
   if (original === '--created' && copy) return created(copy);
   if (original === '--snapshots' && copy && rest.length === 2) return snapshots(copy, ...rest);
+  if (original === '--darlings' && copy && rest.length === 2) return darlings(copy, ...rest);
   if (original === '--days' && copy && rest.length === 1) return days(copy, rest[0]);
   if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...');
   const { changed, arranged } = named(rest);

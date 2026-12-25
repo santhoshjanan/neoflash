@@ -25,7 +25,7 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 |E08|vim|Check modal navigation, insert mode, command shortcuts and alternate keyboard layouts|key-letter|Pending|
 |E09|litrpg|Create, edit and export fixed-width LitRPG boxes preserving spaces|litrpg|Pending|
 |E10|screenplay|Create scripts, tab between elements, paste, import Fountain and Final Draft and export scripts|screenplay screenplay-paste new-script script-keys|Pending|
-|N01|tabs|Move a passage to Darlings and restore it to its original location|darlings-drag|Pending|
+|N01|tabs|Move a passage to Darlings and restore it to its original location|darlings-drag|Partial. [0.15.0](design/review.md#n6-build-2-native-results--25-december-2026): moving with Ctrl+Shift+D, restoring, choosing a place, deleting and removing a chapter, compared with NEO's own code. Dragging is left out, because there are no tabs.|
 |N02|footnotes|Insert and renumber footnotes, resolve placeholders and review sticky notes|footnotes|Pending|
 |N03|tabs|Switch book and chapter notes, resize panes, preserve concurrent edits|notes notes-conflict tabs panes|Pending|
 |N04|cards|Paste outline lists, create loose cards, reorder scenes, undo and check ghost paragraphs|outline-paste tabs|Partial. 0.11.0: Outline as lines, with chapters, sections, undo and gray lines. No cards and no pasted lists.|

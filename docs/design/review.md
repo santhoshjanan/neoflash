@@ -866,3 +866,36 @@ Snapshots, built as 0.14.0 from Tasks 46 to 50 of the [plan](../superpowers/plan
 **Checked later** On 25 December 2026 `check.ps1` passed on Windows with this change: 507 tests, 93.47% of lines. The Ubuntu tests passed with Task 51 of N6 on top.
 
 **Not checked** Not tried by hand: typing, Option letters, a Malayalam keyboard, and Quit from the Dock. Letters sent by the debugger did not reach the page, and did not before this change either.
+
+## N6 Build 2 native results · 25 December 2026
+
+Darlings, built as 0.15.0 from Tasks 51 to 55 of the [plan](../superpowers/plans/2026-12-24-neo-preservation.md#build-2--darlings-0150). The writer has not tried it yet. Not released.
+
+**What it does** Ctrl+Shift+D moves the selected passage to Darlings. View, then Darlings, shows them, puts one back where it was or where the writer chooses, and deletes one after a question. Delete in the chapter list removes a chapter that has writing, and its words, Outline lines and notes go to Darlings. Ctrl+Z takes back each of these. The file is NEO's own `darlings.json`.
+
+**Automated** On Windows 573 tests pass, with 93.85% of lines. In Ubuntu 563 pass, and Clippy reports nothing on either.
+
+**With NEO's own code** `node tools/check-neo-copy.js --darlings <library> <book> <new folder>` works on a duplicate. NEO's code read five Darlings, two of them written by NeoFlash, took in one from another device, added one and wrote the list. Every field of the five stayed the same, with NeoFlash's own. For both Darlings that NeoFlash calls certain, NEO finds the same place. NeoFlash reads the two that were added in NEO's shape, one with half an emoji. With one number changed in NEO's answer, the comparison failed as it should. NEO's code for making a Darling from a selection needs a browser page, so it was read and not run.
+
+**By keys in the built program** The book was made up, at 1050 by 780 in Night.
+
+| Step | Result |
+|---|---|
+| Move ". Meera reache", which begins and ends inside words, then two whole paragraphs with Malayalam | Both left the page and are in the file. Today went from 2 to 0 |
+| Close NeoFlash, open it, choose Delete forever, then Ctrl+Z | It asked first with Cancel ready. The Darling left and came back to its place |
+| Restore both | The chapter was the same as before both moves, character for character |
+| Ctrl+Z twice | Both were in Darlings again |
+| Change the wording beside one, then Restore | "Where should this go?", with the passage at the matching half. Enter placed it, and Ctrl+Z took that back |
+| Remove the open chapter, then Ctrl+Z | The next chapter came to the page. Undo brought the chapter back as it was |
+| Close `darlings.json` to writing and move a passage | "Darlings could not be saved, so the passage stayed on your page." The chapter's file did not change |
+
+**Build** `neoflash.exe` is 5,967,360 bytes, 208,384 more than 0.14.0. SHA-256 `345DDD4A1D4540C193E3F343296C64B40C72DF78C50D95DA79EEF369A3E18632`. Memory was 28 MB after the start and 29 MB after the walk. With a Darling of 20,000 words shown it was 63 MB, and 31 MB after that.
+
+**Repaired on the way** Each has its cause in the [plan](../superpowers/plans/2026-12-24-neo-preservation.md#task-54-remove-a-chapter-that-has-writing). The most serious was found before it was committed: the three Darlings of one removed chapter could have had the same name, and one would have been lost.
+
+**Known limits**
+
+- A removed chapter comes back as a chapter only with Ctrl+Z or from Snapshots, as approved. NeoFlash does not delete its file.
+- A chapter with flags from NEO stays, and says so. Notes come with Build 3.
+- The menu was chosen by a message to the window, because another program was in front.
+- Darlings was not looked at on Linux or on a Mac, and no screen reader was used.
