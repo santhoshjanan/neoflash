@@ -15,6 +15,7 @@ fn places(chapter: &Chapter) -> Vec<Place> {
     };
     lines.flat_map(places).collect()
 }
+const FLAG: &str = r#"<span class="ph-mark" data-sid="s1" contenteditable="false">⚑</span>"#;
 const FOOTNOTE: &str =
     "<span class=\"fn\" data-note=\"a > b\" contenteditable=\"false\">\u{200b}</span>";
 
@@ -57,8 +58,7 @@ fn a_passage_returns_character_for_character() {
          <p><br></p><p><br></p><p class=\"ghost\" data-sec-id=\"x1\">No</p>\
          <p>a{FOOTNOTE}b</p><p style=\"text-align: right;\"><b>x<i>y</i></b></p>"
     );
-    // Refused: part of the gray line, the footnote without its whole paragraph, and the end
-    // of a line alone.
+    // Refused: part of the gray line, and the end of a line alone. A footnote goes along.
     let chapter = read(&html);
     let text = chapter.text();
     let size: Vec<_> = text.split('\n').map(str::len).collect();
@@ -67,11 +67,8 @@ fn a_passage_returns_character_for_character() {
     for (i, a) in all.iter().enumerate() {
         for b in &all[i + 1..] {
             let inside = |p: &Place| p.0 == 5 && p.1 > 0 && p.1 < size[5];
-            let from = if a.0 == 6 { a.1 } else { 0 };
-            let to = if b.0 == 6 { b.1 } else { size[6] };
-            let note = a.0 <= 6 && b.0 >= 6 && from <= 1 && to >= 4 && to - from < size[6];
             let end = b.0 == a.0 + 1 && a.1 > 0 && a.1 == size[a.0] && b.1 == 0 && size[b.0] > 0;
-            if inside(a) || inside(b) || note || end {
+            if inside(a) || inside(b) || end {
                 expected.push((*a, *b));
             }
         }
@@ -165,10 +162,10 @@ fn what_leaves_and_what_stays() {
 }
 #[test]
 fn part_of_what_cannot_be_written_back_stays() {
-    let note = format!("<p>ab{FOOTNOTE}cd</p><p>e</p>");
+    let flag = format!("<p>ab{FLAG}cd</p><p>e</p>");
     let gray = "<p class=\"ghost\">A note</p><p>e</p>";
     let game = "<p class=\"litrpg\">HP</p><p>e</p>";
-    for html in [&note, gray, game] {
+    for html in [&flag, gray, game] {
         let chapter = read(html);
         assert_eq!(chapter.cut((0, 1), (1, 1)), Err(Protected), "{html}");
         let whole = chapter.text().find('\n').unwrap();

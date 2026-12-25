@@ -173,8 +173,11 @@ fn pasted_markup_is_only_text() {
     assert_eq!(chapter.text(), "[<b>x</b> & y\nz\u{a0}]");
 }
 #[test]
-fn footnotes_and_flags_cannot_be_lost() {
-    for mark in [FOOTNOTE, FLAG] {
+fn a_flag_cannot_be_lost_and_a_footnote_goes_whole() {
+    let mut chapter = read(&format!("<p>ab{FOOTNOTE}cd</p><p>e</p>"));
+    chapter.replace((0, 1), (0, 6), "x").unwrap();
+    assert_eq!(chapter.html(), "<p>axd</p><p>e</p>");
+    for mark in [FLAG] {
         let mut chapter = read(&format!("<p>ab{mark}cd</p><p>e</p>"));
         let before = chapter.clone();
         // The mark is three bytes long on the page.
@@ -495,7 +498,10 @@ fn any_edit_keeps_text_and_file_in_step() {
             assert_eq!(again.html(), chapter.html(), "{what}");
             assert_eq!(again.text(), text, "{what} became {}", chapter.html());
             assert_eq!(styled(&again), styled(&chapter), "{what}");
-            for kept in [FOOTNOTE, HIDDEN, "<p class=\"litrpg\">HP 9</p>", "words"] {
+            // A footnote is there as long as its number is on the page.
+            let (notes, shown) = (chapter.html().matches(FOOTNOTE).count(), text.matches('†'));
+            assert_eq!(notes, shown.count(), "{what}");
+            for kept in [HIDDEN, "<p class=\"litrpg\">HP 9</p>", "words"] {
                 if seed % 2 == 0 {
                     assert_eq!(
                         chapter.html().matches(kept).count(),

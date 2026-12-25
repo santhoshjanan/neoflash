@@ -55,6 +55,10 @@ pub fn darlings(book: &Path) -> Vec<Darling> {
 pub fn html(app: &App) -> String {
     app.editor.chapter().unwrap().html()
 }
+pub fn caret_of(app: &App) -> (usize, usize) {
+    let at = app.editor.content.cursor().position;
+    (at.line, at.column)
+}
 pub fn said(app: &App) -> &str {
     app.said.as_deref().unwrap_or_default()
 }

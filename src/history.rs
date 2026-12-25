@@ -149,7 +149,11 @@ impl History {
     pub fn sprint_of(&self, id: &str) -> Option<(u32, i64)> {
         let adds = |step: &&(Step, usize)| {
             let mut edits = step.0.darlings.iter();
-            edits.any(|e| matches!(e, darlings::Edit::Add { darling, .. } if darling.id() == id))
+            // A footnote's words were never counted.
+            edits.any(|e| match e {
+                darlings::Edit::Add { darling, .. } => darling.id() == id && !darling.is_footnote(),
+                darlings::Edit::Drop { .. } => false,
+            })
         };
         let step = self.done.iter().rev().find(adds)?;
         step.0.sprint.map(|(sprint, words)| (sprint, -words))

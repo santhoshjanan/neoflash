@@ -34,7 +34,7 @@ impl Obstacle {
 }
 
 impl App {
-    fn on_page(&self) -> Option<&str> {
+    pub fn on_page(&self) -> Option<&str> {
         let lost = self.lost.as_ref().map(|lost| lost.id());
         self.book.as_ref().map(|open| &open.current[..]).or(lost)
     }
@@ -50,6 +50,14 @@ impl App {
         }
         if self.front.is_some() && self.ask.is_none() {
             return false;
+        }
+        // In the box, only what was typed there.
+        if let Some(jotter) = &self.jotter {
+            return if back {
+                jotter.page.can_undo()
+            } else {
+                jotter.page.can_redo()
+            };
         }
         match self.on_page() {
             Some(_) => self.history.can(back),
@@ -123,7 +131,7 @@ impl App {
             self.note(before, from, false);
         }
     }
-    fn note(&mut self, before: Chapter, from: Cursor, merge: bool) {
+    pub fn note(&mut self, before: Chapter, from: Cursor, merge: bool) {
         let Some(id) = self.on_page().map(str::to_owned) else {
             return;
         };

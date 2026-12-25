@@ -390,6 +390,44 @@ fn half_visible_lines_stay_inside_the_page() {
         );
     }
 }
+// A page grows when a box below it closes, and is then scrolled by a part of a line.
+#[test]
+fn the_last_line_on_a_page_that_grew_has_its_look() {
+    use iced::Pixels;
+    use iced::advanced::{
+        graphics::text as graphics,
+        text::{
+            Editor as _, Wrapping,
+            editor::{Action, Edit, Motion},
+        },
+    };
+    let mut editor = graphics::Editor::with_text(&["word"; 20].join("\n"));
+    let mut high = Indic::new(&("Nirmala UI", 22));
+    let line = 22. * 1.65;
+    let mut layout = |editor: &mut graphics::Editor, height: f32| {
+        editor.update(
+            iced::Size::new(200., height),
+            Font::with_name("Georgia"),
+            Pixels(22.),
+            line_height(22, 22),
+            Wrapping::WordOrGlyph,
+            &mut high,
+        );
+        editor.highlight(Font::DEFAULT, &mut high, |font| {
+            format(&(*font, Ink::Page), &Theme::Light)
+        });
+        high.current_line()
+    };
+    for (small, large) in (20..60).flat_map(|small| (20..100).map(move |large| (small, large))) {
+        let (small, large) = (small as f32 * line / 10., large as f32 * line / 10.);
+        layout(&mut editor, small);
+        editor.perform(Action::Move(Motion::DocumentEnd));
+        editor.perform(Action::Edit(Edit::Insert('g')));
+        layout(&mut editor, small);
+        editor.perform(Action::Edit(Edit::Backspace));
+        assert_eq!(layout(&mut editor, large), 20, "from {small} to {large}");
+    }
+}
 #[test]
 fn a_gray_line_is_drawn_gray_from_end_to_end() {
     let html = r#"<p class="ghost" data-sec-id="x">a മഴ b</p>"#;

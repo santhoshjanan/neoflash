@@ -32,6 +32,7 @@ pub fn footnotes(html: &str) -> usize {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Number {
+    n: usize,
     line: usize,
     // Where its mark starts in the chapter, and what it takes on the page.
     start: usize,
@@ -76,14 +77,21 @@ impl Numbers {
         let number = self.last(line, |n| n.page.start < byte)?;
         (byte < number.page.end).then(|| number.page.clone())
     }
+    // The number of the footnote at this place of the chapter.
+    pub fn at(&self, (line, byte): Place) -> Option<usize> {
+        let number = self.last(line, |n| n.start <= byte)?;
+        (number.start == byte).then_some(number.n)
+    }
     // The same range of a line, on the page.
     pub fn stretch(&self, line: usize, range: Range<usize>) -> Range<usize> {
         self.shown((line, range.start)).1..self.shown((line, range.end)).1
     }
 }
 
-// The value of an attribute, as a browser reads it.
-fn attribute(tag: &str, wanted: &str) -> Option<String> {
+// Where the value of an attribute stands in its tag, with its quotes, and the value
+// itself. Without a value that is the place after its name.
+fn find<'a>(tag: &'a str, wanted: &str) -> Option<(Range<usize>, Option<&'a str>)> {
+    let place = |part: &str| part.as_ptr() as usize - tag.as_ptr() as usize;
     let space = |c: char| c.is_ascii_whitespace() || c == '/';
     let mut rest = tag.split_once(space)?.1;
     loop {
@@ -93,14 +101,16 @@ fn attribute(tag: &str, wanted: &str) -> Option<String> {
         }
         let end = rest.find(|c| space(c) || c == '=').unwrap_or(rest.len());
         let (name, after) = rest.split_at(end);
-        let after = after.trim_start();
-        let Some(value) = after.strip_prefix('=').map(str::trim_start) else {
-            if name.eq_ignore_ascii_case(wanted) {
-                return None;
+        let known = name.eq_ignore_ascii_case(wanted);
+        let Some(value) = after.trim_start().strip_prefix('=') else {
+            if known {
+                return Some((place(after)..place(after), None));
             }
             rest = after;
             continue;
         };
+        let value = value.trim_start();
+        let start = place(value);
         let quoted = ['"', '\''].into_iter().find_map(|quote| {
             let value = value.strip_prefix(quote)?;
             value.split_once(quote)
@@ -109,11 +119,46 @@ fn attribute(tag: &str, wanted: &str) -> Option<String> {
             let end = value.find(|c: char| c.is_ascii_whitespace());
             value.split_at(end.unwrap_or(value.len()))
         });
-        if name.eq_ignore_ascii_case(wanted) {
-            return Some(neo::decode(value));
+        if known {
+            return Some((start..place(after), Some(value)));
         }
         rest = after;
     }
+}
+// The value of an attribute, as a browser reads it.
+fn attribute(tag: &str, wanted: &str) -> Option<String> {
+    find(tag, wanted)?.1.map(neo::decode)
+}
+// As Chromium writes an attribute.
+fn quoted(words: &str) -> String {
+    let mut out = String::from("\"");
+    for c in words.chars() {
+        match c {
+            '&' => out += "&amp;",
+            '<' => out += "&lt;",
+            '>' => out += "&gt;",
+            '"' => out += "&quot;",
+            '\u{a0}' => out += "&nbsp;",
+            c => out.push(c),
+        }
+    }
+    out + "\""
+}
+// A footnote's mark with other words. All else in it stays as it is.
+fn reworded(source: &str, words: &str) -> String {
+    let (tag, words) = (token(source).0.unwrap_or_default(), quoted(words));
+    let (range, words) = match find(tag, "data-note") {
+        Some((range, Some(_))) => (range, words),
+        Some((range, None)) => (range, format!("={words}")),
+        None => {
+            let end = tag.trim_end_matches(|c: char| c.is_ascii_whitespace() || c == '/');
+            (end.len()..end.len(), format!(" data-note={words}"))
+        }
+    };
+    let start = tag.as_ptr() as usize - source.as_ptr() as usize;
+    let mut out = source.to_owned();
+    out.replace_range(start + range.start..start + range.end, &words);
+    out
 }
 
 impl Mark {
@@ -124,6 +169,25 @@ impl Mark {
             Self::Note(value("data-note"))
         } else {
             Self::Flag(value("data-sid"))
+        }
+    }
+    // As NEO writes it, with what stands for it on the page.
+    fn write(&self) -> (String, &'static str) {
+        match self {
+            Self::Note(words) => {
+                let words = quoted(words);
+                let mark = format!(
+                    "<span class=\"fn\" data-note={words} contenteditable=\"false\">\u{200b}</span>"
+                );
+                (mark, DAGGER)
+            }
+            Self::Flag(id) => {
+                let id = quoted(id);
+                let mark = format!(
+                    "<span class=\"ph-mark\" data-sid={id} contenteditable=\"false\">⚑</span>"
+                );
+                (mark, "⚑")
+            }
         }
     }
 }
@@ -172,6 +236,7 @@ impl Chapter {
                         piece.text = raised(n);
                         let end = column + piece.text.len();
                         numbers.push(Number {
+                            n,
                             line,
                             start,
                             page: column..end,
@@ -193,7 +258,6 @@ impl Chapter {
         (page, Numbers(numbers))
     }
     // Every mark in reading order, with the place just before it.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn marks(&self) -> Vec<(Place, Mark)> {
         let mut all = Vec::new();
         for (i, para) in self.paras.iter().enumerate() {
@@ -207,8 +271,83 @@ impl Chapter {
         }
         all
     }
+    // The words of every footnote that can be changed, and the place before it.
+    pub fn notes(&self) -> Vec<(Place, String)> {
+        let notes = self
+            .marks()
+            .into_iter()
+            .filter_map(|(at, mark)| match mark {
+                Mark::Note(words) => Some((at, words)),
+                Mark::Flag(_) => None,
+            });
+        notes.collect()
+    }
+    // Those that an edit took away. It changes one place, so they stood together.
+    pub fn notes_lost(&self, after: &Self) -> Vec<String> {
+        let words = |chapter: &Self| {
+            let notes = chapter.notes().into_iter().map(|(_, words)| words);
+            notes.collect::<Vec<_>>()
+        };
+        let (mut was, now) = (words(self), words(after));
+        let lost = was.len().saturating_sub(now.len());
+        let same = was.iter().zip(&now).take_while(|(a, b)| a == b).count();
+        let top = same.min(was.len() - lost);
+        was.drain(top..top + lost).collect()
+    }
+    // A new mark in the story, and the place just past it. It is bold or italic as new
+    // words here would be.
+    pub fn add_mark(&self, at: Place, mark: &Mark) -> Result<(Self, Place), Protected> {
+        let (i, byte) = self.locate(at);
+        let para = &self.paras[i];
+        if para.kind != Kind::Prose {
+            return Err(Protected);
+        }
+        let (mut pieces, right) = cut(&para.pieces, byte);
+        let tags = pieces.last().or(right.first()).map(|p| p.tags.clone());
+        let (source, shown) = mark.write();
+        pieces.push(Piece {
+            text: shown.into(),
+            mark: Some(source),
+            tags: tags.unwrap_or_default(),
+        });
+        pieces.extend(right);
+        let next = self.with_pieces(i, pieces).ok_or(Protected)?;
+        Ok((next, (at.0, at.1 + shown.len())))
+    }
+    fn with_pieces(&self, i: usize, pieces: Vec<Piece>) -> Option<Self> {
+        let (mut next, old) = (self.clone(), &self.paras[i]);
+        next.paras[i] = Rc::new(Para {
+            before: old.before.clone(),
+            kind: old.kind,
+            ..Para::new(&old.open, pieces)
+        });
+        next.checked()
+    }
+    // The paragraph with the footnote at this place, and which of its pieces that is.
+    fn note_piece(&self, at: Place) -> Option<(usize, usize)> {
+        let (i, byte) = self.locate(at);
+        let mut start = 0;
+        let found = self.paras[i].pieces.iter().position(|piece| {
+            let here = start == byte && piece.mark.is_some() && piece.text == DAGGER;
+            start += piece.text.len();
+            here
+        });
+        Some((i, found?))
+    }
+    pub fn set_note(&self, at: Place, words: &str) -> Option<Self> {
+        let (i, k) = self.note_piece(at)?;
+        let mut pieces = self.paras[i].pieces.clone();
+        let mark = pieces[k].mark.as_mut()?;
+        *mark = reworded(mark, words);
+        self.with_pieces(i, pieces)
+    }
+    pub fn without_note(&self, at: Place) -> Option<Self> {
+        let (i, k) = self.note_piece(at)?;
+        let mut pieces = self.paras[i].pieces.clone();
+        pieces.remove(k);
+        self.with_pieces(i, pieces)
+    }
     // The mark beside this place. The one before it wins.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn mark_at(&self, at: Place) -> Option<(Place, Mark)> {
         let (i, byte) = self.locate(at);
         let (mut start, mut after) = (0, None);

@@ -388,13 +388,15 @@ fn contents_is_built_from_the_chapters() {
 #[test]
 fn a_refused_edit_is_explained_until_the_next_one() {
     let desk = Desk::new();
-    let (mut app, id, _) = imported(&desk);
+    let (mut app, id, dir) = imported(&desk);
+    let flag = "<p>One two<span class=\"ph-mark\" data-sid=\"s1\">⚑</span></p>";
+    put(&dir, "book-salt/chapters/c1.html", flag);
     read(&mut app, id, "book-salt");
     go(&mut app, "c1");
     act(&mut app, Action::Move(Motion::DocumentStart));
     act(&mut app, Action::Move(Motion::End));
     act(&mut app, Action::Edit(Edit::Backspace));
-    assert!(!app.dirty && app.editor.text() == "One two¹\nhidden");
+    assert!(!app.dirty && app.editor.text() == "One two⚑");
     assert_eq!(app.page_status(), "This part cannot be changed yet");
     type_in(&mut app, "!");
     assert_eq!(app.page_status(), "Unsaved changes");
@@ -840,9 +842,12 @@ fn an_empty_chapter_goes_and_the_caret_finds_its_place() {
     undo(&mut app);
     assert!(current(&app) == "c9" && app.editor.text().is_empty() && !app.dirty);
     go(&mut app, "c1");
-    act(&mut app, Action::Move(Motion::DocumentEnd));
-    empty(&mut app);
-    // The hidden note below still belongs to this chapter.
+    act(&mut app, Action::Move(Motion::DocumentStart));
+    for _ in 0.."One two".len() {
+        act(&mut app, Action::Edit(Edit::Delete));
+    }
+    assert_eq!(app.editor.text(), "¹\nhidden");
+    // A chapter with nothing but a footnote is not empty.
     backspace(&mut app);
     assert!(current(&app) == "c1" && ids(&app).contains(&"c1".into()));
     go(&mut app, "c3");

@@ -141,7 +141,7 @@ impl App {
     pub fn sheet(&self) -> &Editor {
         match &self.notes {
             Some(desk) if self.screen == Screen::Notes => &desk.editor,
-            _ => &self.editor,
+            _ => self.jotter.as_ref().map_or(&self.editor, |jot| &jot.page),
         }
     }
     // Whether typing changes the page that is shown.
@@ -379,7 +379,7 @@ impl App {
                 }
             }
             // These belong to the story.
-            Msg::SaveAs | Msg::Goals | Msg::Darling(_) => {}
+            Msg::SaveAs | Msg::Goals | Msg::Darling(_) | Msg::Footnote => {}
             _ => return None,
         }
         Some(self.settle())

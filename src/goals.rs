@@ -55,6 +55,7 @@ fn hour_name(hour: u8) -> String {
 impl App {
     // The daily goal and the end of a day, from NeoFlash's own library.
     pub fn load_goals(&mut self) {
+        self.load_features();
         let home = self.own_home.as_ref().filter(|_| !self.goals_unsaved);
         let Some(seed) = home.and_then(|home| neo::json(&home.join(own::FOLDER), "library.json"))
         else {

@@ -551,6 +551,9 @@ impl editor::Editor for Editor {
                             affinity: cosmic_text::Affinity::Before,
                         },
                     ));
+            } else {
+                // NeoFlash: a caret without a selection leaves none behind.
+                internal.editor.set_selection(cosmic_text::Selection::None);
             }
         });
     }
@@ -668,7 +671,9 @@ impl editor::Editor for Editor {
         let buffer = buffer_from_editor(&internal.editor);
 
         let scroll = buffer.scroll();
-        let mut window = (internal.bounds.height / buffer.metrics().line_height)
+        // NeoFlash: what is scrolled away of the first lines is counted with them.
+        let mut window = ((internal.bounds.height + scroll.vertical)
+            / buffer.metrics().line_height)
             .ceil() as i32;
 
         let last_visible_line = buffer.lines[scroll.line..]

@@ -83,6 +83,8 @@ Added in 0.15.0 with the approved N6 plan: Darlings in View, Remove, “Remove t
 
 Added in 0.16.0: the labels of Notes are approved in the [plan](superpowers/plans/2026-12-24-neo-preservation.md#build-3--notes-0160). Approved with 0.16.0 on 25 December 2026: “The chapter you’re writing” in the Notes list. “Notes list” is also an item in View. Also approved with it: “This chapter has notes. Remove it in the chapter list.” in the Outline, “Other notes, Outline summaries and Darlings stay as they are.” in the restore question, “Not changed · Chapter 1: These notes cannot be read.” with the name of the chapter, and “The chapter is back. Its notes are still on the other page too, because that page could not be saved.” “F6, in Notes” with “Go between the list and the page” in Keyboard shortcuts is approved too.
 
+Added after 0.16.0 with the approved N7 plan: **Footnotes** in Options, **Footnote** in Edit, “Footnote 3” and “Enter to go back” at the box, and the messages in the [plan](superpowers/plans/2026-12-25-neo-footnotes-export.md).
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.

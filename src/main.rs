@@ -15,6 +15,7 @@ mod editor;
 mod history;
 mod icon;
 mod import;
+mod jotter;
 mod library;
 mod marks;
 mod markup;
@@ -211,6 +212,15 @@ enum Msg {
     WritingStyle(bool),
     // Whether each chapter has a notes page.
     NotesPages(bool),
+    // Whether new footnotes can be made.
+    Footnotes(bool),
+    // Adds a footnote here, or opens the one beside the caret.
+    Footnote,
+    // In the box of a footnote: an edit, the way back to the page, and the way to the
+    // footnote before or after it.
+    Jot(text_editor::Action),
+    JotDone,
+    JotTurn(bool),
     // What to count from now on, and the answer that it is sure.
     Count(progress::Unit),
     CountSure,
@@ -308,6 +318,11 @@ struct App {
     notes: Option<notes_page::Desk>,
     // Whether each chapter has a page there, also without notes.
     chapter_notes: bool,
+    footnotes: bool,
+    // The footnote that is being written.
+    jotter: Option<jotter::Jotter>,
+    // The Enter that closed it is still down, and is not for the page.
+    spent: bool,
     // The title page, while it is shown in place of a chapter.
     front: Option<Front>,
     dirty: bool,
@@ -378,6 +393,9 @@ impl Default for App {
             saying: false,
             day_ends: 0,
             chapter_notes: false,
+            footnotes: false,
+            jotter: None,
+            spent: false,
             daily_goal: 0,
             goals_unsaved: false,
             goals_failed: None,
@@ -442,6 +460,7 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
             'd' if shift => Msg::Darling(darlings::Act::Move),
             's' if shift => Msg::SaveAs,
             's' => Msg::Save,
+            'n' if shift => Msg::Footnote,
             'n' => Msg::New,
             'o' => Msg::Open,
             ',' => Msg::Goals,
@@ -766,6 +785,7 @@ impl App {
             Msg::Edit(_)
                 | Msg::Title(_)
                 | Msg::Typed(..)
+                | Msg::Jot(_)
                 | Msg::Composing(_)
                 | Msg::Over(..)
                 | Msg::Out(_)
@@ -810,6 +830,11 @@ impl App {
         {
             return done;
         }
+        if self.jotter.is_some()
+            && let Some(done) = self.while_jotting(&msg)
+        {
+            return done;
+        }
         let waits = match &msg {
             Msg::Edit(action) => !matches!(action, text_editor::Action::Scroll { .. }),
             Msg::Title(_) | Msg::TitleEdit | Msg::Wake | Msg::Key(..) => false,
@@ -818,6 +843,7 @@ impl App {
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
             Msg::Bar(_) | Msg::Unsaid | Msg::Refocused => false,
+            Msg::Jot(_) | Msg::JotDone | Msg::JotTurn(_) => false,
             _ => true,
         };
         if matches!(msg, Msg::Title(_)) {
@@ -913,8 +939,13 @@ impl App {
             }
             // The story is not on the page now.
             Msg::Edit(_) if self.front.is_some() => return Task::none(),
+            Msg::Edit(text_editor::Action::Edit(text_editor::Edit::Enter)) if self.spent => {
+                return Task::none();
+            }
             Msg::Edit(a) => {
                 let editing = a.is_edit();
+                self.spent = false;
+                self.editor.sheds = self.book.is_some();
                 if !matches!(a, text_editor::Action::Scroll { .. }) {
                     self.focus = None;
                     self.close_peek();
@@ -936,6 +967,12 @@ impl App {
                 let done = self.editor.apply(a);
                 if editing {
                     self.refused = (!done).then(|| FIXED.into());
+                }
+                if editing
+                    && done
+                    && let Some(task) = self.keep_shed()
+                {
+                    return task;
                 }
                 if editing && done {
                     self.note_step();
@@ -1047,7 +1084,10 @@ impl App {
                 return Task::none();
             }
             Msg::WritingStyle(architect) => self.set_writing_style(architect),
-            Msg::NotesPages(on) => self.set_notes_pages(on),
+            Msg::NotesPages(on) => self.set_part(options::Part::Pages, on),
+            Msg::Footnotes(on) => self.set_part(options::Part::Footnotes, on),
+            Msg::Footnote => return self.footnote(),
+            Msg::Jot(_) | Msg::JotDone | Msg::JotTurn(_) => return Task::none(),
             Msg::Count(unit) => self.ask_count(unit),
             Msg::CountSure => self.change_count(),
             Msg::Outline(ref act) => self.outline(act.clone()),
@@ -1098,6 +1138,7 @@ impl App {
             }
             Msg::Unfocused => {
                 self.stir();
+                self.spent = false;
                 // The keyboard goes back to where it was before the menu.
                 return match self.bar.take() {
                     Some(_) => self.settle(),
@@ -1114,6 +1155,7 @@ impl App {
                 self.enter_down = false;
             }
             Msg::EnterReleased => {
+                self.spent = false;
                 self.enter_down = false;
                 return Task::none();
             }
@@ -1381,6 +1423,7 @@ impl App {
         column![
             self.strip(),
             stack![row![beside, desk], edge].height(Fill),
+            self.jotter_view(),
             container(bottom).style(move |_| container::background(colours.bar))
         ]
         .into()

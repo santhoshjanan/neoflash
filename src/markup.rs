@@ -422,6 +422,7 @@ impl Para {
     fn is_verse(&self) -> bool {
         has_class(&self.open, "poetry") || has_class(&self.open, "flush")
     }
+    // A footnote goes whole, and its words are kept in Darlings. A flag cannot go yet.
     fn may_lose(&self, range: Range<usize>) -> bool {
         let mut start = 0;
         self.kind == Kind::Break
@@ -429,7 +430,10 @@ impl Para {
                 && self.pieces.iter().all(|piece| {
                     let at = start;
                     start += piece.text.len();
-                    piece.mark.is_none() || start <= range.start || at >= range.end
+                    piece.mark.is_none()
+                        || piece.text == DAGGER
+                        || start <= range.start
+                        || at >= range.end
                 })
     }
     // NEO counts UTF-16 units, and nothing for a line break.
@@ -1021,7 +1025,7 @@ impl Chapter {
 }
 #[path = "footnote.rs"]
 mod footnote;
-pub use footnote::{DAGGER, Numbers, footnotes};
+pub use footnote::{DAGGER, Mark, Numbers, footnotes};
 #[path = "ghosts.rs"]
 mod ghosts;
 #[path = "passage.rs"]

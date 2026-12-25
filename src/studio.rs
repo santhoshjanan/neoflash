@@ -177,6 +177,7 @@ impl App {
     pub fn turn(&mut self, mut editor: Editor) -> Editor {
         editor.set_unit(self.unit);
         self.pages += 1;
+        self.jotter = None;
         self.front = None;
         self.refused = None;
         self.run = 0;

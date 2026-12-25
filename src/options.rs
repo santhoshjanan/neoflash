@@ -4,8 +4,26 @@ use iced::widget::text::Wrapping;
 use progress::Unit;
 use shelf::{Look, plain};
 
-// Where the line for the notes pages is among the choices.
-const PAGES: usize = 4;
+// What can be on or off, and where its line is among the choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Pages = 4,
+    Footnotes = 5,
+}
+impl Part {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Pages => "notesPages",
+            Self::Footnotes => "footnotes",
+        }
+    }
+    fn msg(self, on: bool) -> Msg {
+        match self {
+            Self::Pages => Msg::NotesPages(on),
+            Self::Footnotes => Msg::Footnotes(on),
+        }
+    }
+}
 
 impl App {
     pub fn ask_options(&mut self) {
@@ -21,12 +39,12 @@ impl App {
             Ok(dir) => {
                 let seed = neo::json(&dir, "library.json").unwrap_or_default();
                 let architect = seed["writingStyle"] == "plotter";
-                self.chapter_notes = seed["features"]["notesPages"] == true;
+                self.read_features(&seed);
                 self.ask = Some(Ask::Options {
                     architect,
                     failed: None,
                     count: None,
-                    pages: None,
+                    part: None,
                     back,
                 });
                 self.focus = Some(if count {
@@ -58,15 +76,21 @@ impl App {
             };
             (format!("{mark}{name}"), Msg::Count(unit))
         }));
-        let mark = if self.chapter_notes { "• " } else { "" };
-        let pages = format!("{mark}Chapter notes pages");
-        all.push((pages, Msg::NotesPages(!self.chapter_notes)));
+        for (part, name) in [
+            (Part::Pages, "Chapter notes pages"),
+            (Part::Footnotes, "Footnotes"),
+        ] {
+            let on = *self.part(part);
+            let mark = if on { "• " } else { "" };
+            all.push((format!("{mark}{name}"), part.msg(!on)));
+        }
         if failed {
             let again = match self.ask {
                 Some(Ask::Options { count: Some(_), .. }) => Msg::CountSure,
                 Some(Ask::Options {
-                    pages: Some(on), ..
-                }) => Msg::NotesPages(on),
+                    part: Some((part, on)),
+                    ..
+                }) => part.msg(on),
                 _ => Msg::WritingStyle(chosen),
             };
             all.push(("Retry".into(), again));
@@ -174,32 +198,45 @@ impl App {
             *failed = saved.err();
         }
     }
-    // What NeoFlash's own library says about the pages, for every book.
+    fn part(&self, part: Part) -> &bool {
+        match part {
+            Part::Pages => &self.chapter_notes,
+            Part::Footnotes => &self.footnotes,
+        }
+    }
+    fn read_features(&mut self, seed: &serde_json::Value) {
+        let on = |part: Part| seed["features"][part.key()] == true;
+        (self.chapter_notes, self.footnotes) = (on(Part::Pages), on(Part::Footnotes));
+    }
+    // What NeoFlash's own library says about them, for every book.
     pub fn load_features(&mut self) {
         let home = self.own_home.as_ref();
         let seed = home.and_then(|home| neo::json(&home.join(own::FOLDER), "library.json"));
         if let Some(seed) = seed {
-            self.chapter_notes = seed["features"]["notesPages"] == true;
+            self.read_features(&seed);
         }
     }
     // Saved first too. No book is touched, so no notes are hidden or lost.
-    pub fn set_notes_pages(&mut self, on: bool) {
+    pub fn set_part(&mut self, which: Part, on: bool) {
         if !matches!(self.ask, Some(Ask::Options { .. })) {
             return;
         }
-        let saved = self.write_setting(&["features", "notesPages"], on.into());
+        let saved = self.write_setting(&["features", which.key()], on.into());
         if saved.is_ok() {
-            self.chapter_notes = on;
+            match which {
+                Part::Pages => self.chapter_notes = on,
+                Part::Footnotes => self.footnotes = on,
+            }
         }
-        self.focus = Some(PAGES);
+        self.focus = Some(which as usize);
         if let Some(Ask::Options {
             count,
-            pages,
+            part,
             failed,
             ..
         }) = &mut self.ask
         {
-            (*count, *pages) = (None, saved.is_err().then_some(on));
+            (*count, *part) = (None, saved.is_err().then_some((which, on)));
             *failed = saved.err();
         }
     }
@@ -238,12 +275,18 @@ impl App {
             pair(2),
             space().height(2).into(),
         ];
-        let pages = choices
-            .get(PAGES)
-            .map(|(label, msg)| plain(label.clone(), msg.clone(), self.focus == Some(PAGES), look));
-        all.extend(pages);
-        let about = "A notes page for each chapter, beside the book’s own.";
-        all.push(line(about.into()).size(13).into());
+        for (part, about) in [
+            (
+                Part::Pages,
+                "A notes page for each chapter, beside the book’s own.",
+            ),
+            (Part::Footnotes, "Numbered notes at the foot of the page."),
+        ] {
+            let (label, msg) = choices[part as usize].clone();
+            let focused = self.focus == Some(part as usize);
+            all.push(plain(label, msg, focused, look));
+            all.push(line(about.into()).size(13).into());
+        }
         all.extend(failed.map(|why| line(format!("Options not saved · {why}")).into()));
         all
     }
@@ -258,12 +301,12 @@ impl App {
             architect,
             failed,
             count,
-            pages,
+            part,
             ..
         }) = &mut self.ask
         {
             (*architect, *failed) = (wanted, saved.err());
-            (*count, *pages) = (None, None);
+            (*count, *part) = (None, None);
         }
     }
 }

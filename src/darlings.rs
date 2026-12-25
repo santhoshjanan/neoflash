@@ -18,6 +18,8 @@ const LIST: &str = "darlings.json";
 const SHORT: usize = 2000;
 // How NEO names the notes of a chapter that was removed.
 const NOTES: &str = "notes for ";
+// And a footnote.
+const FOOTNOTE: &str = "Footnote";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Darling(Value);
@@ -100,6 +102,22 @@ impl Darling {
             ..Passage::default()
         };
         Self::new(&passage, None, &format!("{NOTES}{chapter}"), None, at)
+    }
+    // The words of a footnote that left the page, as NEO keeps them.
+    pub fn of_footnote(words: &str, chapter: &str, at: i64) -> Self {
+        let millis = u128::try_from(at).unwrap_or_default();
+        Self(json!({
+            "id": chapters::id("d", millis, 3),
+            "html": paragraph(words),
+            "text": shortened(words),
+            "chapterId": chapter,
+            "chapterLabel": FOOTNOTE,
+            "date": iso(at),
+        }))
+    }
+    // A passage always has a note of NeoFlash about it, or NEO's words around it.
+    pub fn is_footnote(&self) -> bool {
+        self.label() == FOOTNOTE && self.0["anchorPrefix"].is_null()
     }
     pub fn is_notes(&self) -> bool {
         self.chapter().is_none() && self.label().starts_with(NOTES)

@@ -268,9 +268,14 @@ fn cut_copy_and_paste_follow_the_typing_rules() {
     let _ = app.update(Msg::Pasted(None));
     assert_eq!(app.editor.text(), "Typed Words");
 
-    let (_desk, mut app) = page(Kind::Book, State::Selected);
+    // What cannot be taken out is not copied.
+    let (_desk, mut app) = page(Kind::Book, State::Typed);
+    let flag = "<p>a<span class=\"ph-mark\" data-sid=\"s1\">⚑</span></p>";
+    let flagged = crate::markup::Chapter::parse(flag).unwrap();
+    app.editor.become_chapter(flagged, app.editor.cursor());
+    act(&mut app, Action::SelectAll);
     let words = app.editor.text();
-    assert!(words.contains('¹'));
+    assert_eq!(words, "a⚑");
     let settled = app.settle().units();
     assert_eq!(app.update(Msg::Cut).units(), settled);
     assert_eq!(app.editor.text(), words);

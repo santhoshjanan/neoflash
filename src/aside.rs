@@ -90,12 +90,23 @@ impl App {
         self.editor.become_chapter(after, to);
         self.run = 0;
         (self.said, self.said_until) = (None, None);
+        let footnotes = |edits: &[Edit]| {
+            let own = |e: &&Edit| matches!(e, Edit::Add { darling, .. } if darling.is_footnote());
+            edits.iter().filter(own).count()
+        };
+        let footnotes = footnotes(&step.darlings) + footnotes(&step.darlings_back);
         if new {
-            let gain = self.count(Change::Typed);
+            // Words may have been typed or pasted over footnotes.
+            let gain = if footnotes > 0 {
+                self.count_edit()
+            } else {
+                self.count(Change::Typed)
+            };
             step.credit = gain.day.into_iter().collect();
             step.sprint = gain.sprint;
             if let (Some((day, gained)), [Edit::Add { darling, .. }]) =
                 (gain.day, &mut step.darlings[..])
+                && footnotes == 0
             {
                 darling.took(day, -gained, self.unit);
             }
@@ -106,8 +117,22 @@ impl App {
         let (first, last): (Vec<_>, Vec<_>) =
             step.darlings.iter().cloned().partition(|e| gains(&e));
         let change = |edits: &[Edit]| darlings::change(&dir, edits, &mut |_| Ok(()));
+        let (it, is) = match footnotes {
+            0 => (
+                "passage",
+                "is back. Darlings could not be saved, so it is there too.",
+            ),
+            1 => (
+                "footnote",
+                "is back. Darlings could not be saved, so it is there too.",
+            ),
+            _ => (
+                "footnotes",
+                "are back. Darlings could not be saved, so they are there too.",
+            ),
+        };
         let failed = match may_write.and_then(|()| change(&first)) {
-            Err(_) => "Darlings could not be saved, so the passage stayed on your page.",
+            Err(_) => format!("Darlings could not be saved, so the {it} stayed on your page."),
             // An error may also come when the file is in its place already.
             Ok(_) if self.save_book() || self.on_disk(&id) == Some(wanted) && self.save_book() => {
                 // What is no longer in the list left it, whatever the computer said.
@@ -118,9 +143,7 @@ impl App {
                     Edit::Add { .. } => true,
                 };
                 if change(&last).is_err() && !last.iter().all(left) {
-                    let why =
-                        "The passage is back. Darlings could not be saved, so it is there too.";
-                    self.refused = Some(why.into());
+                    self.refused = Some(format!("The {it} {is}"));
                 } else {
                     self.refused = None;
                 }
@@ -130,9 +153,9 @@ impl App {
                 // A copy that stays in Darlings does no harm.
                 let _ = change(&undo);
                 if first.is_empty() {
-                    "The chapter could not be saved, so the passage stayed in Darlings."
+                    format!("The chapter could not be saved, so the {it} stayed in Darlings.")
                 } else {
-                    "The chapter could not be saved, so the passage stayed on your page."
+                    format!("The chapter could not be saved, so the {it} stayed on your page.")
                 }
             }
         };
@@ -140,7 +163,7 @@ impl App {
         self.count_step(&step.clone().turned(), false);
         self.failed = None;
         self.dirty = self.modified();
-        self.refused = Some(failed.into());
+        self.refused = Some(failed);
         false
     }
 }

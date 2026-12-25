@@ -8,6 +8,7 @@ use std::fs;
 const EXPLORER: &str = "Explorer: blank page";
 const ARCHITECT: &str = "Architect: outline first";
 const PAGES: &str = "Chapter notes pages";
+const NOTES: &str = "Footnotes";
 
 fn list(desk: &Desk) -> std::path::PathBuf {
     desk.root.path().join("NeoFlash/My Library/library.json")
@@ -35,6 +36,7 @@ fn the_writing_style_is_saved_and_no_book_moves() {
             "• Words".into(),
             "Characters".into(),
             PAGES.into(),
+            NOTES.into(),
             "Done".into()
         ]
     );
@@ -151,6 +153,43 @@ fn other_features_are_kept() {
     assert!(app.chapter_notes && seed(&desk) == all);
 }
 #[test]
+fn footnotes_are_turned_on_in_options() {
+    let desk = Desk::new();
+    let mut app = set_up(&desk);
+    let mut all = seed(&desk);
+    options(&mut app);
+    assert!(!app.footnotes && has(&app, "Numbered notes at the foot of the page."));
+    // Each choice is on the screen once.
+    for label in labels(&app) {
+        let shown = drawn(&app).into_iter().filter(|line| *line == label);
+        assert_eq!(shown.count(), 1, "{label}");
+    }
+    for _ in 0..5 {
+        press(&mut app, Named::Tab);
+    }
+    assert_eq!(focused(&app), NOTES);
+    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Released);
+    assert_eq!(focused(&app), format!("• {NOTES}"));
+    all["features"]["footnotes"] = true.into();
+    assert!(app.footnotes && !app.chapter_notes && seed(&desk) == all);
+    // It is still so after a restart.
+    drop(app);
+    let home = desk.root.path().join("NeoFlash");
+    let mut app = App::resume_in(&desk.settings(), Some(home)).unwrap();
+    assert!(app.footnotes);
+    // One that cannot be saved is tried again.
+    crate::aside::tests::read_only(&list(&desk), true);
+    options(&mut app);
+    let _ = app.update(Msg::Footnotes(false));
+    assert!(app.footnotes);
+    crate::aside::tests::read_only(&list(&desk), false);
+    app.focus = Some(6);
+    press(&mut app, Named::Enter);
+    all["features"]["footnotes"] = false.into();
+    assert!(!app.footnotes && seed(&desk) == all);
+}
+#[test]
 fn an_option_that_cannot_be_saved_says_so() {
     let desk = Desk::new();
     let mut app = set_up(&desk);
@@ -164,9 +203,9 @@ fn an_option_that_cannot_be_saved_says_so() {
         all.iter().any(|l| l.starts_with("Options not saved · "))
     };
     assert!(why(&app));
-    assert_eq!(labels(&app)[4..], [PAGES, "Retry", "Done"]);
+    assert_eq!(labels(&app)[4..], [PAGES, NOTES, "Retry", "Done"]);
     crate::aside::tests::read_only(&list(&desk), false);
-    app.focus = Some(5);
+    app.focus = Some(6);
     press(&mut app, Named::Enter);
     let _ = app.update(Msg::Released);
     assert!(app.chapter_notes && !why(&app));
@@ -222,7 +261,7 @@ fn with_nothing_to_lose_the_count_changes_at_once() {
     let mut app = begin(&desk);
     options(&mut app);
     let all = labels(&app);
-    assert_eq!(all[2..], ["• Words", "Characters", PAGES, "Done"]);
+    assert_eq!(all[2..], ["• Words", "Characters", PAGES, NOTES, "Done"]);
     for _ in 0..3 {
         press(&mut app, Named::Tab);
     }
@@ -230,7 +269,10 @@ fn with_nothing_to_lose_the_count_changes_at_once() {
     let _ = app.update(Msg::Released);
     assert_eq!(app.unit, CHARS);
     assert_eq!(seed(&desk)["countUnit"], "chars");
-    assert_eq!(labels(&app)[2..], ["Words", "• Characters", PAGES, "Done"]);
+    assert_eq!(
+        labels(&app)[2..],
+        ["Words", "• Characters", PAGES, NOTES, "Done"]
+    );
     assert_eq!(focused(&app), "• Characters");
     // The same again asks nothing.
     let _ = app.update(Msg::Count(CHARS));
@@ -411,7 +453,7 @@ fn a_count_that_cannot_be_saved_keeps_words_and_offers_retry() {
     assert_eq!(book(&app), before);
     assert_eq!(
         labels(&app)[2..],
-        ["• Words", "Characters", PAGES, "Retry", "Done"]
+        ["• Words", "Characters", PAGES, NOTES, "Retry", "Done"]
     );
     let failed = |app: &App| {
         drawn(app)

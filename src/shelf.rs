@@ -66,8 +66,8 @@ pub enum Ask {
         failed: Option<String>,
         // What could not be saved as the thing to count.
         count: Option<progress::Unit>,
-        // The same for whether each chapter has a notes page.
-        pages: Option<bool>,
+        // The same for a part of NEO that can be on or off.
+        part: Option<(options::Part, bool)>,
         // Where the focus was.
         back: Option<usize>,
     },
@@ -961,6 +961,7 @@ impl App {
         }
         operation::focus(match self.typing() {
             true if naming => "title",
+            true if self.jotter.is_some() => jotter::BOX,
             true => "draft",
             false => "controls",
         })
@@ -1488,7 +1489,7 @@ impl App {
         let first = match self.ask {
             _ if fonts => choices.len() - 1,
             // Only Retry and Done.
-            Some(Ask::Options { .. }) => 5,
+            Some(Ask::Options { .. }) => options::Part::Footnotes as usize + 1,
             // Skip and Continue, or Back and Start writing.
             Some(Ask::Setup { .. }) => choices.len() - 2,
             Some(Ask::Goals { .. }) => choices.len() - 1 - usize::from(self.goals_failed.is_some()),

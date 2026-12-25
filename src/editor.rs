@@ -27,6 +27,10 @@ pub struct Editor {
     numbers: Numbers,
     // The footnotes of the book before this chapter.
     before: usize,
+    // Whether footnotes may leave this page, because someone keeps their words.
+    pub sheds: bool,
+    // The words of those that the last edit took away.
+    pub shed: Vec<String>,
     // Bold and italic as switched for the next words.
     next: Option<(bool, bool)>,
     past: Vec<Snapshot>,
@@ -106,6 +110,10 @@ impl Editor {
             self.become_chapter(chapter, cursor);
             self.next = next;
         }
+    }
+    // What the page shows for the footnote at this place.
+    pub fn number_at(&self, at: Place) -> usize {
+        self.numbers.at(at).unwrap_or(1)
     }
     // The caret never stands inside a number. It goes on as it was going, or after a
     // click to the nearer side.
@@ -350,6 +358,12 @@ impl Editor {
                 }
             }
         }
+        let old = self.chapter.as_ref();
+        let shed = old.map_or(Vec::new(), |old| old.notes_lost(&chapter));
+        if !shed.is_empty() && !self.sheds {
+            return false;
+        }
+        self.shed = shed;
         let before = self.snapshot();
         if from != to {
             self.select(self.numbers.shown(from), self.numbers.shown(to));

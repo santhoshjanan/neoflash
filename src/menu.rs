@@ -43,6 +43,10 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     ("Ctrl+B, Ctrl+I", "Bold, italic"),
     ("Ctrl+Shift+D", "Move the selected passage to Darlings"),
+    (
+        "Ctrl+Shift+N",
+        "Add a footnote, or open the one beside the caret",
+    ),
     ("Ctrl+,", "Goals"),
     (
         "Alt+Up, Alt+Down, Delete",
@@ -149,6 +153,7 @@ impl App {
         let writing = page && self.may_write();
         let front = page && !notes && self.front.is_some();
         let selected = page && !front && self.sheet().content.selection().is_some();
+        let jotting = self.jotter.is_some();
         // An earlier version is only looked at, and so is a Darling.
         if matches!(self.screen, Screen::Versions | Screen::Darlings) && self.ask.is_none() {
             match menu {
@@ -226,7 +231,10 @@ impl App {
                 if writing {
                     all.push(item("&Paste", "Ctrl+V", Msg::Paste));
                 }
-                if writing && selected && !notes && self.book.is_some() {
+                if writing && !notes && !jotting && self.footnotes && self.book.is_some() {
+                    all.push(item("&Footnote", "Ctrl+Shift+N", Msg::Footnote));
+                }
+                if writing && selected && !notes && !jotting && self.book.is_some() {
                     let msg = Msg::Darling(darlings::Act::Move);
                     all.push(item("Move to &Darlings", "Ctrl+Shift+D", msg));
                 }
@@ -235,7 +243,7 @@ impl App {
                 }
             }
             Menu::Format if page => {
-                if writing && self.book.is_some() {
+                if writing && !jotting && self.book.is_some() {
                     all.push(item("&Bold", "Ctrl+B", Msg::Style(Style::Bold)));
                     all.push(item("&Italic", "Ctrl+I", Msg::Style(Style::Italic)));
                 }
@@ -350,10 +358,17 @@ impl App {
             None => self.settle(),
         }
     }
+    // Does this where the writer types: on the page, or in the box of a footnote.
+    fn on_sheet(&mut self, action: Action) -> Task<Msg> {
+        self.update(match self.jotter {
+            Some(_) => Msg::Jot(action),
+            None => Msg::Edit(action),
+        })
+    }
     // Cut, copy, paste and select all, by the same rules as their keys.
     pub fn edit_command(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
-            Msg::SelectAll => self.update(Msg::Edit(Action::SelectAll)),
+            Msg::SelectAll => self.on_sheet(Action::SelectAll),
             Msg::Copy => match self.sheet().content.selection() {
                 Some(words) => Task::batch([clipboard::write(words), self.settle()]),
                 None => self.settle(),
@@ -363,12 +378,12 @@ impl App {
                     return self.settle();
                 };
                 let had = self.standing();
-                let task = self.update(Msg::Edit(Action::Edit(Edit::Delete)));
+                let task = self.on_sheet(Action::Edit(Edit::Delete));
                 // Words that could not be taken out are not copied.
                 if self.refused.is_some() || !self.may_write() {
                     return Task::batch([task, self.settle()]);
                 }
-                if self.screen != Screen::Notes {
+                if self.screen != Screen::Notes && self.jotter.is_none() {
                     self.note_cut(&words, had);
                 }
                 Task::batch([task, clipboard::write(words), self.settle()])
@@ -376,7 +391,7 @@ impl App {
             Msg::Paste => Task::batch([clipboard::read().map(Msg::Pasted), self.settle()]),
             Msg::Pasted(Some(words)) if !words.is_empty() => {
                 let paste = Action::Edit(Edit::Paste(Arc::new(words)));
-                let task = self.update(Msg::Edit(paste));
+                let task = self.on_sheet(paste);
                 Task::batch([task, self.settle()])
             }
             _ => self.settle(),
