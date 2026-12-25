@@ -1,5 +1,7 @@
 # Feature parity register
 
+[Task 64 review and issue register](review-register.md)
+
 [Baseline and review procedure](discovery.md) · [Evidence requirements](testing.md)
 
 [Delivery process](superpowers/README.md) · [Desktop acceptance cases](superpowers/specs/2026-12-23-neoflash-design.md) · [Terminology](terminology.md)
@@ -10,9 +12,9 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 
 | ID | Source | Writer-visible acceptance check | Related upstream tests | State |
 |---|---|---|---|---|
-|L01|shelf|Create, rename and reorder shelves and books, reopen and check order, cover and goal progress|firstrun load|Partial. [B2 on Windows](design/review.md#n1-native-results--24-december-2026): one shelf of linked text files. No shelf editing, covers or goals.|
-|L02|shelf|Duplicate, reshelve, assign pen names, bind a shelf into parts and preserve originals|tabs|Pending|
-|L03|shelf, saving, art.js (root)|Generate and reroll covers, change title and author, keep optional painted covers opt-in. [Proposed C1–C5](superpowers/specs/2026-12-23-neoflash-design.md#painted-covers--l03--proposal-for-review)|cover-text|Pending|
+|L01|shelf|Create, rename and reorder shelves and books, reopen and check order, cover and goal progress|firstrun load|Partial. Linked files, imported shelves, coloured title covers and book goal bars work. [R24](review-register.md#bookshelf-queue-after-task-64) queues custom shelves and manual completion.|
+|L02|shelf|Duplicate, reshelve, assign pen names, bind a shelf into parts and preserve originals|tabs|Pending. [R24](review-register.md#bookshelf-queue-after-task-64) covers moving books by drag, menu and keyboard. Completed books remain editable and can return to Works in Progress. Other L02 cases stay open.|
+|L03|shelf, saving, art.js (root)|Generate and reroll covers, change title and author, keep optional painted covers opt-in.|cover-text|Pending artwork. [R23, R25 and R26](review-register.md#bookshelf-queue-after-task-64) queue Classic offline designs, Custom images and optional Painted covers respectively.|
 |L04|main|Select, merge and move libraries, handle blocked folders and unavailable cloud files|library-folder library-move library-blocked folder-probe icloud icloud-download|Partial. [N2](design/review.md#n2-native-results--24-december-2026): choose, copy and locate a library on Windows, and refuse files that are only in the cloud. Merging, moving and downloading are not built.|
 |L05|main|Recover missing metadata and orphan chapters, keep deleted words recoverable|filesystem chapter-recovery|Partial. [N2](design/review.md#n2-native-results--24-december-2026): lost metadata is worked out while reading, and nothing is repaired on disk. Orphan chapters are copied but not shown. [N3 Part 1](design/review.md#n3-part-1-native-results--24-december-2026): chapters edited in either program open in the other. [N3 Part 2](design/review.md#n3-part-2-native-results--24-december-2026): so do arranged books.|
 |E01|typing|One, two and three Enters create paragraph, section and chapter. Check undo and IME confirmation|typing-rules caret|Partial. [N3 Part 2](design/review.md#n3-part-2-native-results--24-december-2026): one, two and three Enters, and their undo, in story chapters on Windows. A real input method is not tested.|
@@ -26,10 +28,10 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 |E09|litrpg|Create, edit and export fixed-width LitRPG boxes preserving spaces|litrpg|Pending|
 |E10|screenplay|Create scripts, tab between elements, paste, import Fountain and Final Draft and export scripts|screenplay screenplay-paste new-script script-keys|Pending|
 |N01|tabs|Move a passage to Darlings and restore it to its original location|darlings-drag|Partial. [0.15.0](design/review.md#n6-build-2-native-results--25-december-2026): moving with Ctrl+Shift+D, restoring, choosing a place, deleting and removing a chapter, compared with NEO's own code. Dragging is left out, because there are no tabs.|
-|N02|footnotes|Insert and renumber footnotes, resolve placeholders and review sticky notes|footnotes|Pending|
+|N02|footnotes|Insert and renumber footnotes, resolve placeholders and review sticky notes|footnotes|Partial. Tasks 61–64 add numbering, editing and rich paste. See review R01–R03 and R14–R15. Interoperability and sticky notes remain open.|
 |N03|tabs|Switch book and chapter notes, resize panes, preserve concurrent edits|notes notes-conflict tabs panes|Partial. [0.16.0](design/review.md#n6-build-3-native-results--25-december-2026): pages for the book and each chapter, both versions kept, and notes that go along with their chapter, compared with NEO's own code. Panes have a fixed size, and there are no tabs.|
 |N04|cards|Paste outline lists, create loose cards, reorder scenes, undo and check ghost paragraphs|outline-paste tabs|Partial. 0.11.0: Outline as lines, with chapters, sections, undo and gray lines. No cards and no pasted lists.|
-|V01|options|Toggle each optional feature, restart and restore previous choices|features options|Partial. 0.10.0: File → Options holds “New books open to”, and 0.13.0 adds Count. No optional feature is built yet.|
+|V01|options|Toggle each optional feature, restart and restore previous choices|features options|Partial. 0.10.0: File → Options holds “New books open to”, and 0.13.0 adds Count. Chapter notes pages and Footnotes have switches in src/options.rs. Remaining groups and conditional controls await verification. See R22.|
 |V02|editor|Check themes, fonts, zoom, page widths, two-page mode, fullscreen and window restoration|pages zoom-rules fullscreen-keys window-size|Partial. [N3 Part 3](design/review.md#n3-part-3-native-results--24-december-2026): Paper and Night, font choices, controls that hide while typing and a return to the last place. Zoom, page widths, two pages, full screen and window restoration are not built.|
 |V03|spellcheck|Typewriter scrolling and sentence or paragraph focus follow the caret|typewriter|Pending|
 |V04|spellcheck|Run on-demand spellcheck, change dictionary and retain custom words|spellcheck custom-dictionary danish|Pending|
