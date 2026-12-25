@@ -560,13 +560,152 @@ fn cut_words_leave_no_footnote_behind() {
     let (mut app, book) = begin(&desk, &start);
     select(&mut app, (0, 0), (0, "a¹b".len()));
     send(&mut app, Msg::Cut);
-    // Until what is cut keeps its footnotes, their words are in Darlings.
-    assert_eq!(
-        (html(&app), kept(&book)),
-        ("<p> c</p>".into(), vec!["One".into()])
-    );
+    assert_eq!((html(&app), kept(&book)), ("<p> c</p>".into(), vec![]));
+    send(&mut app, Msg::Pasted(Some("ab".into())));
+    assert_eq!(html(&app), start);
+    send(&mut app, Msg::Undo);
     send(&mut app, Msg::Undo);
     assert_eq!((html(&app), kept(&book).len()), (start, 0));
+}
+
+#[test]
+fn copied_styles_and_footnotes_paste_into_a_line() {
+    let desk = Desk::new();
+    let note = mark("One");
+    let (mut app, _) = begin(
+        &desk,
+        &format!("<p><b>The</b>{note} <i>scale</i></p><p>ab</p>"),
+    );
+    select(&mut app, (0, 0), (0, "The¹ scale".len()));
+    send(&mut app, Msg::Copy);
+    assert_eq!(app.carried.as_ref().unwrap().words, "The scale");
+    at(&mut app, 1, 1);
+    // Copy with no selection leaves the previous clipboard intact.
+    send(&mut app, Msg::Copy);
+    send(&mut app, Msg::Pasted(Some("The scale".into())));
+    assert!(html(&app).ends_with(&format!("<p>a<b>The</b>{note} <i>scale</i>b</p>")));
+}
+
+#[test]
+fn a_cut_passage_between_books_is_not_new_today() {
+    let desk = &Desk::new();
+    let words = "word ".repeat(50);
+    let note = mark("Source");
+    let (mut app, _) = begin(desk, &format!("<p>{words}{note}</p>"));
+    send(&mut app, Msg::Edit(Action::SelectAll));
+    send(&mut app, Msg::Cut);
+    let saved = app.carried.clone().unwrap();
+    let (mut app, _) = begin(&Desk::new(), "<p>Other </p>");
+    app.carried = Some(saved);
+    at(&mut app, 0, 6);
+    send(&mut app, Msg::Pasted(Some(words.clone())));
+    assert_eq!(app.today(), 0);
+    assert_eq!(html(&app), format!("<p>Other {words}{note}</p>"));
+}
+
+#[test]
+fn multiline_paste_joins_both_ends_and_newer_words_win() {
+    let desk = Desk::new();
+    let (mut app, _) = begin(
+        &desk,
+        "<p><b>one</b></p><p>two</p><p><i>three</i></p><p>ab</p>",
+    );
+    select(&mut app, (0, 0), (2, 5));
+    send(&mut app, Msg::Copy);
+    at(&mut app, 3, 1);
+    send(&mut app, Msg::Pasted(Some("one\r\ntwo\r\nthree".into())));
+    assert!(html(&app).ends_with("<p>a<b>one</b></p><p>two</p><p><i>three</i>b</p>"));
+    send(&mut app, Msg::Undo);
+    at(&mut app, 3, 1);
+    send(&mut app, Msg::Pasted(Some("new".into())));
+    assert!(html(&app).ends_with("<p>anewb</p>"));
+}
+
+#[test]
+fn plain_fallback_keeps_the_footnote_in_darlings() {
+    let desk = Desk::new();
+    let note = mark("Keep this");
+    let section = "<p class=\"scene-break\">***</p>";
+    let (mut app, book) = begin(&desk, &format!("<p>a</p><p>b{note}</p>{section}"));
+    select(&mut app, (0, 1), (1, "b¹".len()));
+    send(&mut app, Msg::Copy);
+    at(&mut app, 2, 3);
+    send(&mut app, Msg::Pasted(Some("\nb".into())));
+    assert!(html(&app).ends_with(&format!("{section}<p>b</p>")));
+    assert_eq!(kept(&book), vec!["Keep this"]);
+    send(&mut app, Msg::Undo);
+    assert!(kept(&book).is_empty());
+    assert!(html(&app).ends_with(section));
+}
+
+#[test]
+fn rich_paste_does_not_take_the_section_break_after_the_selection() {
+    let desk = Desk::new();
+    let section = "<p class=\"scene-break\" data-sec-brk=\"s1\">***</p>";
+    let (mut app, _) = begin(&desk, &format!("<p><b>x</b></p><p>before</p>{section}"));
+    select(&mut app, (0, 0), (1, 0));
+    send(&mut app, Msg::Copy);
+    select(&mut app, (1, 0), (2, 0));
+    send(&mut app, Msg::Pasted(Some("x\n".into())));
+    assert_eq!(
+        html(&app),
+        format!("<p><b>x</b></p><p><b>x</b></p>{section}")
+    );
+}
+
+#[test]
+fn a_rich_paste_keeps_the_note_it_replaces() {
+    let desk = Desk::new();
+    let incoming = mark("Incoming");
+    let original = mark("Original");
+    let (mut app, book) = begin(&desk, &format!("<p>one{incoming}</p><p>two{original}</p>"));
+    select(&mut app, (0, 0), (0, "one¹".len()));
+    send(&mut app, Msg::Copy);
+    select(&mut app, (1, 0), (1, "two²".len()));
+    send(&mut app, Msg::Pasted(Some("one".into())));
+    assert_eq!(
+        html(&app),
+        format!("<p>one{incoming}</p><p>one{incoming}</p>")
+    );
+    assert_eq!(kept(&book), vec!["Original"]);
+    send(&mut app, Msg::Undo);
+    assert_eq!(
+        html(&app),
+        format!("<p>one{incoming}</p><p>two{original}</p>")
+    );
+    assert!(kept(&book).is_empty());
+}
+
+#[test]
+fn pasting_a_cut_sentence_twice_counts_the_second_copy() {
+    let desk = Desk::new();
+    let (mut app, _) = begin(
+        &desk,
+        &format!("<p>one two{}</p><p>three</p>", mark("Note")),
+    );
+    select(&mut app, (0, 0), (0, "one two¹".len()));
+    send(&mut app, Msg::Cut);
+    send(&mut app, Msg::Pasted(Some("one two".into())));
+    assert_eq!(app.today(), 0);
+    at(&mut app, 0, 0);
+    send(&mut app, Msg::Pasted(Some("one two ".into())));
+    assert_eq!(app.today(), 2);
+    at(&mut app, 0, 0);
+    send(&mut app, Msg::Pasted(Some("one two".into())));
+    assert_eq!(app.today(), 3);
+}
+
+#[test]
+fn cut_renumbers_the_remaining_notes_on_the_page() {
+    let desk = Desk::new();
+    let (mut app, _) = begin(
+        &desk,
+        &format!("<p>{}</p>", format!("a{} ", mark("Note")).repeat(10)),
+    );
+    select(&mut app, (0, 0), (0, "a¹ ".len()));
+    send(&mut app, Msg::Cut);
+    assert!(app.editor.text().starts_with("a¹ "));
+    assert!(app.editor.text().ends_with("a⁹ "));
 }
 #[test]
 fn a_footnote_is_not_counted_today() {

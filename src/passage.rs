@@ -100,6 +100,99 @@ impl Para {
 }
 
 impl Chapter {
+    // Capture exactly the selection, including line endings and inline styles.
+    // Hidden paragraph metadata and sticky flags stay with the source.
+    pub fn copied(&self, a: Place, b: Place) -> Option<Passage> {
+        let (first, start) = self.locate(a.min(b));
+        let (last, end) = self.locate(a.max(b));
+        if (first, start) == (last, end) {
+            return None;
+        }
+        let paras = (first..=last)
+            .map(|i| {
+                let para = &self.paras[i];
+                let from = if i == first { start } else { 0 };
+                let to = if i == last { end } else { para.text.len() };
+                let mut pieces = cut(&cut(&para.pieces, to).0, from).1;
+                pieces.retain(|p| p.mark.is_none() || p.text == DAGGER);
+                if para.pieces.is_empty() {
+                    pieces.push(words(&para.text[from..to], &[]));
+                }
+                Rc::new(Para::new("<p>", pieces))
+            })
+            .collect();
+        let selected = Self {
+            paras,
+            tail: String::new(),
+        };
+        Some(Passage {
+            html: selected.html(),
+            text: selected.said(),
+            ..Passage::default()
+        })
+    }
+
+    // Clipboard paragraphs join the surrounding text like an ordinary paste.
+    pub fn paste(
+        &self,
+        a: Place,
+        b: Place,
+        passage: &Passage,
+        notes_page: bool,
+    ) -> Result<(Self, Place, Vec<String>), Protected> {
+        let source = passage.paper().ok_or(Protected)?;
+        let mut from = self.locate(a.min(b));
+        let mut to = self.locate(a.max(b));
+        if from.0 == to.0
+            && self.paras[from.0].kind == Kind::Ghost
+            && !passage.text.trim_matches('\n').is_empty()
+        {
+            (from.1, to.1) = (0, self.paras[from.0].text.len());
+        }
+        if from == to && self.paras[from.0].kind == Kind::Break {
+            return Err(Protected);
+        }
+        let mut lines = Vec::new();
+        for para in &source.paras {
+            let mut pieces = para.pieces.clone();
+            if notes_page {
+                pieces.retain(|piece| piece.mark.is_none());
+            }
+            let text: String = pieces.iter().map(|p| p.text.as_str()).collect();
+            for line in text.split('\n') {
+                let (part, rest) = cut(&pieces, line.len());
+                lines.push(part);
+                pieces = cut(&rest, 1).1;
+            }
+        }
+        let last = lines.len() - 1;
+        let end: usize = lines[last].iter().map(|p| p.text.len()).sum();
+        let removed = |from, to| {
+            self.notes()
+                .into_iter()
+                .filter_map(|(at, words)| (from <= at && at < to).then_some(words))
+                .collect()
+        };
+        if let Some((gone, below)) = self.whole_line_range(from, to, &passage.text) {
+            self.protect_lines(&gone)?;
+            let start = self.whereis(from.0, from.1);
+            let shed = removed(start, self.whereis(to.0, to.1));
+            let open = self.paras[from.0].next_open();
+            let kept = if below { 1..lines.len() } else { 0..last };
+            let fresh = lines
+                .drain(kept)
+                .map(|line| Para::new(&open, line))
+                .collect();
+            let next = self.splice(gone, fresh).whole()?;
+            return Ok((next, (start.0 + last, end), shed));
+        }
+        let (from, to) = self.widen(from, to, &passage.text)?;
+        let shed = removed(self.whereis(from.0, from.1), self.whereis(to.0, to.1));
+        let next = self.join_lines(from, to, lines)?.whole()?;
+        let at = next.whereis(from.0 + last, end + if last == 0 { from.1 } else { 0 });
+        Ok((next, at, shed))
+    }
+
     // Whether there are words of the writer between two places. Gray lines and section
     // breaks are none.
     pub fn has_words(&self, a: Place, b: Place) -> bool {

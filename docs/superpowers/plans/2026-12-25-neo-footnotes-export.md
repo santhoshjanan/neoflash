@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 63 are built. The writer starts each task.
+**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 64 are built. The writer starts each task.
 
 **Goal:** A writer can add footnotes, leave a "come back to this" note at any place in the story, and turn the finished book into an EPUB or a Word file.
 
@@ -254,7 +254,7 @@ Trying it in the program found three faults that no test had shown. Each has a t
 - Ctrl+C and Ctrl+X in the editor widget go through `Msg::Copy` and `Msg::Cut`, so the keys and the menu do the same.
 - Pages of Notes keep their styles in the same way. Footnotes and flags are left out there. A text file takes plain words.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_footnote_travels_with_its_sentence`: in the same line, another chapter and another book.
   - `bold_and_italic_come_along`.
   - `the_clipboard_has_only_words`: `The scale`, with no number.
@@ -262,8 +262,12 @@ Trying it in the program found three faults that no test had shown. Each has a t
   - `a_passage_pastes_into_the_middle_of_a_line` with one paragraph and with three.
   - `what_moved_is_not_new_today`: cut and paste a passage of 50 words with a footnote.
   - `a_text_file_gets_plain_words`.
-- [ ] Implement.
-- [ ] Break three rules on purpose, run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Break three rules on purpose, run the checks on both systems, tick, commit.
+
+**Built.** Clipboard commands share the editor's keyboard route. NeoFlash carries styles and footnotes in memory and writes plain words to the system clipboard. A note-only cut uses the existing Darlings safeguard because there are no words to put on the clipboard. Notes preserves imported footnotes at the source and strips marks from pasted story text. Replacing a footnote keeps the old note in Darlings. The first paste of a cut passage gets move credit, and a second paste follows the normal counting rules.
+
+Windows `./check.ps1` passed 698 tests with 94.56% line coverage. Ubuntu passed 688 tests and Clippy. On both systems, reintroducing three clipboard defects in a temporary copy failed the expected tests. The Windows release-profile executable was rebuilt. The real-window keyboard and Malayalam IME walkthrough remains in Task 65.
 
 ### Task 65: Accept and record 0.17.0
 

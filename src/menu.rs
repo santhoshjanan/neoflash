@@ -369,29 +369,71 @@ impl App {
     pub fn edit_command(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::SelectAll => self.on_sheet(Action::SelectAll),
-            Msg::Copy => match self.sheet().content.selection() {
-                Some(words) => Task::batch([clipboard::write(words), self.settle()]),
-                None => self.settle(),
-            },
-            Msg::Cut => {
-                let Some(words) = self.sheet().content.selection() else {
+            Msg::Copy => {
+                let Some(copy) = carried::Carried::selected(self.sheet()) else {
                     return self.settle();
                 };
+                let words = copy.words.clone();
+                self.carried = Some(copy);
+                Task::batch([clipboard::write(words), self.settle()])
+            }
+            Msg::Cut => {
+                let Some(mut copy) = carried::Carried::selected(self.sheet()) else {
+                    return self.settle();
+                };
+                if !self.may_write() || self.front.is_some() {
+                    return self.settle();
+                }
                 let had = self.standing();
-                let task = self.on_sheet(Action::Edit(Edit::Delete));
+                let action = Action::Edit(Edit::Delete);
+                let task = if copy.passage.is_some() && !copy.words.is_empty() {
+                    self.update(Msg::EditCarried(action, carried::Transfer::Cut))
+                } else {
+                    self.on_sheet(action)
+                };
                 // Words that could not be taken out are not copied.
                 if self.refused.is_some() || !self.may_write() {
                     return Task::batch([task, self.settle()]);
                 }
                 if self.screen != Screen::Notes && self.jotter.is_none() {
-                    self.note_cut(&words, had);
+                    self.note_cut(&copy.words, had);
+                    copy.cut_from_story = copy.passage.is_some();
                 }
+                let words = copy.words.clone();
+                self.carried = Some(copy);
                 Task::batch([task, clipboard::write(words), self.settle()])
             }
             Msg::Paste => Task::batch([clipboard::read().map(Msg::Pasted), self.settle()]),
             Msg::Pasted(Some(words)) if !words.is_empty() => {
+                let transfer = self
+                    .carried
+                    .as_ref()
+                    .filter(|copy| copy.matches(&words))
+                    .and_then(|copy| {
+                        Some(carried::Transfer::Paste {
+                            passage: copy.passage.clone()?,
+                            moved: copy.cut_from_story,
+                        })
+                    });
                 let paste = Action::Edit(Edit::Paste(Arc::new(words)));
-                let task = self.on_sheet(paste);
+                let moved = matches!(transfer, Some(carried::Transfer::Paste { moved: true, .. }));
+                let story = self.on_page().is_some()
+                    && self.screen == Screen::Page
+                    && self.jotter.is_none()
+                    && self.may_write();
+                let task = match transfer {
+                    Some(transfer) if self.jotter.is_none() && self.on_paper() => {
+                        self.update(Msg::EditCarried(paste, transfer))
+                    }
+                    _ => self.on_sheet(paste),
+                };
+                if moved
+                    && story
+                    && self.refused.is_none()
+                    && let Some(copy) = &mut self.carried
+                {
+                    copy.cut_from_story = false;
+                }
                 Task::batch([task, self.settle()])
             }
             _ => self.settle(),

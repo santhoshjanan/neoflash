@@ -345,7 +345,10 @@ impl App {
     // What is different while notes are shown. None is handled as everywhere else.
     pub fn in_notes(&mut self, msg: &Msg, confirm: &mut dyn FnMut() -> bool) -> Option<Task<Msg>> {
         match msg {
-            Msg::Edit(action) => return Some(self.edit_notes(action.clone())),
+            Msg::Edit(action) => return Some(self.edit_notes(action.clone(), None)),
+            Msg::EditCarried(action, transfer) => {
+                return Some(self.edit_notes(action.clone(), Some(transfer)));
+            }
             Msg::Undo | Msg::Redo => {
                 let armed = self.travel_notes(matches!(msg, Msg::Undo));
                 return Some(Task::batch([armed, self.settle()]));
@@ -402,7 +405,7 @@ impl App {
         }
         Task::batch([task, self.settle()])
     }
-    fn edit_notes(&mut self, action: Action) -> Task<Msg> {
+    fn edit_notes(&mut self, action: Action, transfer: Option<&carried::Transfer>) -> Task<Msg> {
         // There is nothing to type on, and the keys stay on the buttons.
         if self.notes.as_ref().is_none_or(|desk| desk.why.is_some()) {
             return Task::none();
@@ -418,7 +421,7 @@ impl App {
         if editing {
             self.hush();
         }
-        let done = self.pen().apply(action);
+        let done = self.pen().apply_transfer(action, transfer, true);
         if editing {
             self.note_notes(done)
         } else {

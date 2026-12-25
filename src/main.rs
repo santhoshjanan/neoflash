@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod arrange;
 mod aside;
+mod carried;
 mod carry;
 mod chapters;
 mod chart;
@@ -131,6 +132,7 @@ enum Msg {
     Redo,
     Style(Style),
     Edit(text_editor::Action),
+    EditCarried(text_editor::Action, carried::Transfer),
     Font(&'static str),
     Size(u16),
     IndicSize(u16),
@@ -252,6 +254,7 @@ enum Msg {
     Key(keyboard::Key, keyboard::Modifiers, bool),
 }
 struct App {
+    carried: Option<carried::Carried>,
     screen: Screen,
     ask: Option<Ask>,
     focus: Option<usize>,
@@ -364,6 +367,7 @@ struct App {
 impl Default for App {
     fn default() -> Self {
         Self {
+            carried: None,
             screen: Screen::Page,
             ask: None,
             focus: None,
@@ -474,6 +478,8 @@ fn known_binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>
     match text_editor::Binding::from_key_press(key) {
         // What is cut is remembered, so that a moved passage is not new.
         Some(text_editor::Binding::Cut) => Some(text_editor::Binding::Custom(Msg::Cut)),
+        Some(text_editor::Binding::Copy) => Some(text_editor::Binding::Custom(Msg::Copy)),
+        Some(text_editor::Binding::Paste) => Some(text_editor::Binding::Custom(Msg::Paste)),
         other => other,
     }
 }
@@ -910,6 +916,10 @@ impl App {
         if changes && !travels && !self.writing() {
             return self.settle();
         }
+        let transfer = match &msg {
+            Msg::EditCarried(_, transfer) => Some(transfer.clone()),
+            _ => None,
+        };
         match msg {
             Msg::Wake => return self.tick(Instant::now()),
             Msg::Close => return iced::exit(),
@@ -938,11 +948,11 @@ impl App {
                 }
             }
             // The story is not on the page now.
-            Msg::Edit(_) if self.front.is_some() => return Task::none(),
+            Msg::Edit(_) | Msg::EditCarried(..) if self.front.is_some() => return Task::none(),
             Msg::Edit(text_editor::Action::Edit(text_editor::Edit::Enter)) if self.spent => {
                 return Task::none();
             }
-            Msg::Edit(a) => {
+            Msg::Edit(a) | Msg::EditCarried(a, _) => {
                 let editing = a.is_edit();
                 self.spent = false;
                 self.editor.sheds = self.book.is_some();
@@ -958,13 +968,14 @@ impl App {
                 if editing {
                     self.hush();
                 }
-                self.expect_edit(&a);
+                let moved = matches!(transfer, Some(carried::Transfer::Paste { moved: true, .. }));
+                self.expect_edit(&a, moved);
                 if self.book.is_some()
                     && let Some(task) = self.key_in_book(&a)
                 {
                     return task;
                 }
-                let done = self.editor.apply(a);
+                let done = self.editor.apply_transfer(a, transfer.as_ref(), false);
                 if editing {
                     self.refused = (!done).then(|| FIXED.into());
                 }

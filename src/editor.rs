@@ -1,4 +1,5 @@
 use crate::{
+    carried::Transfer,
     document::canonical,
     markup::{Chapter, Numbers, Place, Shown, Style},
     progress::{Unit, count},
@@ -283,6 +284,14 @@ impl Editor {
         (from, to)
     }
     pub fn apply(&mut self, action: Action) -> bool {
+        self.apply_transfer(action, None, false)
+    }
+    pub fn apply_transfer(
+        &mut self,
+        action: Action,
+        transfer: Option<&Transfer>,
+        notes_page: bool,
+    ) -> bool {
         if !action.is_edit() {
             let moves = !matches!(action, Action::Scroll { .. });
             let click = matches!(
@@ -299,7 +308,40 @@ impl Editor {
         }
         if let (Some(chapter), Action::Edit(edit)) = (&self.chapter, &action) {
             let chapter = chapter.clone();
-            return self.edit_chapter(chapter, edit);
+            let mut lost = Vec::new();
+            if let Some(Transfer::Paste { passage, .. }) = transfer {
+                let (a, b) = self.selected();
+                if let Ok((next, at, shed)) = chapter.paste(a, b, passage, notes_page) {
+                    if !shed.is_empty() && !self.sheds {
+                        return false;
+                    }
+                    let before = self.snapshot();
+                    self.become_chapter(
+                        next,
+                        moved(
+                            Cursor {
+                                selection: None,
+                                ..self.cursor()
+                            },
+                            |_| at,
+                        ),
+                    );
+                    self.shed = shed;
+                    self.remember(before);
+                    return true;
+                }
+                if self.sheds
+                    && let Some(source) = passage.paper()
+                {
+                    lost = source.notes_lost(&Chapter::parse("").expect("empty chapter"));
+                }
+            }
+            let cut = matches!(transfer, Some(Transfer::Cut));
+            let done = self.edit_chapter(chapter, edit, cut);
+            if done {
+                self.shed.extend(lost);
+            }
+            return done;
         }
         let before = self.snapshot();
         match action {
@@ -314,7 +356,7 @@ impl Editor {
         true
     }
     // The chapter changes first. When it refuses, the page stays as it is.
-    fn edit_chapter(&mut self, mut chapter: Chapter, edit: &Edit) -> bool {
+    fn edit_chapter(&mut self, mut chapter: Chapter, edit: &Edit, cut: bool) -> bool {
         let (mut from, mut to) = self.range();
         let text = match edit {
             Edit::Insert(c) if c.is_control() && *c != '\t' => return true,
@@ -363,8 +405,23 @@ impl Editor {
         if !shed.is_empty() && !self.sheds {
             return false;
         }
-        self.shed = shed;
         let before = self.snapshot();
+        if cut && !shed.is_empty() {
+            self.become_chapter(
+                chapter,
+                moved(
+                    Cursor {
+                        selection: None,
+                        ..before.cursor
+                    },
+                    |_| from,
+                ),
+            );
+            self.shed.clear();
+            self.remember(before);
+            return true;
+        }
+        self.shed = shed;
         if from != to {
             self.select(self.numbers.shown(from), self.numbers.shown(to));
         }

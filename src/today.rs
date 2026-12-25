@@ -210,7 +210,7 @@ impl App {
         }
     }
     // How an edit will count, once it is made.
-    pub fn expect_edit(&mut self, action: &Action) {
+    pub fn expect_edit(&mut self, action: &Action, moved: bool) {
         let day = self.writing_day();
         let Some(open) = &mut self.book else {
             return;
@@ -224,6 +224,7 @@ impl App {
                         day: if cut.day == day { cut.lost } else { 0 },
                         sprint: open.tally.in_sprint(cut.sprint),
                     },
+                    None if moved => Change::Returned { day: 0, sprint: 0 },
                     None => Change::Pasted(progress::count(text, self.unit)),
                 })
             }
@@ -287,6 +288,11 @@ impl App {
         self.count_to(after, change);
         if let Some(open) = self.book.as_mut().filter(|_| back) {
             // What was cut may be on the page again.
+            if open.tally.cut.is_some()
+                && let Some(copy) = &mut self.carried
+            {
+                copy.cut_from_story = false;
+            }
             open.tally.cut = None;
         }
     }

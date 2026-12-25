@@ -677,27 +677,9 @@ impl Chapter {
         }
     }
     // Lines that come or go completely leave the line beside them as it is.
-    fn whole_lines(
-        &self,
-        (first, from): (usize, usize),
-        (last, to): (usize, usize),
-        text: &str,
-    ) -> Option<Result<Self, Protected>> {
-        let end = |para: usize| self.paras[para].text.len();
-        let below = from == end(first)
-            && to == end(last)
-            && (text.is_empty() || text.starts_with('\n'))
-            && (first < last || !text.is_empty());
-        let above = from == 0 && to == 0 && (text.is_empty() || text.ends_with('\n'));
-        let gone = if below {
-            first + 1..last + 1
-        } else if above {
-            first..last
-        } else {
-            return None;
-        };
-        let lost = &self.paras[gone.clone()];
-        if !lost.iter().all(|p| p.may_lose(0..p.text.len().max(1))) {
+    fn whole_lines(&self, from: Place, to: Place, text: &str) -> Option<Result<Self, Protected>> {
+        let (gone, below) = self.whole_line_range(from, to, text)?;
+        if self.protect_lines(&gone).is_err() {
             return Some(Err(Protected));
         }
         let lines = if below {
@@ -705,7 +687,7 @@ impl Chapter {
         } else {
             text.strip_suffix('\n')
         };
-        let beside = &self.paras[first];
+        let beside = &self.paras[from.0];
         let tags = match beside.pieces.last() {
             Some(piece) if below => piece.tags.clone(),
             _ => Vec::new(),
@@ -713,6 +695,36 @@ impl Chapter {
         let fresh = lines.into_iter().flat_map(|lines| lines.split('\n'));
         let fresh = fresh.map(|line| Para::new(&beside.next_open(), vec![words(line, &tags)]));
         Some(Ok(self.splice(gone, fresh.collect())))
+    }
+    fn whole_line_range(
+        &self,
+        (first, from): (usize, usize),
+        (last, to): (usize, usize),
+        text: &str,
+    ) -> Option<(Range<usize>, bool)> {
+        let end = |para: usize| self.paras[para].text.len();
+        let below = from == end(first)
+            && to == end(last)
+            && (text.is_empty() || text.starts_with('\n'))
+            && (first < last || !text.is_empty());
+        let above = from == 0 && to == 0 && (text.is_empty() || text.ends_with('\n'));
+        if below {
+            Some((first + 1..last + 1, true))
+        } else if above {
+            Some((first..last, false))
+        } else {
+            None
+        }
+    }
+    fn protect_lines(&self, range: &Range<usize>) -> Result<(), Protected> {
+        if self.paras[range.clone()]
+            .iter()
+            .all(|p| p.may_lose(0..p.text.len().max(1)))
+        {
+            Ok(())
+        } else {
+            Err(Protected)
+        }
     }
     // A section break is only ever removed as a whole.
     #[allow(clippy::type_complexity)]
@@ -745,6 +757,26 @@ impl Chapter {
         (last, to): (usize, usize),
         text: &str,
     ) -> Result<Self, Protected> {
+        let (left, gone) = cut(&self.paras[first].pieces, from);
+        // New words look like the first word they replace, or like the word before them.
+        let like = if (first, from) == (last, to) {
+            left.last().or(gone.first())
+        } else {
+            gone.first().or(left.last())
+        };
+        let tags = like.map_or(Vec::new(), |piece| piece.tags.clone());
+        let lines = text
+            .split('\n')
+            .map(|line| vec![words(line, &tags)])
+            .collect();
+        self.join_lines((first, from), (last, to), lines)
+    }
+    fn join_lines(
+        &self,
+        (first, from): (usize, usize),
+        (last, to): (usize, usize),
+        lines: Vec<Vec<Piece>>,
+    ) -> Result<Self, Protected> {
         for (i, para) in self.paras.iter().enumerate().take(last + 1).skip(first) {
             let start = if i == first { from } else { 0 };
             let end = if i == last { to } else { para.text.len() };
@@ -756,19 +788,12 @@ impl Chapter {
         let plain = Para::new("<p>", Vec::new());
         let lead = [upper, lower].into_iter().find(|p| p.kind != Kind::Break);
         let lead = lead.map_or(&plain, |p| p);
-        let (mut left, gone) = cut(&upper.pieces, from);
+        let (mut left, _) = cut(&upper.pieces, from);
         let (_, right) = cut(&lower.pieces, to);
-        // New words look like the first word they replace, or like the word before them.
-        let like = if (first, from) == (last, to) {
-            left.last().or(gone.first())
-        } else {
-            gone.first().or(left.last())
-        };
-        let tags = like.map_or(Vec::new(), |piece| piece.tags.clone());
         let mut fresh = Vec::new();
-        let mut lines = text.split('\n').peekable();
+        let mut lines = lines.into_iter().peekable();
         while let Some(line) = lines.next() {
-            left.push(words(line, &tags));
+            left.extend(line);
             if lines.peek().is_none() {
                 left.extend_from_slice(&right);
             }
