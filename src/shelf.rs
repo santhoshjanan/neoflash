@@ -1116,14 +1116,29 @@ impl App {
         .spacing(10)
         .into()
     }
+    // How much of its goal the book on a cover has, as its own file says.
+    fn share(&self, msg: &Msg) -> Option<u64> {
+        let Msg::OpenCopied(id, folder) = msg else {
+            return None;
+        };
+        let (_, found) = self.copies.iter().find(|(known, _)| known == id)?;
+        let mut books = found.iter().flat_map(|f| &f.shelves).flat_map(|s| &s.books);
+        let book = books.find(|book| book.folder == *folder)?;
+        goals::share(book.words, book.goal)
+    }
     fn location(&self, msg: &Msg) -> String {
         let path = match msg {
             Msg::OpenBook(id) => self.library.path(*id).map(Path::to_owned),
             Msg::OpenCopied(id, folder) => self.library.path(*id).map(|dir| dir.join(folder)),
             _ => None,
         };
-        path.map(|path| path.display().to_string())
-            .unwrap_or_default()
+        let mut told = path
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
+        if let Some(share) = self.share(msg) {
+            told += &format!(" · {share}% of book goal");
+        }
+        told
     }
     fn tile(&self, title: String, msg: Msg, focused: bool) -> Element<'_, Msg> {
         // The place is written on the cover only where the shelf does not name it.
@@ -1164,6 +1179,7 @@ impl App {
                 )
                 .max_height(34)
                 .clip(true),
+                self.share(&msg).map(bar),
             ]
             .spacing(4)
             .align_x(iced::Center)
@@ -1562,6 +1578,18 @@ pub fn marked<'a>(control: impl Into<Element<'a, Msg>>, focused: bool) -> Elemen
     } else {
         control.into()
     }
+}
+// How far a book is to its goal, at the foot of its cover.
+fn bar<'a>(share: u64) -> Element<'a, Msg> {
+    let part = |share: u64, colour: Color| {
+        (share > 0).then(|| {
+            container(space().height(4))
+                .width(iced::FillPortion(share as u16))
+                .style(move |_| container::background(colour))
+        })
+    };
+    let rest = CREAM.scale_alpha(0.3);
+    row![part(share, GOLD), part(100 - share, rest)].into()
 }
 // Shrinks long words to the cover's width, then breaks what is still too long.
 fn cover(title: &str) -> (String, f32) {

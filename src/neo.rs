@@ -18,6 +18,9 @@ pub struct Shelf {
 pub struct Entry {
     pub folder: String,
     pub title: String,
+    // The count and goal that the book keeps. What is not a whole number is 0.
+    pub words: u64,
+    pub goal: u64,
 }
 
 fn names(dir: &Path) -> io::Result<Vec<String>> {
@@ -112,6 +115,8 @@ pub fn overview(dir: &Path) -> io::Result<Overview> {
                 Some(meta) => books.push(Entry {
                     folder: folder.clone(),
                     title: title(&meta),
+                    words: meta["wordCount"].as_u64().unwrap_or(0),
+                    goal: meta["wordGoal"].as_u64().unwrap_or(0),
                 }),
                 None => missing += 1,
             }

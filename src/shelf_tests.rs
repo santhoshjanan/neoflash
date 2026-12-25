@@ -826,3 +826,123 @@ fn ctrl_n_asks_about_unsaved_work_first() {
     assert_eq!(app.editor.text(), "unsaved");
     assert!(!desk.root.path().join("NeoFlash").exists());
 }
+// Changes what a book's own file says, and looks at the Bookshelf again.
+fn with_goal(app: &mut App, dir: &Path, change: serde_json::Value) {
+    let file = dir.join("book-salt/book.json");
+    let mut all: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    for (key, value) in change.as_object().unwrap() {
+        all[key] = value.clone();
+    }
+    fs::write(&file, all.to_string()).unwrap();
+    app.enter_shelf();
+}
+fn salt(id: BookId) -> Msg {
+    Msg::OpenCopied(id, "book-salt".into())
+}
+#[test]
+fn a_cover_shows_its_goal() {
+    use serde_json::json;
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    let before = fs::read(dir.join("book-rain/book.json")).unwrap();
+    for (words, percent) in [(0, 0), (40_000, 50), (120_000, 100)] {
+        with_goal(
+            &mut app,
+            &dir,
+            json!({"wordCount": words, "wordGoal": 80_000}),
+        );
+        assert_eq!(app.share(&salt(id)), Some(percent));
+        // The bar is not the only sign of it.
+        let told = format!("book-salt · {percent}% of book goal");
+        assert!(app.location(&salt(id)).ends_with(&told));
+        let _ = app.view();
+    }
+    // The other book has none, and nothing was written to it.
+    let rain = Msg::OpenCopied(id, "book-rain".into());
+    assert_eq!(app.share(&rain), None);
+    assert!(app.location(&rain).ends_with("book-rain"));
+    assert_eq!(fs::read(dir.join("book-rain/book.json")).unwrap(), before);
+    // A count that cannot be read is none at all.
+    with_goal(&mut app, &dir, json!({"wordCount": "many"}));
+    assert_eq!(app.share(&salt(id)), Some(0));
+}
+#[test]
+fn a_book_without_a_goal_has_no_bar() {
+    use serde_json::json;
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    with_goal(&mut app, &dir, json!({"wordCount": 500, "wordGoal": 1_000}));
+    assert_eq!(app.share(&salt(id)), Some(50));
+    for damaged in [json!(0), json!(-5), json!("abc"), json!(1.5), json!(null)] {
+        with_goal(&mut app, &dir, json!({"wordGoal": damaged}));
+        assert_eq!(app.share(&salt(id)), None, "{damaged}");
+        assert!(app.location(&salt(id)).ends_with("book-salt"));
+    }
+    // Neither has a linked file, or New book.
+    let path = desk.file("one.txt", "one");
+    open(&mut app, &path);
+    let _ = app.update(Msg::Shelf);
+    let linked = app.library.books().next().unwrap().0;
+    assert_eq!(app.share(&Msg::OpenBook(linked)), None);
+    assert_eq!(app.share(&Msg::New), None);
+}
+#[test]
+fn the_bar_is_new_after_writing() {
+    let desk = Desk::new();
+    let mut app = set_up(&desk);
+    let _ = app.update(Msg::New);
+    let _ = app.update(Msg::Story);
+    type_in(&mut app, "one two three");
+    let open = app.book.as_ref().unwrap();
+    let cover = Msg::OpenCopied(open.owner, open.folder.clone());
+    let _ = app.update(Msg::Goals);
+    let _ = app.update(Msg::Typed(1, "6".into()));
+    let _ = app.update(Msg::Stay);
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(app.share(&cover), Some(50));
+    let _ = app.update(cover.clone());
+    type_in(&mut app, " four five six");
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(app.share(&cover), Some(100));
+}
+#[test]
+fn a_goal_for_older_words_shows_them_at_once() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    // Written before anything kept a count.
+    read(&mut app, id, "book-salt");
+    let words = app.words();
+    let _ = app.update(Msg::Goals);
+    let _ = app.update(Msg::Typed(1, (2 * words).to_string()));
+    let _ = app.update(Msg::Stay);
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(app.share(&salt(id)), Some(50));
+    let file = fs::read(dir.join("book-salt/book.json")).unwrap();
+    let all: serde_json::Value = serde_json::from_slice(&file).unwrap();
+    assert_eq!(all["wordCount"], words);
+    assert!(all["dailyCounts"].is_null());
+}
+#[test]
+fn covers_keep_their_size_with_a_bar() {
+    use iced::advanced::{layout::Limits, renderer::Headless, widget::Tree};
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    let renderer = iced::futures::executor::block_on(<iced::Renderer as Headless>::new(
+        Default::default(),
+        iced::Pixels(16.),
+        Some("tiny-skia"),
+    ))
+    .unwrap();
+    for goal in [0, 100] {
+        let change = serde_json::json!({"wordCount": 30, "wordGoal": goal});
+        with_goal(&mut app, &dir, change);
+        assert_eq!(app.share(&salt(id)).is_some(), goal > 0);
+        for title in ["The Sea", "മഴ", &"A very long title ".repeat(9)] {
+            let mut tile = app.tile(title.into(), salt(id), false);
+            let mut tree = Tree::new(&tile);
+            let limits = Limits::new(iced::Size::ZERO, iced::Size::new(1050., 780.));
+            let node = tile.as_widget_mut().layout(&mut tree, &renderer, &limits);
+            assert_eq!(node.size(), iced::Size::new(148., 210.), "{title}");
+        }
+    }
+}

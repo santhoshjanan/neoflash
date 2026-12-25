@@ -374,9 +374,16 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
 - The line under the shelf adds "· 50% of book goal" for the focused book, so that the bar is not the only sign of it.
 - The numbers are those stored in the book, as in NEO. They are read when the Bookshelf is, and no chapter is opened for them. After a change of Count, a book that has not been written in since keeps its old count and percent.
 
-- [ ] Failing tests: `a_cover_shows_its_goal` (0, 40,000 and 120,000 of 80,000 give 0, 50 and 100), `a_book_without_a_goal_has_no_bar` (also a damaged `wordGoal`, −5 and "abc"), `the_bar_is_new_after_writing` (write, go to the Bookshelf), and `covers_keep_their_size_with_a_bar`.
-- [ ] Watch them fail, build, and look at it with a long title, a Malayalam title and "File not found".
-- [ ] Run the checks on both systems, tick, update the handoff notes, commit.
+- [x] Failing tests: `a_cover_shows_its_goal` (0, 40,000 and 120,000 of 80,000 give 0, 50 and 100), `a_book_without_a_goal_has_no_bar` (also a damaged `wordGoal`, −5 and "abc"), `the_bar_is_new_after_writing` (write, go to the Bookshelf), and `covers_keep_their_size_with_a_bar`.
+- [x] Watch them fail, build, and look at it with a long title, a Malayalam title and "File not found".
+- [x] Run the checks on both systems, tick, update the handoff notes, commit.
+
+**Result, 2026-12-24.** Windows passes 427 tests and Ubuntu 420, with Clippy clean on both. Line coverage is 93.30%. The Windows program is 5,387,776 bytes, 9,216 more than after Task 43. No library was added.
+
+- Tried by posted keys on Windows at 1050 × 780 and 780 × 480: covers at 0%, 50%, 72% and 100%, with a long title, a Malayalam title, no goal and "File not found". It was not looked at on Ubuntu.
+- Saving a book goal now also stores the book's word count. Without it, a book that nothing had counted yet showed 0% until its next save. No day is added for it.
+- A book with one word of 80,000 shows an empty bar and "0% of book goal", because the percent is rounded as in Goals.
+- One Ubuntu run of 13 failed, in `idle_checkpoint_then_immediate_close_restores_latest_text_and_caret`, where the recovery folder is opened again. Its message was not kept. It is probably the known "Recovery is busy". The 12 runs after it passed.
 
 ### Task 45: Accept and record 0.13.0
 

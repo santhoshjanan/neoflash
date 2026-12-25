@@ -649,12 +649,15 @@ impl Book {
     pub fn goal(&self) -> u64 {
         self.meta["wordGoal"].as_u64().unwrap_or(0)
     }
-    pub fn keep_goal(&mut self, goal: u64) -> io::Result<()> {
+    // The count goes with it, so that the Bookshelf can show how far the book is.
+    pub fn keep_goal(&mut self, goal: u64, total: usize) -> io::Result<()> {
         self.ready()?;
         let (old, mut meta) = list(&self.dir)?;
         meta["wordGoal"] = goal.into();
+        meta["wordCount"] = total.into();
         self.write_list(&old, &meta, &mut |_| Ok(()))?;
         self.meta["wordGoal"] = goal.into();
+        self.meta["wordCount"] = total.into();
         Ok(())
     }
     // How much was written on each day. A damaged entry counts as none.

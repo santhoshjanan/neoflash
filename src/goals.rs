@@ -34,12 +34,14 @@ pub fn figure(number: u64) -> String {
     }
     out
 }
+// How much of a goal is reached, up to 100. None without a goal.
+pub fn share(total: u64, goal: u64) -> Option<u64> {
+    let part = 200 * u128::from(total) + u128::from(goal);
+    let whole = part.checked_div(2 * u128::from(goal))?;
+    Some(whole.min(100) as u64)
+}
 fn percent(total: usize, goal: u64) -> String {
-    if goal == 0 {
-        return "—".into();
-    }
-    let whole = (200 * total as u64 + goal) / (2 * goal);
-    format!("{}%", whole.min(100))
+    share(total as u64, goal).map_or("—".into(), |whole| format!("{whole}%"))
 }
 fn hour_name(hour: u8) -> String {
     match hour {
@@ -191,10 +193,11 @@ impl App {
                 Err(why) => failed = Some(why),
             }
         }
+        let total = self.words();
         if let Some(open) = &mut self.book
             && let Some(goal) = open.unsaved_goal
         {
-            match open.book.keep_goal(goal) {
+            match open.book.keep_goal(goal, total) {
                 Ok(()) => open.unsaved_goal = None,
                 Err(error) => failed = Some(error.to_string()),
             }
