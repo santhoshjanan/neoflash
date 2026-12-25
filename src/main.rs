@@ -63,7 +63,6 @@ use typography::{ENGLISH, INDIC};
 // The strip at the left edge that opens the chapter list under the pointer.
 const EDGE: f32 = 10.;
 const FIXED: &str = "This part cannot be changed yet";
-const SAMPLE: &str = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.\nജനാലയ്ക്കപ്പുറം ഇരുട്ട് പരന്നുകിടന്നു.\n\nShe opened the letter and read, “പ്രിയപ്പെട്ട മേരി,”\n\n“നീ എന്നെ ഓർക്കുന്നുണ്ടോ?”\n\nകേരളം   സ്വാതന്ത്ര്യം   ക്ഷ   ജ്ഞ   ൺ ൻ ർ ൽ ൾ ൿ";
 fn draft_style(theme: &Theme, _: text_editor::Status) -> text_editor::Style {
     let colours = palette(*theme != Theme::Light);
     text_editor::Style {
@@ -111,7 +110,6 @@ enum Msg {
     Save,
     SaveAs,
     Close,
-    Sample,
     Undo,
     Redo,
     Style(Style),
@@ -764,7 +762,7 @@ impl App {
         // A title that cannot be saved is only given up after a clear answer.
         if self.naming.is_some() && waits && !self.end_title() {
             match msg {
-                Msg::New | Msg::Sample | Msg::Open | Msg::Close => {
+                Msg::New | Msg::Open | Msg::Close => {
                     if !confirm() {
                         return self.settle();
                     }
@@ -780,7 +778,7 @@ impl App {
         }
         // Neither is a title page.
         if waits && !matches!(msg, Msg::Typed(..)) && !self.save_front() {
-            let leaves = matches!(msg, Msg::New | Msg::Sample | Msg::Open | Msg::Close);
+            let leaves = matches!(msg, Msg::New | Msg::Open | Msg::Close);
             if !leaves || !confirm() {
                 return self.settle();
             }
@@ -795,7 +793,7 @@ impl App {
             }
             return self.settle();
         }
-        if matches!(msg, Msg::New | Msg::Sample | Msg::Open | Msg::Close)
+        if matches!(msg, Msg::New | Msg::Open | Msg::Close)
             && self.dirty
             && !(self.book.is_some() && self.save_book())
             && !confirm()
@@ -803,10 +801,7 @@ impl App {
             return self.settle();
         }
         // The book may be left now.
-        if matches!(
-            msg,
-            Msg::New | Msg::Sample | Msg::Open | Msg::Shelf | Msg::Close
-        ) {
+        if matches!(msg, Msg::New | Msg::Open | Msg::Shelf | Msg::Close) {
             self.keep_days();
             if self.goals_failed.is_some() {
                 self.save_goals();
@@ -825,18 +820,14 @@ impl App {
             Msg::Wake => return self.tick(Instant::now()),
             Msg::Close => return iced::exit(),
             Msg::New if self.own_home.is_some() => self.new_book(),
-            Msg::New | Msg::Sample => {
+            Msg::New => {
                 self.leave_sprint();
                 self.clear_checkpoint();
                 self.history.clear();
                 self.book = None;
                 self.lost = None;
                 self.doc = Document::default();
-                self.turn(Editor::new(if matches!(msg, Msg::Sample) {
-                    SAMPLE
-                } else {
-                    ""
-                }));
+                self.turn(Editor::new(""));
                 self.enter_page();
             }
             Msg::Open | Msg::Save | Msg::SaveAs | Msg::Leave => {
@@ -1077,7 +1068,7 @@ impl App {
         {
             self.notice = Some("Font settings not saved");
         }
-        if matches!(msg, Msg::Undo | Msg::Redo | Msg::Sample | Msg::New) {
+        if matches!(msg, Msg::Undo | Msg::Redo | Msg::New) {
             return Task::batch([self.changed(), self.settle()]);
         }
         self.settle()
@@ -1244,18 +1235,8 @@ impl App {
                 (in_book && self.failed.is_some()).then(|| control("Save as…")),
                 // A message about the book that was left takes its place for a while.
                 said.then(|| self.counter_view(false, true)),
-                (!in_book && !said).then(|| {
-                    button(text("Try bilingual sample").size(14))
-                        .padding([7, 9])
-                        .style(move |theme, status| {
-                            let mut style = button::text(theme, status);
-                            style.text_color = shade(style.text_color);
-                            style
-                        })
-                        .on_press_maybe((!quiet).then_some(Msg::Sample))
-                }),
                 counter,
-                text("·").color(shade(colours.soft)),
+                (in_book || said).then(|| text("·").color(shade(colours.soft))),
                 text(format!("{words} {}", self.unit.name(words as u64)))
                     .size(14)
                     .color(colours.ink),

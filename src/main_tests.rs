@@ -1,5 +1,7 @@
 use super::*;
 
+const SAMPLE: &str = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.\nജനാലയ്ക്കപ്പുറം ഇരുട്ട് പരന്നുകിടന്നു.\n\nShe opened the letter and read, “പ്രിയപ്പെട്ട മേരി,”\n\n“നീ എന്നെ ഓർക്കുന്നുണ്ടോ?”\n\nകേരളം   സ്വാതന്ത്ര്യം   ക്ഷ   ജ്ഞ   ൺ ൻ ർ ൽ ൾ ൿ";
+
 #[test]
 fn malayalam_commit_in_a_sentence_survives_undo_redo_and_reopen() {
     use text_editor::{Action, Edit, Motion};
@@ -48,11 +50,18 @@ fn undo_to_saved_text_clears_dirty_state() {
     assert!(app.dirty);
 }
 #[test]
-fn sample_is_an_unsaved_copy() {
+fn the_page_offers_no_sample() {
     let mut app = App::default();
-    let _ = app.update(Msg::Sample);
-    assert!(app.dirty && app.doc.path.is_none());
-    assert!(app.editor.text().contains("മഴ"));
+    let _ = app.update(Msg::New);
+    let shown = studio::tests::drawn(&app);
+    assert!(shown.iter().any(|line| line == "UTF-8"), "{shown:?}");
+    assert!(
+        !shown.iter().any(|line| line.contains("sample")),
+        "{shown:?}"
+    );
+    // One dot, between the name and the save state, and none before the words.
+    let dots = shown.iter().filter(|line| *line == "·").count();
+    assert_eq!(dots, 1, "{shown:?}");
 }
 #[test]
 fn shortcuts_respect_shift_and_altgr() {
@@ -147,8 +156,8 @@ fn native_close_is_routed_through_the_unsaved_changes_guard() {
 #[test]
 fn cancelled_discard_protects_every_document_switch() {
     let mut app = App::default();
-    let _ = app.update(Msg::Sample);
-    for msg in [Msg::New, Msg::Open, Msg::Sample, Msg::Close] {
+    shelf::tests::type_in(&mut app, SAMPLE);
+    for msg in [Msg::New, Msg::Open, Msg::Close] {
         let mut asked = false;
         let _ = app.update_with_confirmation(msg, || {
             asked = true;

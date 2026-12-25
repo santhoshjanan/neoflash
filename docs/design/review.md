@@ -792,7 +792,7 @@ The writer removed the `NeoFlash` books folder to see setup again. NeoFlash open
 | Save As behind NeoFlash, its message out of reach, and no way to close | None of the system windows had an owner. NeoFlash does not answer while one is open. | `src/dialog.rs` makes them all and gives them NeoFlash's window as owner, so they stay in front of it. |
 | "Choose a new filename" when the folder was the problem | One text for every failed save. | The message now says whether the name is taken or the folder cannot be written in. |
 
-**Build** `neoflash.exe` is 5,393,408 bytes. SHA-256 `7A837AE2F27EE224DEA16E2A8201A36A29C4FA0A6ADAC568D6D031DF1577DD93`. It is still 0.13.0, and replaces the one above.
+**Build** `neoflash.exe` is 5,393,408 bytes. SHA-256 `7A837AE2F27EE224DEA16E2A8201A36A29C4FA0A6ADAC568D6D031DF1577DD93`. It is still 0.13.0, and replaces the one above. Afterwards the writer had Try bilingual sample removed, which makes the program 5,391,360 bytes, with 432 and 423 tests as before.
 
 **Automated** On Windows 432 tests pass, with 93.27% of lines. In Ubuntu 423 pass, and Clippy reports nothing on either. In Ubuntu 2 of 40 repeated runs failed with "Recovery is busy", and none of 40 without the one test that starts a second process, so this is a fault of the tests.
 

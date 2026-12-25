@@ -426,7 +426,8 @@ fn every_label_follows_the_unit() {
     let said = "Sprint finished: 399 characters in less than a minute.";
     assert_eq!((app.today(), app.said.as_deref()), (403, Some(said)));
     // A text file too.
-    let _ = app.update(Msg::Sample);
+    let file = desk.file("one.txt", "one");
+    crate::shelf::tests::open(&mut app, &file);
     assert!(drawn(&app).iter().any(|line| line.ends_with(" characters")));
     count(&mut app, WORDS);
     assert!(matches!(app.ask, Some(Ask::Options { .. })));

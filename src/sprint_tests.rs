@@ -256,7 +256,7 @@ fn midnight_does_not_end_a_sprint() {
 #[test]
 fn leaving_the_book_ends_the_sprint_and_says_so() {
     let ended = "Your sprint in Untitled ended: 12 words in less than a minute.";
-    for way in ["shelf", "new", "sample", "file", "book"] {
+    for way in ["shelf", "new", "file", "book"] {
         let desk = Desk::new();
         let file = desk.file("one.txt", "one");
         let mut app = begin(&desk);
@@ -275,7 +275,6 @@ fn leaving_the_book_ends_the_sprint_and_says_so() {
         let _ = match way {
             "shelf" => app.update(Msg::Shelf),
             "new" => app.update(Msg::New),
-            "sample" => app.update(Msg::Sample),
             "book" => app.update(Msg::OpenCopied(id, folder)),
             _ => {
                 open(&mut app, &file);
