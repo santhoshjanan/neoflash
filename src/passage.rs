@@ -81,6 +81,19 @@ impl Para {
 }
 
 impl Chapter {
+    // Whether there are words of the writer between two places. Gray lines and section
+    // breaks are none.
+    pub fn has_words(&self, a: Place, b: Place) -> bool {
+        let (from, to) = (self.locate(a.min(b)), self.locate(a.max(b)));
+        let written = |i: usize| {
+            let para = &self.paras[i];
+            let start = if i == from.0 { from.1 } else { 0 };
+            let end = if i == to.0 { to.1 } else { para.text.len() };
+            let words = para.text.get(start..end).unwrap_or_default();
+            !matches!(para.kind, Kind::Ghost | Kind::Break) && !words.trim().is_empty()
+        };
+        (from.0..=to.0).any(written)
+    }
     // The chapter without this passage, the passage, and the place where it was.
     pub fn cut(&self, a: Place, b: Place) -> Result<(Self, Passage, Place), Protected> {
         let (mut from, mut to) = (self.locate(a.min(b)), self.locate(a.max(b)));

@@ -41,6 +41,7 @@ pub const KEYS: &[(&str, &str)] = &[
         "Cut, copy, paste, select all",
     ),
     ("Ctrl+B, Ctrl+I", "Bold, italic"),
+    ("Ctrl+Shift+D", "Move the selected passage to Darlings"),
     ("Ctrl+,", "Goals"),
     ("Alt+Up, Alt+Down", "Move a chapter in the list"),
 ];
@@ -204,6 +205,10 @@ impl App {
                 }
                 if writing {
                     all.push(item("&Paste", "Ctrl+V", Msg::Paste));
+                }
+                if writing && selected && self.book.is_some() {
+                    let msg = Msg::Darling(darlings::Act::Move);
+                    all.push(item("Move to &Darlings", "Ctrl+Shift+D", msg));
                 }
                 if !front && !self.editor.content.is_empty() {
                     all.push(item("Select &all", "Ctrl+A", Msg::SelectAll));

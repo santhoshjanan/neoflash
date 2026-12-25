@@ -83,6 +83,13 @@ impl App {
         if now != before.as_ref().map(Chapter::html) {
             return self.history.clear();
         }
+        if !step.darlings.is_empty() {
+            let mut step = step;
+            if self.move_passage(&mut step, false) {
+                self.history.moved(back);
+            }
+            return;
+        }
         let place = step.to.cursor.unwrap_or(caret((0, 0)));
         self.editor.become_chapter(after.clone(), place);
         self.count_step(&step, back);
@@ -104,6 +111,8 @@ impl App {
         };
         let gain = self.count_edit();
         let step = Step {
+            darlings: Vec::new(),
+            darlings_back: Vec::new(),
             credit: gain.day.into_iter().collect(),
             sprint: gain.sprint,
             unit: self.unit,
@@ -172,6 +181,8 @@ impl App {
             back: back.into_iter().collect(),
             from,
             to,
+            darlings: Vec::new(),
+            darlings_back: Vec::new(),
             credit: Vec::new(),
             sprint: None,
             unit: self.unit,
@@ -612,6 +623,8 @@ impl App {
             edits: vec![edit],
             from: moved.clone(),
             to: here,
+            darlings: Vec::new(),
+            darlings_back: Vec::new(),
             credit: Vec::new(),
             sprint: None,
             unit: self.unit,

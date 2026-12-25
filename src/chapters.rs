@@ -167,6 +167,9 @@ fn writable(path: &Path) -> io::Result<()> {
 // The file is replaced whole or not at all. The watcher sees every step.
 pub fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
     writable(path)?;
+    // Tests stop here too, in what the whole program does.
+    #[cfg(test)]
+    let at = &mut |path: &Path| fault::step().and_then(|()| at(path));
     at(path)?;
     let at = std::cell::RefCell::new(at);
     import::held(|| {
@@ -179,6 +182,38 @@ pub fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
         })
     })?;
     at.into_inner()(path)
+}
+// Stops writing at one step, as an error, or as if the computer went off there.
+#[cfg(test)]
+pub mod fault {
+    use std::{cell::Cell, io};
+    thread_local! {
+        static LEFT: Cell<Option<(usize, bool)>> = const { Cell::new(None) };
+        static STOPPED: Cell<bool> = const { Cell::new(false) };
+    }
+    pub fn stop_at(step: usize, off: bool) {
+        STOPPED.set(false);
+        LEFT.set(Some((step, off)));
+    }
+    // Whether it stopped.
+    pub fn clear() -> bool {
+        LEFT.set(None);
+        STOPPED.get()
+    }
+    pub fn step() -> io::Result<()> {
+        let Some((left, off)) = LEFT.get() else {
+            return Ok(());
+        };
+        if left > 0 {
+            LEFT.set(Some((left - 1, off)));
+            return Ok(());
+        }
+        STOPPED.set(true);
+        if !off {
+            LEFT.set(None);
+        }
+        Err(io::Error::other("stopped"))
+    }
 }
 pub fn base36(mut n: u128) -> String {
     let mut out = Vec::new();
@@ -406,6 +441,10 @@ impl Book {
     pub fn holds(&self, id: &str, html: &str) -> bool {
         self.files.get(id).is_some_and(|known| known == html)
     }
+    // What a chapter's file holds now, whoever wrote it.
+    pub fn on_disk(&self, id: &str) -> Option<String> {
+        self.read(id).ok()
+    }
     // What the file held when a recovered draft was begun.
     pub fn expect(&mut self, id: &str, html: &str) {
         self.learn(id, html);
@@ -424,7 +463,7 @@ impl Book {
         self.put(id, html, at)
     }
     // Writing is only allowed inside a marked copy.
-    fn ready(&self) -> io::Result<()> {
+    pub fn ready(&self) -> io::Result<()> {
         if !import::is_marked(&self.copy) {
             return Err(io::Error::other(Reason::Unmarked.to_string()));
         }

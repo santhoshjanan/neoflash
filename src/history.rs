@@ -1,5 +1,5 @@
 // One undo history for a book: typing, and changes to its chapters.
-use crate::{chapters::ListEdit, markup::Chapter, progress::Unit};
+use crate::{chapters::ListEdit, darlings, markup::Chapter, progress::Unit};
 use iced::widget::text_editor::Cursor;
 
 const STEPS: usize = 1_000;
@@ -17,6 +17,9 @@ pub struct Step {
     pub chapters: Vec<(String, Option<Chapter>, Option<Chapter>)>,
     pub edits: Vec<ListEdit>,
     pub back: Vec<ListEdit>,
+    // What goes into Darlings or comes out of it, and the way back.
+    pub darlings: Vec<darlings::Edit>,
+    pub darlings_back: Vec<darlings::Edit>,
     pub from: Caret,
     pub to: Caret,
     // What the step earned, for each writing day.
@@ -33,6 +36,8 @@ impl Step {
             chapters: chapters.map(|(id, a, b)| (id, b, a)).collect(),
             edits: self.back,
             back: self.edits,
+            darlings: self.darlings_back,
+            darlings_back: self.darlings,
             from: self.to,
             to: self.from,
             credit: self.credit.into_iter().map(|(day, n)| (day, -n)).collect(),
@@ -74,7 +79,8 @@ impl History {
         let same = |last: &Step| {
             let ids = |s: &Step| s.chapters.iter().map(|c| c.0.clone()).collect::<Vec<_>>();
             let same = last.unit == step.unit && last.edits.len() == step.edits.len();
-            same && ids(last) == ids(&step)
+            let moves = !last.darlings.is_empty() || !step.darlings.is_empty();
+            same && !moves && ids(last) == ids(&step)
         };
         let last = self.done.pop_if(|(last, _)| same(last));
         let Some((mut last, _)) = last else {

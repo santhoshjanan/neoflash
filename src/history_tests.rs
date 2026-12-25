@@ -14,6 +14,8 @@ fn typed(id: &str, before: &str, after: &str) -> Step {
         back: Vec::new(),
         from: at(id),
         to: at(id),
+        darlings: Vec::new(),
+        darlings_back: Vec::new(),
         credit: Vec::new(),
         sprint: None,
         unit: Unit::Words,

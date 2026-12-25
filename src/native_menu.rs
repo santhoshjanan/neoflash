@@ -227,7 +227,7 @@ mod tests {
         for keys in ["N", "O", "S", "Shift+S", ",", "Q", "Z", "Shift+Z"] {
             assert!(shortcut(&format!("Ctrl+{keys}")).is_some(), "{keys}");
         }
-        for keys in ["X", "C", "V", "A", "B", "I"] {
+        for keys in ["X", "C", "V", "A", "B", "I", "Shift+D"] {
             assert!(shortcut(&format!("Ctrl+{keys}")).is_some(), "{keys}");
         }
         for keys in ["", "F6", "Alt+F4"] {

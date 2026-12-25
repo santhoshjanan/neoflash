@@ -1,9 +1,10 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod arrange;
+mod aside;
 mod chapters;
 mod chart;
 mod clock;
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 52"))]
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 53"))]
 mod darlings;
 use clock::Now;
 mod dialog;
@@ -206,6 +207,8 @@ enum Msg {
     Outline(outline::Act),
     // Earlier versions of the book.
     Versions(versions::Act),
+    // Passages set aside in Darlings.
+    Darling(darlings::Act),
     // Paper or Night.
     Night(bool),
     // Shows the chapter list and goes to it.
@@ -403,20 +406,22 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
     if key.modifiers.command()
         && !key.modifiers.alt()
         && matches!(key.status, text_editor::Status::Focused { .. })
-        && let keyboard::Key::Character(c) = &key.key
+        && let Some(letter) = key.key.to_latin(key.physical_key)
     {
         let shift = key.modifiers.shift();
-        let msg = match c.as_str() {
-            "z" if shift => Msg::Redo,
-            "z" => Msg::Undo,
-            "y" => Msg::Redo,
-            "b" => Msg::Style(Style::Bold),
-            "i" => Msg::Style(Style::Italic),
-            "s" if shift => Msg::SaveAs,
-            "s" => Msg::Save,
-            "n" => Msg::New,
-            "o" => Msg::Open,
-            "," => Msg::Goals,
+        // By its place on the keyboard when that writes Malayalam.
+        let msg = match letter.to_ascii_lowercase() {
+            'z' if shift => Msg::Redo,
+            'z' => Msg::Undo,
+            'y' => Msg::Redo,
+            'b' => Msg::Style(Style::Bold),
+            'i' => Msg::Style(Style::Italic),
+            'd' if shift => Msg::Darling(darlings::Act::Move),
+            's' if shift => Msg::SaveAs,
+            's' => Msg::Save,
+            'n' => Msg::New,
+            'o' => Msg::Open,
+            ',' => Msg::Goals,
             _ => return known_binding(key),
         };
         return Some(text_editor::Binding::Custom(msg));
@@ -1003,6 +1008,7 @@ impl App {
             Msg::CountSure => self.change_count(),
             Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Versions(act) => return self.versions(act),
+            Msg::Darling(act) => return self.darling(act),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,

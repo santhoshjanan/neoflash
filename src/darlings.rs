@@ -5,7 +5,7 @@
 // what NeoFlash does not know in it stays as it is.
 use crate::{
     chapters::{self, Watch},
-    import,
+    clock, import,
     markup::{Chapter, Passage, Place},
     snapshots::{from_iso, iso},
 };
@@ -22,6 +22,12 @@ pub enum Edit {
     // At this place in the file, where 0 is the newest.
     Add { at: usize, darling: Darling },
     Drop { id: String },
+}
+// What the writer asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    // The selected passage leaves the page.
+    Move,
 }
 // Where a passage belongs in a chapter.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,6 +64,10 @@ impl Darling {
                 "line": passage.line,
             },
         }))
+    }
+    // How many words of a writing day went with it.
+    pub fn took(&mut self, day: i64, words: i64) {
+        self.0["neoflash"]["taken"] = json!({ clock::name(day): words });
     }
     fn words(&self, key: &str) -> Option<&str> {
         self.0[key].as_str()

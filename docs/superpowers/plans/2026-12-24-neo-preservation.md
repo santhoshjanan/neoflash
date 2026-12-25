@@ -228,7 +228,7 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 
 ## Build 2 · Darlings (0.15.0)
 
-**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Task 51 is built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
+**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Tasks 51 and 52 are built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
 
 **What the writer gets** Select a passage and press Ctrl+Shift+D. It leaves the page and waits in Darlings, which opens from View. From there it goes back to its old place, or to a place the writer chooses. A chapter that has writing can be removed from the list, and its words wait in Darlings too.
 
@@ -321,15 +321,28 @@ The [global constraints](#global-constraints) hold, with these.
 - Undo writes the chapter first, then takes the passage out of Darlings. Redo does it all again with the same `id`.
 - Moving counts as deleting. What it takes from today is noted in `taken`, and undo gives it back, as now.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_passage_is_in_darlings_before_it_leaves_the_page`: stop at every write in turn, as a failure and as a crash. The words are always in the chapter or in Darlings.
   - `undo_and_redo_move_it_back_and_forth`: both files, character for character.
   - `darlings_that_cannot_be_saved_leave_the_page_alone`.
   - `undo_after_neo_changed_the_list_keeps_both`.
   - `nothing_selected_says_what_to_do`, also for a gray line, a title and the title page.
   - `today_goes_down_and_comes_back`, also during a sprint.
-- [ ] Implement. Try it by keys in the built program with a passage of two half paragraphs.
-- [ ] Run the checks on both systems, tick, commit.
+- [x] Implement. Try it by keys in the built program with a passage of two half paragraphs.
+- [x] Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. Darlings can be filled, but there is no page to look at them yet: until Task 53, Ctrl+Z is the way back in NeoFlash. NEO shows them.
+
+- The code is in its own file, `src/aside.rs`. A move is one step in the undo history of the book, next to typing, and is never joined with another step.
+- The line in the Edit menu is there only while words are selected on a page that can be changed. That is how the other commands of the menu work.
+- Two messages are new: "The chapter could not be saved, so the passage stayed on your page." and "The passage is back. Darlings could not be saved, so it is there too."
+- The message about a move goes away when the move is undone.
+- `took` notes in `neoflash.taken` what the move took from the writing day, such as `{"2026-12-25": 3}`. It is absent when the move took nothing. Task 53 gives it back.
+- A selection of gray lines, section breaks or spaces only has no words, so it asks for a passage. Part of a gray line together with other words is refused, as when typing.
+- Keys with Ctrl are now read by their place on the keyboard when it writes Malayalam. Before, only some of them were.
+- `chapters::fault` lets a test stop the whole program at any step of writing a file.
+
+**Checked** Moving, undoing and redoing were stopped at every step of writing, as an error and as a crash. This found one real fault, now repaired: when the computer reports an error although the chapter is already written, the passage was taken out of Darlings as well. A drive on a network can do that. Six rules were broken on purpose. Five were caught, and the sixth was a second guard that did nothing, so it was removed. In the built program, by keys, a passage from the middle of one paragraph to the middle of another, with Malayalam, went and came back character for character, also from the Edit menu, and a chapter that could not be saved kept it. `check.ps1` passes with 532 tests and 93.77% of lines, and Ubuntu with 522. Clippy reports nothing on both. `neoflash.exe` has 5,831,168 bytes, 72,192 more than 0.14.0, and uses 27 MB. The command on a Mac, and with a real Malayalam keyboard, was not tried by hand.
 
 ### Task 53: The Darlings page, Restore and Delete forever
 
