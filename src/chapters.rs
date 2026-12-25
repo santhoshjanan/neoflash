@@ -188,12 +188,16 @@ pub fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
 pub mod fault {
     use std::{cell::Cell, io};
     thread_local! {
-        static LEFT: Cell<Option<(usize, bool)>> = const { Cell::new(None) };
+        static LEFT: Cell<Option<(usize, usize)>> = const { Cell::new(None) };
         static STOPPED: Cell<bool> = const { Cell::new(false) };
     }
     pub fn stop_at(step: usize, off: bool) {
+        stop_for(step, if off { usize::MAX } else { 1 });
+    }
+    // As an error that comes this many times in a row.
+    pub fn stop_for(step: usize, times: usize) {
         STOPPED.set(false);
-        LEFT.set(Some((step, off)));
+        LEFT.set(Some((step, times)));
     }
     // Whether it stopped.
     pub fn clear() -> bool {
@@ -201,17 +205,15 @@ pub mod fault {
         STOPPED.get()
     }
     pub fn step() -> io::Result<()> {
-        let Some((left, off)) = LEFT.get() else {
+        let Some((left, times)) = LEFT.get() else {
             return Ok(());
         };
         if left > 0 {
-            LEFT.set(Some((left - 1, off)));
+            LEFT.set(Some((left - 1, times)));
             return Ok(());
         }
         STOPPED.set(true);
-        if !off {
-            LEFT.set(None);
-        }
+        LEFT.set((times > 1).then_some((0, times - 1)));
         Err(io::Error::other("stopped"))
     }
 }
@@ -560,6 +562,15 @@ impl Book {
     pub fn lists(&self, id: &str) -> bool {
         self.entries.iter().any(|e| e.id == id)
     }
+    // Why the list on disk cannot be changed, if it is damaged.
+    pub fn whole(&self) -> io::Result<()> {
+        list(&self.dir).map(|_| ())
+    }
+    // Whether the list surely has it, whatever was last read of it here.
+    pub fn lists_on_disk(&self, id: &str) -> bool {
+        let order = list(&self.dir).map(|(_, list)| neo::strings(&list["chapterOrder"]));
+        order.is_ok_and(|all| all.iter().any(|known| known == id))
+    }
     pub fn may_change(&self) -> bool {
         self.closed.is_none()
     }
@@ -895,31 +906,36 @@ impl Book {
             || neo::trimmed(card).is_some()
             || sections.as_array().is_some_and(|all| !all.is_empty())
     }
-    // The same without the outline: a notes page, flags and darlings.
+    // The same without the outline: a notes page and flags. Darlings that came from here
+    // find a new place by asking.
     fn has_marks(&self, id: &str) -> bool {
-        let read = |name: String| -> Option<io::Result<Vec<u8>>> {
-            let path = self.dir.join(name);
-            match import::is_here(&path).and_then(|()| fs::read(&path)) {
-                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-                data => Some(data),
-            }
+        self.has_flags(id) || !matches!(self.notes_page(id), Ok(None))
+    }
+    fn beside(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
+        let path = self.dir.join(name);
+        match import::is_here(&path).and_then(|()| fs::read(&path)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            data => data.map(Some),
+        }
+    }
+    // The notes page of a chapter, when there is something on it.
+    pub fn notes_page(&self, id: &str) -> io::Result<Option<String>> {
+        let Some(data) = self.beside(&format!("notes-{id}.html"))? else {
+            return Ok(None);
         };
-        let page = read(format!("notes-{id}.html")).is_some_and(|data| {
-            let html = data.ok().and_then(|data| String::from_utf8(data).ok());
-            html.is_none_or(|html| {
-                html.contains("<img") || Chapter::parse(&html).is_none_or(|page| !page.is_empty())
-            })
-        });
-        let mark = |name: &str| {
-            read(name.into()).is_some_and(|data| {
-                let all = data
-                    .ok()
-                    .and_then(|d| serde_json::from_slice::<Value>(&d).ok());
-                let all = all.as_ref().and_then(Value::as_array);
-                all.is_none_or(|all| all.iter().any(|note| note["chapterId"] == id))
-            })
+        let html = String::from_utf8(data).map_err(io::Error::other)?;
+        let empty = |html: &str| Chapter::parse(html).is_some_and(|page| page.is_empty());
+        Ok(Some(html).filter(|html| html.contains("<img") || !empty(html)))
+    }
+    // Notes that NEO pins to places in the text. A list that cannot be read may have some.
+    pub fn has_flags(&self, id: &str) -> bool {
+        let data = match self.beside("stickies.json") {
+            Ok(None) => return false,
+            Ok(Some(data)) => serde_json::from_slice::<Value>(&data).ok(),
+            Err(_) => None,
         };
-        page || mark("stickies.json") || mark("darlings.json")
+        let all = data.as_ref().and_then(Value::as_array);
+        all.is_none_or(|all| all.iter().any(|note| note["chapterId"] == id))
     }
     // The whole book as its files are now. One that cannot be read is an error,
     // because an empty chapter in its place could be restored later.

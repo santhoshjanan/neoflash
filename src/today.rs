@@ -164,8 +164,12 @@ impl App {
     // Every place where the count can change calls this, so there is only ever
     // one kind of change to tell.
     pub fn count(&mut self, change: Change) -> Gain {
+        self.count_to(self.words(), change)
+    }
+    // The same when the story is about to have this count.
+    pub fn count_to(&mut self, after: usize, change: Change) -> Gain {
         self.fit_today();
-        let (after, day) = (self.words(), self.writing_day());
+        let day = self.writing_day();
         let Some(open) = &mut self.book else {
             return Gain::default();
         };
@@ -263,20 +267,24 @@ impl App {
     }
     // An undone or redone step gives its credit back, on the day that it was earned.
     pub fn count_step(&mut self, step: &history::Step, back: bool) {
+        self.count_step_to(step, back, self.words());
+    }
+    pub fn count_step_to(&mut self, step: &history::Step, back: bool, after: usize) {
         let day = self.writing_day();
         let earned = step.credit.iter().find(|(earned, _)| *earned == day);
         let earned = earned.map_or(0, |(_, credit)| *credit);
         let open = self.book.as_ref();
         // Its number says nothing in another unit, so its length now is taken.
-        let changed = open.map_or(0, |open| self.words() as i64 - open.tally.total as i64);
-        self.count(Change::Returned {
+        let changed = open.map_or(0, |open| after as i64 - open.tally.total as i64);
+        let change = Change::Returned {
             day: if step.unit == self.unit || earned == 0 {
                 earned
             } else {
                 changed
             },
             sprint: open.map_or(0, |open| open.tally.in_sprint(step.sprint)),
-        });
+        };
+        self.count_to(after, change);
         if let Some(open) = self.book.as_mut().filter(|_| back) {
             // What was cut may be on the page again.
             open.tally.cut = None;

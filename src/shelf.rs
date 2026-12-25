@@ -74,6 +74,13 @@ pub enum Ask {
         chapter: Option<String>,
         failed: Option<String>,
     },
+    // Whether to take a chapter with writing out of the book.
+    Remove {
+        id: String,
+        story: bool,
+        // Its name and length, and what goes to Darlings.
+        lines: Vec<String>,
+    },
     // Whether to delete this Darling.
     Forever {
         id: String,
@@ -277,6 +284,9 @@ impl App {
         }
         if let Some(Ask::Options { back, .. } | Ask::Goals { back, .. }) = asked {
             self.focus = back;
+        } else if let Some(Ask::Remove { id, .. }) = asked {
+            self.focus = None;
+            self.focus_entry(&id);
         } else if self.screen != Screen::Shelf {
             self.focus = None;
         } else if let Some(Ask::Missing(id, _)) = asked {
@@ -589,6 +599,9 @@ impl App {
                 let go = if failed.is_some() { "Retry" } else { "Restore" };
                 let sure = Msg::Versions(versions::Act::Sure);
                 vec![own("Cancel", Msg::Stay), own(go, sure)]
+            }
+            Some(Ask::Remove { .. }) => {
+                vec![own("Cancel", Msg::Stay), own("Remove", Msg::RemoveSure)]
             }
             Some(Ask::Forever { .. }) => vec![
                 own("Cancel", Msg::Stay),
@@ -1336,6 +1349,14 @@ impl App {
                 };
                 (title, lines)
             }
+            Some(Ask::Remove { story, lines, .. }) => (
+                if *story {
+                    "Remove this chapter?"
+                } else {
+                    "Remove this page?"
+                },
+                lines.iter().map(|words| line(words.clone()).into()).collect(),
+            ),
             Some(Ask::Forever { id }) => (
                 "Delete this Darling forever?",
                 vec![line(self.excerpt(id)).into()],

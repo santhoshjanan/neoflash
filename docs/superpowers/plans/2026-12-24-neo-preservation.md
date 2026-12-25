@@ -228,7 +228,7 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 
 ## Build 2 · Darlings (0.15.0)
 
-**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Tasks 51 to 53 are built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
+**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Tasks 51 to 54 are built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
 
 **What the writer gets** Select a passage and press Ctrl+Shift+D. It leaves the page and waits in Darlings, which opens from View. From there it goes back to its old place, or to a place the writer chooses. A chapter that has writing can be removed from the list, and its words wait in Darlings too.
 
@@ -398,14 +398,26 @@ The [global constraints](#global-constraints) hold, with these.
 - Darlings that came from a chapter no longer stop it from being joined or removed. Their place is gone afterwards, so Restore asks.
 - Removing words takes from today what deleting them by hand would.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_chapter_with_writing_asks_and_goes_to_darlings`, `cancel_keeps_the_chapter`, `an_empty_one_still_goes_without_asking`.
   - `outline_lines_and_notes_go_along`, `one_undo_brings_all_of_it_back`: every file, character for character.
   - `a_removal_stopped_at_any_write_loses_nothing`.
   - `the_last_a_damaged_and_a_flagged_chapter_stay`.
   - `darlings_from_a_chapter_do_not_stop_a_join`.
-- [ ] Implement. Try it by keys.
-- [ ] Run the checks on both systems, tick, commit.
+- [x] Implement. Try it by keys.
+- [x] Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. Delete in the chapter list removes a chapter that has writing, after a question.
+
+- The question, the Darlings and the undo are in `src/removal.rs`. `src/arrange.rs` asks it from the list. Backspace on the page and in the Outline still takes only what is empty.
+- A page that is not a chapter, such as a Dedication, asks "Remove this page?" and is called by its name. The words of a Contents page are built from the other chapters, so only its notes go along.
+- Everything is read again after the answer. What another program wrote meanwhile goes along, and flags or a damaged chapter stop it.
+- In Darlings a removed chapter says "Deleted Chapter 2", without "From", because it did not come out of a chapter that is still there.
+- The three Darlings of one chapter are dated one millisecond apart. NEO names a Darling by its time, and two with the same name would count as one.
+- NEO drops Outline lines and deletes the chapter's file. NeoFlash keeps both.
+- New messages, besides the approved ones: "Remove this page?", "Dedication removed. …" with the page's own name, "The notes of this chapter cannot be read, so it stays.", "Not changed · The list of chapters is damaged." and "The chapter is back. Darlings could not be saved, so its words are there too."
+
+**Checked** Removing, and undoing that, were stopped at every step of writing: as one error, as two in a row and as a crash. The writing was always in the book or in Darlings. Fourteen rules were broken on purpose. Twelve were caught at once, one needed a new test, and one showed a fault, below. Faults found and repaired before the commit: three Darlings made in one moment could have had the same name, and one would then have been lost; a list that could not be read counted as one that has the chapter; an error after Darlings was written left copies there; and with a damaged list the writing was copied to Darlings although nothing was removed. In the built program, by keys, at 1050 × 780 in Night: Cancel, removing from another page, the three Darlings, undo and redo. Every file was then the same, except that two fields of `book.json` had changed places. The menu was chosen by a message to the window, because another program was in front. `check.ps1` passes with 573 tests and 93.85% of lines, and Ubuntu with 563. Clippy reports nothing on both. A test for linked folders failed once in one run, because Windows' own `mklink` failed, and passed in every run after that. `neoflash.exe` has 5,967,360 bytes. The question on Linux and on a Mac was not looked at.
 
 ### Task 55: Accept and record 0.15.0
 

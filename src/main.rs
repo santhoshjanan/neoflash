@@ -27,6 +27,7 @@ mod outline_view;
 mod own;
 mod progress;
 mod recovery;
+mod removal;
 mod restore;
 mod session;
 mod shelf;
@@ -150,6 +151,7 @@ enum Msg {
     Add(&'static str),
     AddCancel,
     RemoveEntry(String),
+    RemoveSure,
     // The pointer on a row of the chapter list, and where a drop there goes.
     Over(String, Option<String>),
     Out(String),
@@ -1083,6 +1085,7 @@ impl App {
             | Msg::Add(_)
             | Msg::AddCancel
             | Msg::RemoveEntry(_)
+            | Msg::RemoveSure
             | Msg::Over(..)
             | Msg::Out(_)
             | Msg::Pressed

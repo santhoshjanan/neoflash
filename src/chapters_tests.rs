@@ -777,13 +777,8 @@ fn notes_of_every_kind_stop_a_join() {
             "book-salt/stickies.json",
             r#"[{"id":"a","chapterId":"p2"}]"#.into(),
         ),
-        (
-            "book-salt/darlings.json",
-            r#"[{"id":"a","chapterId":"p2"}]"#.into(),
-        ),
         ("book-salt/notes-p2.html", "<p>note</p>".into()),
         ("book-salt/stickies.json", "[{".into()),
-        ("book-salt/darlings.json", "\0".into()),
     ] {
         put(&copy, name, &data);
         let book = salt(&copy);
@@ -797,6 +792,7 @@ fn notes_of_every_kind_stop_a_join() {
     }
     // Notes of other chapters, and places without a note, do not matter.
     put(&copy, "book-salt/stickies.json", r#"[{"chapterId":"c1"}]"#);
+    put(&copy, "book-salt/darlings.json", r#"[{"chapterId":"p2"}]"#);
     put(&copy, "book-salt/notes-p2.html", EMPTY);
     put(
         &copy,
@@ -821,6 +817,16 @@ fn notes_of_every_kind_stop_a_join() {
     assert_eq!(salt(&copy).may_remove("c3"), Ok(()));
     put(&copy, at, r#"{"chapterOrder":["p2"]}"#);
     assert_eq!(salt(&copy).may_remove("p2"), Err(Obstacle::Last));
+}
+#[test]
+fn only_a_list_that_can_be_read_says_that_a_chapter_is_in_it() {
+    let (_root, copy) = working_copy();
+    let book = salt(&copy);
+    assert!(book.lists_on_disk("c3"));
+    for list in [r#"{"chapterOrder":["c1"]}"#, "{", "{}"] {
+        put(&copy, "book-salt/book.json", list);
+        assert!(!book.lists_on_disk("c3"), "{list}");
+    }
 }
 #[test]
 fn a_copyright_page_names_the_author() {

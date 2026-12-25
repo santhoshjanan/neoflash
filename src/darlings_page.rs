@@ -191,7 +191,7 @@ impl App {
             Act::Copy => {
                 let chosen = self.aside.as_ref().and_then(Page::chosen);
                 if let Some(darling) = chosen {
-                    let words = darling.text().to_owned();
+                    let words = darling.whole();
                     return Task::batch([clipboard::write(words), self.settle()]);
                 }
             }
@@ -279,7 +279,7 @@ impl App {
                 (Vec::new(), Some(format!("{says} {more}").trim().into()))
             }
         };
-        page.sizes = page.all.iter().map(|d| count(d.text(), unit)).collect();
+        page.sizes = page.all.iter().map(|d| count(&d.whole(), unit)).collect();
         page.show(at);
         if page.all.is_empty() {
             page.zone = Zone::Button(0);
@@ -377,9 +377,15 @@ impl App {
     // From 2 · The Storm · Dec 24 · 14 words
     pub fn about_darling(&self, page: &Page, at: usize) -> (String, String) {
         let darling = &page.all[at];
-        let from = match darling.label() {
-            "" => String::new(),
-            label => format!("From {label}"),
+        let from = match (darling.label(), darling.chapter()) {
+            ("", _) => String::new(),
+            // What is left of a removed chapter: "Outline for Chapter 2".
+            (label, None) => {
+                let mut rest = label.chars();
+                let first = rest.next().map(char::to_uppercase);
+                first.into_iter().flatten().chain(rest).collect()
+            }
+            (label, _) => format!("From {label}"),
         };
         let date = darling.date().map(|date| {
             let day = |at| clock::local(at).0;

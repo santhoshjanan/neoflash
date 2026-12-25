@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 use std::{fs, io, path::Path};
 
 const LIST: &str = "darlings.json";
+// How much of a removed chapter's text NEO keeps beside its HTML, in UTF-16 units.
+const SHORT: usize = 2000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Darling(Value);
@@ -112,6 +114,14 @@ impl Darling {
     pub fn text(&self) -> &str {
         self.words("text").unwrap_or_default()
     }
+    // All of its words. NEO shortens the text of a chapter that was removed.
+    pub fn whole(&self) -> String {
+        let text = self.text();
+        let html = self
+            .html()
+            .filter(|_| text.encode_utf16().count() + 1 >= SHORT);
+        html.map_or_else(|| text.to_owned(), chapters::shown)
+    }
     pub fn chapter(&self) -> Option<&str> {
         self.words("chapterId")
     }
@@ -138,9 +148,24 @@ impl Darling {
         }
     }
 }
-fn paragraphs(text: &str) -> String {
+// The start of a text, as long as NEO keeps it, without half a letter.
+pub fn shortened(text: &str) -> &str {
+    let mut units = 0;
+    let end = text.char_indices().find(|(_, c)| {
+        units += c.len_utf16();
+        units > SHORT
+    });
+    &text[..end.map_or(text.len(), |(at, _)| at)]
+}
+fn escaped(text: &str) -> String {
     let text = text.replace('&', "&amp;").replace('<', "&lt;");
-    let text = text.replace('>', "&gt;");
+    text.replace('>', "&gt;")
+}
+pub fn paragraph(line: &str) -> String {
+    format!("<p>{}</p>", escaped(line))
+}
+fn paragraphs(text: &str) -> String {
+    let text = escaped(text);
     if !text.contains('\n') {
         return text;
     }

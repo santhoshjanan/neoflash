@@ -1255,7 +1255,7 @@ fn an_unsaved_title_is_not_lost_on_closing() {
     assert_eq!(stored(&dir)[5].1, "Rain");
 }
 #[test]
-fn only_an_empty_entry_can_be_removed_from_the_list() {
+fn only_an_empty_entry_goes_from_the_list_without_a_question() {
     let desk = Desk::new();
     let (mut app, id, dir) = imported(&desk);
     read(&mut app, id, "book-salt");
@@ -1267,10 +1267,13 @@ fn only_an_empty_entry_can_be_removed_from_the_list() {
     assert_eq!(focused(&app), "Chapter 1");
     let before = listing(&dir);
     press(&mut app, Named::Backspace);
-    assert_eq!(app.page_status(), "This entry is not empty");
+    assert!(matches!(&app.ask, Some(Ask::Remove { id, .. }) if id == "c1"));
+    press(&mut app, Named::Escape);
+    assert_eq!(focused(&app), "Chapter 1");
     press(&mut app, Named::ArrowDown);
     press(&mut app, Named::Delete);
-    assert_eq!(app.page_status(), "Clear the title first");
+    assert!(matches!(&app.ask, Some(Ask::Remove { id, .. }) if id == "c2"));
+    press(&mut app, Named::Escape);
     assert!(listing(&dir) == before && focused(&app) == "2 · The Ferry");
     undo(&mut app);
     assert_eq!(ids(&app)[1], "p1");

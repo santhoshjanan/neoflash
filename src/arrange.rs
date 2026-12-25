@@ -67,7 +67,15 @@ impl App {
         }
         // Typing changes one chapter, on the page. All else is written at once.
         if !step.edits.is_empty() || step.chapters.len() > 1 {
-            if self.ready_to_arrange() && self.history.can(back) && self.apply_step(&step) {
+            let mut step = step;
+            let made = self.ready_to_arrange()
+                && self.history.can(back)
+                && if step.darlings.is_empty() {
+                    self.apply_step(&step)
+                } else {
+                    self.move_chapter(&mut step, false)
+                };
+            if made {
                 self.history.moved(back);
             }
             return;
@@ -427,7 +435,6 @@ impl App {
     // Takes an empty entry out of the list. The caret goes to the end of the
     // entry above, or to the start of the next one.
     pub fn remove_entry(&mut self, id: &str) {
-        let now = self.here();
         let Some(open) = &self.book else {
             return;
         };
@@ -435,6 +442,18 @@ impl App {
             self.refused = obstacle.reason();
             return;
         }
+        let (from, to) = self.way_out(id);
+        let chapter = open.book.file_of(id).and_then(Chapter::parse);
+        let chapters = chapter.map(|chapter| (id.to_owned(), Some(chapter), None));
+        let edit = ListEdit::Remove { id: id.into() };
+        self.make_step(chapters.into_iter().collect(), edit, from, to, false);
+    }
+    // Where the caret is before an entry goes, and after it.
+    pub fn way_out(&self, id: &str) -> (Caret, Caret) {
+        let now = self.here();
+        let Some(open) = &self.book else {
+            return (now.clone(), now);
+        };
         let (mut from, mut to) = (now.clone(), now);
         if from.id == id {
             let above = open.book.above(id);
@@ -461,10 +480,13 @@ impl App {
                 cursor: None,
             };
         }
-        let chapter = open.book.file_of(id).and_then(Chapter::parse);
-        let chapters = chapter.map(|chapter| (id.to_owned(), Some(chapter), None));
-        let edit = ListEdit::Remove { id: id.into() };
-        self.make_step(chapters.into_iter().collect(), edit, from, to, false);
+        (from, to)
+    }
+    // The entry below it, or else the one above.
+    pub fn beside(&self, id: &str) -> Option<String> {
+        let book = &self.book.as_ref()?.book;
+        let next = book.entries.iter().skip_while(|e| e.id != id).nth(1);
+        next.map(|e| e.id.clone()).or(book.above(id))
     }
 
     // Whether this book's list may be changed at all.
@@ -540,6 +562,7 @@ impl App {
             }
             Msg::Add(kind) => self.add_entry(kind),
             Msg::RemoveEntry(id) => self.remove_from_list(&id),
+            Msg::RemoveSure => self.remove_asked(),
             Msg::TitleEdit => self.begin_title(None),
             Msg::Title(text) => {
                 self.begin_title(Some(text));
@@ -654,7 +677,7 @@ impl App {
         }
         self.after_arranging()
     }
-    fn focus_entry(&mut self, id: &str) {
+    pub fn focus_entry(&mut self, id: &str) {
         self.focus_on(|msg| matches!(msg, Msg::OpenChapter(known) if known == id));
     }
     fn remove_from_list(&mut self, id: &str) {
@@ -664,10 +687,13 @@ impl App {
         let Some(open) = &self.book else {
             return;
         };
-        let entries = &open.book.entries;
-        let next = entries.iter().skip_while(|e| e.id != id).nth(1);
-        let beside = next.map(|e| e.id.clone()).or(open.book.above(id));
         self.refused = None;
+        match open.book.may_remove(id) {
+            _ if !open.book.lists(id) => return,
+            Ok(()) | Err(Obstacle::Last) => {}
+            Err(_) => return self.ask_remove(id),
+        }
+        let beside = self.beside(id);
         self.remove_entry(id);
         let gone = self.book.as_ref().is_some_and(|open| !open.book.lists(id));
         if let Some(beside) = beside.filter(|_| gone && self.focus.is_some()) {
