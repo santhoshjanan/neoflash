@@ -3,6 +3,8 @@ mod arrange;
 mod chapters;
 mod chart;
 mod clock;
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 52"))]
+mod darlings;
 use clock::Now;
 mod dialog;
 mod document;

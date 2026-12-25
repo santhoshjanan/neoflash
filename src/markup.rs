@@ -974,6 +974,10 @@ impl Chapter {
 }
 #[path = "ghosts.rs"]
 mod ghosts;
+#[path = "passage.rs"]
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 52"))]
+mod passage;
+pub use passage::Passage;
 #[cfg(test)]
 #[path = "markup_tests.rs"]
 mod tests;

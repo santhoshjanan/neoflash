@@ -153,11 +153,13 @@ fn has_words(html: &str) -> bool {
 fn writable(path: &Path) -> io::Result<()> {
     if fs::metadata(path).is_ok_and(|data| data.permissions().readonly()) {
         // Short enough to be read in full beside "Not saved".
-        let list = path.extension().is_none_or(|end| end != "html");
-        return Err(io::Error::other(if list {
-            "The book’s chapter list is read-only."
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        return Err(io::Error::other(if name.ends_with(".html") {
+            "This chapter’s file is read-only.".into()
+        } else if name == "book.json" {
+            "The book’s chapter list is read-only.".into()
         } else {
-            "This chapter’s file is read-only."
+            format!("{name} is read-only.")
         }));
     }
     Ok(())

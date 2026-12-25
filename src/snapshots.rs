@@ -90,14 +90,14 @@ pub fn print(text: &str) -> String {
     format!("{}:{length}", base36(whole))
 }
 // The time as NEO writes it, 2026-12-24T12:14:05.678Z.
-fn iso(at: i64) -> String {
+pub fn iso(at: i64) -> String {
     let (day, rest) = (at.div_euclid(DAY), at.rem_euclid(DAY));
     let (hour, minute) = (rest / 3_600_000, rest / 60_000 % 60);
     let (second, milli) = (rest / 1000 % 60, rest % 1000);
     let day = clock::name(day);
     format!("{day}T{hour:02}:{minute:02}:{second:02}.{milli:03}Z")
 }
-fn from_iso(text: &str) -> Option<i64> {
+pub fn from_iso(text: &str) -> Option<i64> {
     let (day, time) = text.strip_suffix('Z')?.split_once('T')?;
     let (time, milli) = time.split_once('.').unwrap_or((time, "0"));
     let parts: Option<Vec<i64>> = time.split(':').map(|part| part.parse().ok()).collect();

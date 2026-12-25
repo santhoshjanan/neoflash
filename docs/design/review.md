@@ -863,4 +863,6 @@ Snapshots, built as 0.14.0 from Tasks 46 to 50 of the [plan](../superpowers/plan
 
 **In the built program** Its live menu was read with a debugger, in an empty home folder. Setup, the Bookshelf and a new book each offered their own commands. New, Page: Night and Quit were chosen from the menu, and Command+Q as a key closed the program.
 
-**Not checked** `check.ps1` and its coverage, as this Mac has no PowerShell. Windows and Linux were not built again after this change. Not tried by hand: typing, Option letters, a Malayalam keyboard, and Quit from the Dock. Letters sent by the debugger did not reach the page, and did not before this change either.
+**Checked later** On 25 December 2026 `check.ps1` passed on Windows with this change: 507 tests, 93.47% of lines. The Ubuntu tests passed with Task 51 of N6 on top.
+
+**Not checked** Not tried by hand: typing, Option letters, a Malayalam keyboard, and Quit from the Dock. Letters sent by the debugger did not reach the page, and did not before this change either.

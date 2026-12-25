@@ -228,7 +228,7 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 
 ## Build 2 · Darlings (0.15.0)
 
-**Status** Steps written on 24 December 2026, after Build 1. **Not approved yet.** Nothing of it is built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
+**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Task 51 is built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
 
 **What the writer gets** Select a passage and press Ctrl+Shift+D. It leaves the page and waits in Darlings, which opens from View. From there it goes back to its old place, or to a place the writer chooses. A chapter that has writing can be removed from the list, and its words wait in Darlings too.
 
@@ -286,14 +286,26 @@ The [global constraints](#global-constraints) hold, with these.
 - `home`: exactly one match of prefix and suffix together is `Sure`. With both empty, an empty chapter is `Sure` at its start. The reasons are the walkthrough's: "Its chapter is no longer in the book.", "Its chapter has new writing.", "The wording around it appears more than once." and "The wording around it has changed."
 - No file is an empty list. A file that is not a list is an error, and is never written over.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_passage_returns_character_for_character`: for every pair of places in a chapter with English, Malayalam, italics, a section break, empty paragraphs, a gray line and a footnote, `put` after `cut` gives the same `html()`, or `cut` is refused.
   - `half_an_emoji_at_the_edge_is_left_out`: `"anchorPrefix":"\ude00 left"` is read as " left", and the other entries are unchanged after a write.
   - `only_one_exact_match_is_certain`, with each of the four reasons.
   - `what_neo_wrote_keeps_its_fields_and_order`, `a_list_that_cannot_be_read_is_not_written_over`.
   - `another_programs_darling_survives_a_change`: one is added to the file between `list` and `change`.
-- [ ] Implement.
-- [ ] Break three rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Break three rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. Nothing on the screen changes yet.
+
+- The passage code is in its own file, `src/passage.rs`, and not in `src/markup.rs`.
+- `change` also takes the watcher that `snapshots::take` has, so that Task 52 can stop at every write.
+- `gap` counts lines down from the last words before the passage, and 0 is the same line. Counting only empty paragraphs could not tell the end of one paragraph from the start of the next, or place a passage between lines of verse.
+- `neoflash` has one more field, `line`: the passage ended the chapter and left an empty line. A return uses that line up, and words written on it since stay a paragraph of their own.
+- Whole paragraphs take the hidden notes and spaces above them along, so that they come back exactly.
+- When `darlings.json` is gone, `darlings.json.tmp` or `.bak` is read, as in NEO.
+- A Darling that NEO made from inside a paragraph has no paragraph of its own. Task 53 has to give it one when the writer chooses a place between two paragraphs.
+
+**Checked** The test cuts between every two places of a chapter with all of the kinds above, and says exactly which cuts may be refused. Four rules were broken on purpose, and tests failed each time: more than one match, half an emoji, a list that cannot be read, and the empty line. `check.ps1` passes with 521 tests and 93.72% of lines, and Ubuntu with 511. Clippy reports nothing on both.
 
 ### Task 52: Move to Darlings
 
