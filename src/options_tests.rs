@@ -7,6 +7,7 @@ use std::fs;
 
 const EXPLORER: &str = "Explorer: blank page";
 const ARCHITECT: &str = "Architect: outline first";
+const PAGES: &str = "Chapter notes pages";
 
 fn list(desk: &Desk) -> std::path::PathBuf {
     desk.root.path().join("NeoFlash/My Library/library.json")
@@ -33,6 +34,7 @@ fn the_writing_style_is_saved_and_no_book_moves() {
             ARCHITECT.into(),
             "• Words".into(),
             "Characters".into(),
+            PAGES.into(),
             "Done".into()
         ]
     );
@@ -113,6 +115,70 @@ fn options_needs_a_library_and_says_when_it_cannot_have_one() {
     let _ = app.update(Msg::Options);
     assert!(matches!(app.ask, Some(Ask::NotMade(_))));
 }
+#[test]
+fn other_features_are_kept() {
+    let desk = Desk::new();
+    let mut app = set_up(&desk);
+    let mut all = seed(&desk);
+    all["features"] = serde_json::json!({ "vim": true, "cards": false, "mine": [1] });
+    fs::write(list(&desk), all.to_string()).unwrap();
+    options(&mut app);
+    assert!(!app.chapter_notes && labels(&app).contains(&PAGES.to_owned()));
+    let about = "A notes page for each chapter, beside the book\u{2019}s own.";
+    assert!(has(&app, about));
+    for _ in 0..4 {
+        press(&mut app, Named::Tab);
+    }
+    assert_eq!(focused(&app), PAGES);
+    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Released);
+    assert_eq!(focused(&app), format!("• {PAGES}"));
+    all["features"]["notesPages"] = true.into();
+    assert!(app.chapter_notes && seed(&desk) == all);
+    press(&mut app, Named::Space);
+    let _ = app.update(Msg::Released);
+    all["features"]["notesPages"] = false.into();
+    assert!(!app.chapter_notes && seed(&desk) == all);
+    // Another window may have turned it on.
+    let _ = app.update(Msg::Stay);
+    all["features"]["notesPages"] = true.into();
+    fs::write(list(&desk), all.to_string()).unwrap();
+    options(&mut app);
+    assert!(labels(&app).contains(&format!("• {PAGES}")));
+    // Without the dialog nothing changes.
+    let _ = app.update(Msg::Stay);
+    let _ = app.update(Msg::NotesPages(false));
+    assert!(app.chapter_notes && seed(&desk) == all);
+}
+#[test]
+fn an_option_that_cannot_be_saved_says_so() {
+    let desk = Desk::new();
+    let mut app = set_up(&desk);
+    options(&mut app);
+    let before = seed(&desk);
+    crate::aside::tests::read_only(&list(&desk), true);
+    let _ = app.update(Msg::NotesPages(true));
+    assert!(!app.chapter_notes && seed(&desk) == before);
+    let why = |app: &App| {
+        let all = drawn(app);
+        all.iter().any(|l| l.starts_with("Options not saved · "))
+    };
+    assert!(why(&app));
+    assert_eq!(labels(&app)[4..], [PAGES, "Retry", "Done"]);
+    crate::aside::tests::read_only(&list(&desk), false);
+    app.focus = Some(5);
+    press(&mut app, Named::Enter);
+    let _ = app.update(Msg::Released);
+    assert!(app.chapter_notes && !why(&app));
+    assert_eq!(focused(&app), format!("• {PAGES}"));
+    assert_eq!(seed(&desk)["features"]["notesPages"], true);
+    // What is there in its place is never written over.
+    let mut odd = seed(&desk);
+    odd["features"] = "all".into();
+    fs::write(list(&desk), odd.to_string()).unwrap();
+    let _ = app.update(Msg::NotesPages(false));
+    assert!(why(&app) && seed(&desk) == odd);
+}
 const WORDS: Unit = Unit::Words;
 const CHARS: Unit = Unit::Characters;
 // 20,000 days after 1970-01-01.
@@ -156,7 +222,7 @@ fn with_nothing_to_lose_the_count_changes_at_once() {
     let mut app = begin(&desk);
     options(&mut app);
     let all = labels(&app);
-    assert_eq!(all[2..], ["• Words", "Characters", "Done"]);
+    assert_eq!(all[2..], ["• Words", "Characters", PAGES, "Done"]);
     for _ in 0..3 {
         press(&mut app, Named::Tab);
     }
@@ -164,7 +230,7 @@ fn with_nothing_to_lose_the_count_changes_at_once() {
     let _ = app.update(Msg::Released);
     assert_eq!(app.unit, CHARS);
     assert_eq!(seed(&desk)["countUnit"], "chars");
-    assert_eq!(labels(&app)[2..], ["Words", "• Characters", "Done"]);
+    assert_eq!(labels(&app)[2..], ["Words", "• Characters", PAGES, "Done"]);
     assert_eq!(focused(&app), "• Characters");
     // The same again asks nothing.
     let _ = app.update(Msg::Count(CHARS));
@@ -345,7 +411,7 @@ fn a_count_that_cannot_be_saved_keeps_words_and_offers_retry() {
     assert_eq!(book(&app), before);
     assert_eq!(
         labels(&app)[2..],
-        ["• Words", "Characters", "Retry", "Done"]
+        ["• Words", "Characters", PAGES, "Retry", "Done"]
     );
     let failed = |app: &App| {
         drawn(app)

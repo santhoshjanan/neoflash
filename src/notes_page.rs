@@ -9,16 +9,20 @@ use iced::widget::{
 use keyboard::{Key, Modifiers, key::Named};
 use markup::Chapter;
 use notes::{Kept, Page};
+use notes_view::Peek;
 use std::collections::BTreeMap;
 
-const UNREAD: &str = "These notes cannot be read.";
+pub const UNREAD: &str = "These notes cannot be read.";
 
 #[derive(Clone, Debug)]
 pub enum Act {
     Open,
     // Another page of the notes.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the list comes with Task 58"))]
     Turn(Page),
+    // The keys go to the list.
+    List,
+    // What is on some of the other pages.
+    Found(usize, Vec<(Page, Option<Peek>)>),
     // Back to the story.
     Leave,
     // Saves again, or reads again.
@@ -41,6 +45,12 @@ pub struct Desk {
     beside: Option<String>,
     // Other pages opened since the book was.
     visited: BTreeMap<Page, (Editor, History)>,
+    // What the list says of the pages that have notes, those that are still to be read
+    // for it, those that are being read, and the number of this reading.
+    peeks: BTreeMap<Page, Peek>,
+    pub waiting: Vec<Page>,
+    pub reading: Vec<Page>,
+    pub round: usize,
 }
 fn html(editor: &Editor) -> Option<String> {
     editor.chapter().map(Chapter::html)
@@ -59,7 +69,42 @@ impl Desk {
             failed: None,
             beside: None,
             visited: BTreeMap::new(),
+            peeks: BTreeMap::new(),
+            waiting: Vec::new(),
+            reading: Vec::new(),
+            round: 0,
         }
+    }
+    pub fn page(&self) -> &Page {
+        &self.page
+    }
+    pub fn dir(&self) -> PathBuf {
+        self.copy.join(&self.folder)
+    }
+    // What the list says of a page. The one that is shown goes by what is on it.
+    pub fn peek(&self, page: &Page) -> Option<Peek> {
+        match &self.why {
+            _ if *page != self.page => self.peeks.get(page).cloned(),
+            Some(_) => Some(Peek::unread()),
+            None => Peek::of(&self.editor, &self.saved),
+        }
+    }
+    // Whether it is listed also when chapters without notes are not.
+    pub fn has(&self, page: &Page) -> bool {
+        *page == self.page || self.peeks.contains_key(page)
+    }
+    pub fn note(&mut self, page: &Page, peek: Option<Peek>) {
+        match peek {
+            Some(peek) => self.peeks.insert(page.clone(), peek),
+            None => self.peeks.remove(page),
+        };
+    }
+    // The page is left, and nothing older may be said of it.
+    fn leave(&mut self) {
+        let page = self.page.clone();
+        self.note(&page, self.peek(&page));
+        self.waiting.retain(|other| *other != page);
+        self.reading.retain(|other| *other != page);
     }
     // Whether the page still shows what its file holds. An empty page has no file.
     fn shows(editor: &Editor, file: &str) -> bool {
@@ -119,9 +164,21 @@ impl App {
             Act::Open => self.open_notes(),
             _ if self.screen != Screen::Notes => {}
             Act::Turn(page) => {
-                if self.put_down() {
+                let open = |desk: &Desk| desk.page == page && desk.why.is_none();
+                if self.notes.as_ref().is_some_and(open) {
+                    self.focus = None;
+                } else if self.put_down() {
                     self.show_notes(page);
                 }
+            }
+            Act::List => self.focus = Some(self.notes_at()),
+            // The keys stay where they are, also in the middle of a word.
+            Act::Found(round, found) => {
+                return if self.found(round, found) {
+                    iced::advanced::widget::operate(shelf::Reveal::default())
+                } else {
+                    Task::none()
+                };
             }
             Act::Leave => {
                 if self.put_down() {
@@ -154,8 +211,9 @@ impl App {
         self.close_peek();
         self.adding = None;
         self.composing = false;
-        let page = self.desk().map(|desk| desk.page.clone());
-        self.show_notes(page.unwrap_or(Page::Book));
+        self.load_features();
+        self.show_notes(self.notes_here());
+        self.look();
     }
     // The notes of the book that is open, if they were opened before.
     fn desk(&self) -> Option<&Desk> {
@@ -172,6 +230,7 @@ impl App {
         };
         let new = || Desk::new(&open.dir, &open.folder);
         let desk = self.notes.get_or_insert_with(new);
+        desk.leave();
         let last = (
             std::mem::take(&mut desk.editor),
             std::mem::take(&mut desk.history),
@@ -195,12 +254,14 @@ impl App {
                 desk.why = Some(format!("{UNREAD} {error}").trim().into());
             }
         }
+        desk.editor.set_unit(self.unit);
         desk.page = page;
         desk.dirty = false;
         (desk.failed, desk.beside) = (None, None);
         // Without a page to type on, the keys go to the buttons.
-        self.focus = desk.why.is_some().then_some(0);
+        let unread = desk.why.is_some();
         self.screen = Screen::Notes;
+        self.focus = unread.then(|| self.notes_rows().len());
         self.refused = None;
         self.pages += 1;
         self.reveal = 2;
@@ -217,7 +278,9 @@ impl App {
         if desk.dirty || same {
             return false;
         }
+        let list = self.focus.filter(|at| *at < self.notes_rows().len());
         self.show_notes(desk.page.clone());
+        self.focus = list.or(self.focus);
         true
     }
 
@@ -310,6 +373,7 @@ impl App {
             }
             Msg::New | Msg::Open | Msg::Shelf => return Some(self.leave_for(msg, confirm)),
             Msg::Refocused => {
+                self.look();
                 if !self.refresh_notes() {
                     return Some(Task::none());
                 }
@@ -405,7 +469,7 @@ impl App {
         }
         self.notes_changed()
     }
-    // F6 goes to the buttons and back, and Escape goes to the story.
+    // F6 goes between the list and the page, and Escape goes to the story.
     pub fn notes_key(
         &mut self,
         key: &Key,
@@ -420,15 +484,38 @@ impl App {
         };
         let choices = self.notes_choices();
         let page = self.notes.as_ref().is_some_and(|desk| desk.why.is_none());
-        let next = |at: usize, step: usize| Some((at + step) % choices.len());
+        let (rows, shown) = (self.notes_rows().len(), self.notes_at());
+        let buttons = choices.len() - rows;
+        let back = matches!(key, Named::ArrowUp | Named::ArrowLeft) || modifiers.shift();
+        // The buttons go round. The list ends at its ends.
+        let next = |at: usize| match at.checked_sub(rows) {
+            Some(at) if back => rows + (at + buttons - 1) % buttons,
+            Some(at) => rows + (at + 1) % buttons,
+            None if back => at.saturating_sub(1),
+            None => (at + 1).min(rows - 1),
+        };
         self.focus = match (key, self.focus) {
             (Named::Escape, _) if self.composing => return Some(Task::none()),
             (Named::Escape, _) => return Some(self.update(Msg::Notes(Act::Leave))),
-            (Named::F6, None) => Some(0),
+            (Named::F6, None) => Some(shown),
             (Named::F6, Some(_)) if page => None,
-            (Named::Tab, Some(at)) if modifiers.shift() => next(at, choices.len() - 1),
-            (Named::ArrowUp | Named::ArrowLeft, Some(at)) => next(at, choices.len() - 1),
-            (Named::Tab | Named::ArrowDown | Named::ArrowRight, Some(at)) => next(at, 1),
+            (Named::F6, Some(at)) => Some(if at < rows { rows } else { shown }),
+            // Tab takes the list as one step.
+            (Named::Tab, Some(at)) if at < rows => {
+                Some(if back { choices.len() - 1 } else { rows })
+            }
+            (Named::Tab, Some(at)) if back && at == rows => Some(shown),
+            (Named::Tab, Some(at)) if !back && at + 1 == choices.len() => Some(shown),
+            (Named::Home, Some(at)) if at < rows => Some(0),
+            (Named::End, Some(at)) if at < rows => Some(rows - 1),
+            (
+                Named::Tab
+                | Named::ArrowUp
+                | Named::ArrowLeft
+                | Named::ArrowDown
+                | Named::ArrowRight,
+                Some(at),
+            ) => Some(next(at)),
             (Named::Enter | Named::Space, Some(at)) if !repeat => {
                 self.focus = None;
                 self.held = true;
@@ -439,7 +526,13 @@ impl App {
         };
         Some(self.settle())
     }
+    // The rows of the list, and then the buttons.
     pub fn notes_choices(&self) -> Vec<(String, Msg)> {
+        let rows = self.notes_rows().into_iter();
+        let rows = rows.map(|row| (row.label, Msg::Notes(Act::Turn(row.page))));
+        rows.chain(self.notes_buttons()).collect()
+    }
+    fn notes_buttons(&self) -> Vec<(String, Msg)> {
         let own = |label: &str, act| (label.to_owned(), Msg::Notes(act));
         let desk = self.notes.as_ref();
         let again = desk.is_some_and(|d| d.failed.is_some() || d.why.is_some());
@@ -486,10 +579,13 @@ impl App {
             self.notes = None;
             return false;
         }
+        self.load_features();
         self.show_notes(page);
+        self.look();
         if let Some(desk) = &mut self.notes {
             (desk.editor, desk.history) = (editor, History::default());
             (desk.saved, desk.why, desk.dirty) = (before, None, true);
+            desk.editor.set_unit(self.unit);
             self.focus = None;
         }
         self.protect_notes();
@@ -528,32 +624,21 @@ impl App {
         let (says, strong) = self.notes_status(desk);
         let says = text(says).size(14);
         let says = says.color(if strong { colours.accent } else { colours.soft });
-        let choices = self.notes_choices();
-        let head = self.old_head("Notes".into(), says.into(), choices, self.focus);
-        let (name, hint) = match &desk.page {
-            Page::Book => ("The Book".into(), "Notes for the whole book"),
-            Page::Chapter(id) => {
-                let entries = self.book.iter().flat_map(|open| &open.book.entries);
-                let entry = entries.into_iter().find(|entry| entry.id == *id);
-                let name = entry.map(chapters::Entry::label);
-                (name.unwrap_or_default(), "Notes for this chapter")
-            }
+        let rows = self.notes_rows().len();
+        let at = self.focus.and_then(|at| at.checked_sub(rows));
+        let head = self.old_head("Notes".into(), says.into(), self.notes_buttons(), at);
+        let hint = match &desk.page {
+            _ if !self.may_write() => "",
+            Page::Book => "Notes for the whole book",
+            Page::Chapter(_) => "Notes for this chapter",
         };
-        let name = text(name.clone())
-            .font(studio::label_font(&name))
-            .size(14)
-            .color(colours.accent);
-        let name = container(name).padding(iced::padding::bottom(22));
+        let name = container(self.notes_heading(&desk.page)).padding(iced::padding::bottom(22));
         let page: Element<'_, Msg> = match desk.why {
             Some(_) => text(UNREAD).size(17).color(colours.soft).into(),
-            None => self.written(&desk.editor, if self.may_write() { hint } else { "" }),
+            None => self.written(&desk.editor, hint),
         };
-        column![
-            self.strip(),
-            head,
-            self.paper(column![name, page].into(), true)
-        ]
-        .into()
+        let paper = self.paper(column![name, page].into(), true);
+        column![self.strip(), head, row![self.notes_list(), paper]].into()
     }
 }
 #[cfg(test)]

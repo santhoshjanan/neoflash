@@ -66,6 +66,8 @@ pub enum Ask {
         failed: Option<String>,
         // What could not be saved as the thing to count.
         count: Option<progress::Unit>,
+        // The same for whether each chapter has a notes page.
+        pages: Option<bool>,
         // Where the focus was.
         back: Option<usize>,
     },
@@ -1479,7 +1481,7 @@ impl App {
         let first = match self.ask {
             _ if fonts => choices.len() - 1,
             // Only Retry and Done.
-            Some(Ask::Options { .. }) => 4,
+            Some(Ask::Options { .. }) => 5,
             // Skip and Continue, or Back and Start writing.
             Some(Ask::Setup { .. }) => choices.len() - 2,
             Some(Ask::Goals { .. }) => choices.len() - 1 - usize::from(self.goals_failed.is_some()),

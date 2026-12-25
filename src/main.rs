@@ -23,6 +23,7 @@ mod native_menu;
 mod neo;
 mod notes;
 mod notes_page;
+mod notes_view;
 mod options;
 mod outline;
 mod outline_view;
@@ -207,6 +208,8 @@ enum Msg {
     GoalTable,
     // Whether new books open to the outline.
     WritingStyle(bool),
+    // Whether each chapter has a notes page.
+    NotesPages(bool),
     // What to count from now on, and the answer that it is sure.
     Count(progress::Unit),
     CountSure,
@@ -302,6 +305,8 @@ struct App {
     aside: Option<darlings_page::Page>,
     // The notes of a book, with the page of them that was last shown.
     notes: Option<notes_page::Desk>,
+    // Whether each chapter has a page there, also without notes.
+    chapter_notes: bool,
     // The title page, while it is shown in place of a chapter.
     front: Option<Front>,
     dirty: bool,
@@ -371,6 +376,7 @@ impl Default for App {
             said_until: None,
             saying: false,
             day_ends: 0,
+            chapter_notes: false,
             daily_goal: 0,
             goals_unsaved: false,
             goals_failed: None,
@@ -509,7 +515,7 @@ impl App {
             // Words brought back after a crash are counted now.
             app.count(progress::Change::Typed);
         }
-        let ready = app.settle();
+        let ready = Task::batch([app.settle(), app.read_on()]);
         (app, ready)
     }
     #[cfg(test)]
@@ -780,6 +786,7 @@ impl App {
             self.remember();
         }
         let task = self.handle(msg, &mut confirm);
+        let task = Task::batch([task, self.read_on()]);
         // A question or the Bookshelf ends the quiet until there is typing again.
         if self.ask.is_some() || !self.on_paper() {
             self.stir();
@@ -1037,6 +1044,7 @@ impl App {
                 return Task::none();
             }
             Msg::WritingStyle(architect) => self.set_writing_style(architect),
+            Msg::NotesPages(on) => self.set_notes_pages(on),
             Msg::Count(unit) => self.ask_count(unit),
             Msg::CountSure => self.change_count(),
             Msg::Outline(ref act) => self.outline(act.clone()),

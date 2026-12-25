@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Tasks 56 and 57 are built.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Tasks 56 to 58 are built.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -430,7 +430,7 @@ The [global constraints](#global-constraints) hold, with these.
 
 ## Build 3 · Notes (0.16.0)
 
-**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Tasks 56 and 57 are built.
+**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Tasks 56 to 58 are built.
 
 **What the writer gets** View, then Notes, opens a page beside the story for anything worth remembering. The book has one page. With **Chapter notes pages** on in Options, each chapter has one too. Each page keeps its own caret and undo, and notes never count as story words.
 
@@ -577,16 +577,32 @@ The [global constraints](#global-constraints) hold, with these.
 - The page shows first. The other files are read after it, a few at a time, and only what the list shows is kept in memory.
 - Chapter notes pages is a line in Options, saved at once. Every other setting in `features` stays as it is. Turning it off changes and hides no notes.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `notes_open_on_the_chapter_being_written`: with the option on, off with notes, and off without.
   - `turning_the_option_off_hides_no_notes`, `other_features_are_kept`, `an_option_that_cannot_be_saved_says_so`.
   - `switching_pages_keeps_text_caret_and_undo`.
   - `an_unreadable_page_is_listed_and_says_so`.
   - `the_list_goes_by_the_books_order`: with a Dedication that has notes, a lone chapter and a chapter without a title.
   - `keys_reach_every_row`.
-- [ ] Implement.
-- [ ] Look at it by keys, with the option off and on. Measure the time to open Notes, and the memory, with 100 chapters that have notes.
-- [ ] Break three rules on purpose. Run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Look at it by keys, with the option off and on. Measure the time to open Notes, and the memory, with 100 chapters that have notes.
+- [x] Break three rules on purpose. Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. Notes has its list on the left, and Options has "Chapter notes pages".
+
+- Notes opens on the page of the chapter being written when it has one, and otherwise on The Book. This replaces the page that was last shown.
+- The rows go by the entries of the book. A page whose chapter has left the book is not listed, and its file stays.
+- `peek` reads one page for the list and keeps its first line, up to 80 characters, and its number of words. Eight files are read at a time in a thread. The list is read again when the window gets the focus back. What was read before a page was changed here is not used.
+- F6 goes to the row of the open page and back. On a page that cannot be read, F6 goes between the list and the buttons. Tab goes from the list to the buttons. Home and End go to the first and the last row. The list ends at its ends.
+- "Notes list" in View does what F6 does from the page (`Act::List`), so the key can be found in a menu.
+- The mark of the chapter being written is "• ", and its row says "The chapter you’re writing" on a third line. A page with only a picture shows "…".
+- A long summary scrolls below the chapter's name.
+- When Chapter notes pages cannot be saved, it stays as it was, the dialog says why, and Retry tries the same again. A `features` that is not a group of settings is not written over.
+- `old_row` now takes whether that row has the keys, and draws the rows of Notes too. Snapshots and Darlings look as before.
+
+**Checked** 620 tests pass on Windows, with 94.22% of lines, and 610 in Ubuntu. In Ubuntu one test failed once with "Recovery is busy", the known fault of the tests, and passed when all of them were run again. Of 16 rules broken on purpose, 15 were caught at once and one after its test looked sooner. The program was used by keys on a disposable library, with the option off and on, in Night and Paper, at 780 by 480 and 1050 by 780. An option or a page that cannot be saved was only tried in tests this time.
+
+With 100 chapters of 800 words of notes each, the page is there in 8 ms the first time and in under 1 ms after that. The list is full in 75 ms, and later in 15 ms. This is the time of the program's own work in a release test, without drawing on the screen. Memory went from 32.5 MB with the book open to 39.4 MB with Notes open, and 40.9 MB after going through the list. The program is 6,094,336 bytes, compared with 6,034,944 bytes after Task 57, and started with 28 MB on a small book. Nothing was looked at in Ubuntu or tried on macOS, and no screen reader was used.
 
 ### Task 59: Notes go along when chapters join or leave
 

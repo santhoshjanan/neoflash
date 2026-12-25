@@ -56,7 +56,7 @@ pub fn read(book: &Path, page: &Page) -> io::Result<String> {
     now(book, page).map(Option::unwrap_or_default)
 }
 // Whether losing this would lose something, as NEO sees it. A picture counts too.
-fn holds(html: &str) -> bool {
+pub fn holds(html: &str) -> bool {
     let words = html
         .split('<')
         .enumerate()

@@ -4,6 +4,9 @@ use iced::widget::text::Wrapping;
 use progress::Unit;
 use shelf::{Look, plain};
 
+// Where the line for the notes pages is among the choices.
+const PAGES: usize = 4;
+
 impl App {
     pub fn ask_options(&mut self) {
         self.load_goals();
@@ -18,10 +21,12 @@ impl App {
             Ok(dir) => {
                 let seed = neo::json(&dir, "library.json").unwrap_or_default();
                 let architect = seed["writingStyle"] == "plotter";
+                self.chapter_notes = seed["features"]["notesPages"] == true;
                 self.ask = Some(Ask::Options {
                     architect,
                     failed: None,
                     count: None,
+                    pages: None,
                     back,
                 });
                 self.focus = Some(if count {
@@ -53,12 +58,16 @@ impl App {
             };
             (format!("{mark}{name}"), Msg::Count(unit))
         }));
+        let mark = if self.chapter_notes { "• " } else { "" };
+        let pages = format!("{mark}Chapter notes pages");
+        all.push((pages, Msg::NotesPages(!self.chapter_notes)));
         if failed {
-            let count = matches!(self.ask, Some(Ask::Options { count: Some(_), .. }));
-            let again = if count {
-                Msg::CountSure
-            } else {
-                Msg::WritingStyle(chosen)
+            let again = match self.ask {
+                Some(Ask::Options { count: Some(_), .. }) => Msg::CountSure,
+                Some(Ask::Options {
+                    pages: Some(on), ..
+                }) => Msg::NotesPages(on),
+                _ => Msg::WritingStyle(chosen),
             };
             all.push(("Retry".into(), again));
         }
@@ -154,7 +163,7 @@ impl App {
     }
     // Saved first. When that fails, everything stays as it was.
     fn set_count(&mut self, to: Unit, back: Option<usize>) {
-        let saved = self.write_setting("countUnit", to.key());
+        let saved = self.write_setting(&["countUnit"], to.key().into());
         if saved.is_ok() {
             self.recount(to);
             self.keep_recount();
@@ -165,12 +174,49 @@ impl App {
             *failed = saved.err();
         }
     }
-    fn write_setting(&self, key: &str, value: &str) -> Result<(), String> {
+    // What NeoFlash's own library says about the pages, for every book.
+    pub fn load_features(&mut self) {
+        let home = self.own_home.as_ref();
+        let seed = home.and_then(|home| neo::json(&home.join(own::FOLDER), "library.json"));
+        if let Some(seed) = seed {
+            self.chapter_notes = seed["features"]["notesPages"] == true;
+        }
+    }
+    // Saved first too. No book is touched, so no notes are hidden or lost.
+    pub fn set_notes_pages(&mut self, on: bool) {
+        if !matches!(self.ask, Some(Ask::Options { .. })) {
+            return;
+        }
+        let saved = self.write_setting(&["features", "notesPages"], on.into());
+        if saved.is_ok() {
+            self.chapter_notes = on;
+        }
+        self.focus = Some(PAGES);
+        if let Some(Ask::Options {
+            count,
+            pages,
+            failed,
+            ..
+        }) = &mut self.ask
+        {
+            (*count, *pages) = (None, saved.is_err().then_some(on));
+            *failed = saved.err();
+        }
+    }
+    // Everything beside this one setting stays as it is.
+    fn write_setting(&self, path: &[&str], value: serde_json::Value) -> Result<(), String> {
         let home = self.own_home.as_ref();
         let dir = own::ensure(home.ok_or("NeoFlash has no folder on this computer.")?)?;
         let write = || {
             let mut seed = own::read(&dir)?;
-            seed[key] = value.into();
+            let mut at = &mut seed;
+            for key in path {
+                if !at.is_object() && !at.is_null() {
+                    return Err(io::Error::other("The library’s list could not be read."));
+                }
+                at = &mut at[*key];
+            }
+            *at = value;
             own::write(&dir, &seed)
         };
         write().map_err(|error: io::Error| error.to_string())
@@ -190,7 +236,14 @@ impl App {
             pair(0),
             line("Count".into()).into(),
             pair(2),
+            space().height(2).into(),
         ];
+        let pages = choices
+            .get(PAGES)
+            .map(|(label, msg)| plain(label.clone(), msg.clone(), self.focus == Some(PAGES), look));
+        all.extend(pages);
+        let about = "A notes page for each chapter, beside the book’s own.";
+        all.push(line(about.into()).size(13).into());
         all.extend(failed.map(|why| line(format!("Options not saved · {why}")).into()));
         all
     }
@@ -200,15 +253,17 @@ impl App {
         if !matches!(self.ask, Some(Ask::Options { .. })) {
             return;
         }
-        let saved = self.write_setting("writingStyle", way);
+        let saved = self.write_setting(&["writingStyle"], way.into());
         if let Some(Ask::Options {
             architect,
             failed,
             count,
+            pages,
             ..
         }) = &mut self.ask
         {
-            (*architect, *failed, *count) = (wanted, saved.err(), None);
+            (*architect, *failed) = (wanted, saved.err());
+            (*count, *pages) = (None, None);
         }
     }
 }

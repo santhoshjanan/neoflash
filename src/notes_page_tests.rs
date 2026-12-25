@@ -33,6 +33,10 @@ fn autosave(app: &mut App) {
 fn enter(app: &mut App) {
     let _ = app.update(Msg::Edit(Action::Edit(Edit::Enter)));
 }
+// The buttons, without the rows of the list.
+fn buttons(app: &App) -> Vec<String> {
+    labels(app).split_off(app.notes_rows().len())
+}
 fn drafted(app: &App) -> bool {
     app.store.as_ref().unwrap().read().unwrap().is_some()
 }
@@ -238,14 +242,14 @@ fn notes_that_cannot_be_saved_stay_open() {
     let (mut app, book) = begin(&place);
     put(&book, "notes.html", "<p>Tide</p>");
     act(&mut app, Act::Open);
-    assert_eq!(labels(&app), ["Close"]);
+    assert_eq!(buttons(&app), ["Close"]);
     type_in(&mut app, "High ");
     read_only(&book.join("notes.html"), true);
     press(&mut app, Named::Escape);
     let why = "Notes not saved · notes.html is read-only.";
     assert!(app.screen == Screen::Notes && shows(&app, why));
     assert!(app.typing(), "the caret is still on the page");
-    assert_eq!(labels(&app), ["Retry", "Close"]);
+    assert_eq!(buttons(&app), ["Retry", "Close"]);
     act(&mut app, Act::Turn(notes::Page::Chapter("c1".into())));
     assert!(desk(&app).page == notes::Page::Book && words(&app) == "High Tide");
     let _ = app.update(Msg::Shelf);
@@ -267,7 +271,7 @@ fn notes_that_cannot_be_saved_stay_open() {
     read_only(&book.join("notes.html"), false);
     act(&mut app, Act::Retry);
     assert_eq!(stored(&book), "<p>High Tide</p>");
-    assert!(shows(&app, "Saved") && labels(&app) == ["Close"]);
+    assert!(shows(&app, "Saved") && buttons(&app) == ["Close"]);
     press(&mut app, Named::Escape);
     assert!(app.screen == Screen::Page);
 }
@@ -368,7 +372,7 @@ fn notes_that_cannot_be_read_are_never_written() {
     act(&mut app, Act::Open);
     assert!(app.screen == Screen::Notes && shows(&app, "These notes cannot be read."));
     assert!(!shows(&app, "Notes for the whole book") && !app.may_write());
-    assert_eq!(labels(&app), ["Retry", "Close"]);
+    assert_eq!(buttons(&app), ["Retry", "Close"]);
     type_in(&mut app, "x");
     let _ = app.update(Msg::Style(Style::Bold));
     let _ = app.update(Msg::Save);
@@ -424,7 +428,10 @@ fn the_menu_offers_only_what_works_in_notes() {
         menu(&app, Menu::Format),
         ["&Bold", "&Italic", "&Typography…"]
     );
-    assert_eq!(menu(&app, Menu::View), ["Page: &Paper", "Page: &Night"]);
+    assert_eq!(
+        menu(&app, Menu::View),
+        ["Notes &list", "Page: &Paper", "Page: &Night"]
+    );
     assert_eq!(
         menu(&app, Menu::Help),
         ["&Keyboard shortcuts", "&About NeoFlash"]
@@ -507,16 +514,18 @@ fn keys_reach_the_buttons_and_controls_hide_while_typing() {
     assert!(app.quiet(), "the menu bar hides as in the story");
     press(&mut app, Named::F6);
     assert!(!app.typing() && !app.quiet() && app.focus == Some(0));
+    press(&mut app, Named::Tab);
     // The page is not typed on from there, and Tab goes round.
     let letter = Key::Character("x".into());
     let _ = app.update(Msg::Key(letter, Modifiers::empty(), false));
-    press(&mut app, Named::Tab);
+    press(&mut app, Named::ArrowDown);
     press(&mut app, Named::ArrowUp);
     press(&mut app, Named::PageDown);
-    assert_eq!((app.focus, &words(&app)[..]), (Some(0), "Tide"));
+    assert_eq!((app.focus, &words(&app)[..]), (Some(1), "Tide"));
     press(&mut app, Named::F6);
     assert!(app.typing());
     press(&mut app, Named::F6);
+    press(&mut app, Named::Tab);
     let key = Key::Named(Named::Enter);
     let _ = app.update(Msg::Key(key, Modifiers::empty(), false));
     assert!(app.screen == Screen::Page && !app.typing(), "its Enter");

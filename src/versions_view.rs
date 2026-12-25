@@ -143,8 +143,8 @@ impl App {
             })
             .into()
     }
-    // A row that can be chosen. The one that is shown is shaded, and has a ring
-    // while the keys go to its list.
+    // A row that can be chosen. The one that is shown is shaded, and the one that has
+    // the keys has a ring.
     pub fn old_row<'a>(
         &self,
         inside: Element<'a, Msg>,
@@ -154,7 +154,7 @@ impl App {
         msg: Msg,
     ) -> Element<'a, Msg> {
         let colours = self.paint();
-        let ring = now && keys && self.ask.is_none();
+        let ring = keys && self.ask.is_none();
         button(inside)
             .width(Fill)
             .height(height)
@@ -197,7 +197,7 @@ impl App {
                 colours.ink
             });
             let inside = column![time, soft(why.into()), soft(what)].spacing(1);
-            let keys = past.zone == Zone::Snapshots;
+            let keys = at == past.at && past.zone == Zone::Snapshots;
             let msg = Msg::Versions(Act::Show(at));
             rows.push(self.old_row(inside.into(), SNAPSHOT, at == past.at, keys, msg));
         }
@@ -226,7 +226,7 @@ impl App {
             let differs = old.fate != Fate::Same;
             let fate = if differs { colours.ink } else { colours.soft };
             let inside = column![line(&old.label, 15., ink), line(old.fate.name(), 13., fate)];
-            let keys = past.zone == Zone::Chapters;
+            let keys = now && past.zone == Zone::Chapters;
             let msg = Msg::Versions(Act::Chapter(at));
             self.old_row(inside.into(), CHAPTER, now, keys, msg)
         });

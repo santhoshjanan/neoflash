@@ -256,6 +256,9 @@ impl App {
                     keep.checked = Some(self.prefs.pinned);
                     all.push(keep);
                 }
+                if notes {
+                    all.push(item("Notes &list", "F6", Msg::Notes(notes_page::Act::List)));
+                }
                 for (label, night) in [("Page: &Paper", false), ("Page: &Night", true)] {
                     let mut choice = item(label, "", Msg::Night(night));
                     choice.checked = Some(self.prefs.night == night);

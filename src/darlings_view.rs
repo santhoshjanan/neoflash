@@ -113,7 +113,8 @@ impl App {
             ]
             .spacing(1);
             let msg = Msg::Darling(Act::Show(at));
-            self.old_row(inside.into(), DARLING, now, page.zone == Zone::List, msg)
+            let keys = now && page.zone == Zone::List;
+            self.old_row(inside.into(), DARLING, now, keys, msg)
         });
         self.titled("Darlings", "old-darlings", rows.collect())
     }
@@ -124,7 +125,8 @@ impl App {
             let ink = if now { colours.accent } else { colours.ink };
             let inside = cut_line(name.clone(), 15., ink);
             let msg = Msg::Darling(Act::Chapter(at));
-            self.old_row(inside, CHAPTER, now, page.zone == Zone::List, msg)
+            let keys = now && page.zone == Zone::List;
+            self.old_row(inside, CHAPTER, now, keys, msg)
         });
         self.titled("Chapters", "old-chapters", rows.collect())
     }
