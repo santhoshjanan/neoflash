@@ -281,6 +281,8 @@ impl App {
         }
         if !self.dirty {
             self.enter_shelf();
+            // A recovered draft came before it.
+            self.welcome();
         }
         Ok(())
     }

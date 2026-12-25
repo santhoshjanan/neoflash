@@ -233,3 +233,71 @@ fn a_skip_that_fails_offers_retry_and_stray_messages_do_nothing() {
     let _ = app.update(Msg::SetupDone);
     assert!(app.ask.is_some() && app.book.is_none());
 }
+
+// A draft of a book whose folder has been removed, as NeoFlash writes it.
+fn left_over(desk: &Desk, id: &str, html: &str) {
+    let store = recovery::Recovery::acquire(&desk.settings()).unwrap();
+    store
+        .write(&Draft::Chapter {
+            copy: library(desk),
+            folder: "book-gone".into(),
+            id: id.into(),
+            before: String::new(),
+            html: html.into(),
+            line: 0,
+            column: 0,
+        })
+        .unwrap();
+}
+#[test]
+fn a_blank_draft_of_a_removed_book_does_not_hide_setup() {
+    for id in ["", "c1"] {
+        for html in ["<p> </p>", "<p><br></p>", "<p> </p><p>\u{a0}</p>"] {
+            let desk = Desk::new();
+            left_over(&desk, id, html);
+            let app = started(&desk);
+            assert!(!app.dirty && app.screen == Screen::Shelf, "{html}");
+            assert!(matches!(app.ask, Some(Ask::Setup { .. })), "{html}");
+            assert!(!desk.settings().join("draft.nf").exists());
+        }
+    }
+    // The same for a blank page that never had a book.
+    let desk = Desk::new();
+    let store = recovery::Recovery::acquire(&desk.settings()).unwrap();
+    let (text, line, column) = (" \n ".into(), 0, 0);
+    store.write(&Draft::Text { text, line, column }).unwrap();
+    drop(store);
+    assert!(matches!(started(&desk).ask, Some(Ask::Setup { .. })));
+}
+#[test]
+fn setup_follows_a_recovered_draft_with_words() {
+    let desk = Desk::new();
+    left_over(&desk, "c1", "<p>മഴ</p>");
+    let mut app = started(&desk);
+    assert!(app.dirty && app.ask.is_none() && app.editor.text() == "മഴ");
+    let _ = app.update(Msg::Shelf);
+    assert!(matches!(app.ask, Some(Ask::Leave)));
+    // Nothing is given up when no file is chosen.
+    app.leave(|_| None).unwrap();
+    assert!(app.dirty && app.ask.is_none());
+    let file = desk.root.path().join("kept.txt");
+    app.leave(|_| Some(file.clone())).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "മഴ");
+    assert!(matches!(app.ask, Some(Ask::Setup { .. })));
+}
+#[test]
+fn a_blank_page_is_left_without_a_question() {
+    let desk = Desk::new();
+    let mut app = desk.launch();
+    let _ = app.update(Msg::New);
+    type_in(&mut app, "  \n ");
+    assert!(!app.dirty);
+    let _ = app.update(Msg::Shelf);
+    assert!(app.screen == Screen::Shelf && app.ask.is_none());
+    // A file whose words were all taken out has changed.
+    let path = desk.file("one.txt", "one");
+    crate::shelf::tests::open(&mut app, &path);
+    let _ = app.update(Msg::SelectAll);
+    type_in(&mut app, " ");
+    assert!(app.dirty);
+}

@@ -107,13 +107,17 @@ impl App {
         book.set_unit(self.unit);
         Ok(book)
     }
+    // A page without a word that belongs to no book and no file.
+    pub fn is_blank(&self) -> bool {
+        self.book.is_none() && self.doc.path.is_none() && self.editor.text().trim_start().is_empty()
+    }
     pub fn modified(&self) -> bool {
         let html = self.editor.chapter().map(Chapter::html);
         match (&self.book, html) {
-            _ if self.lost.is_some() => true,
+            _ if self.lost.is_some() => !self.is_blank(),
             (Some(open), Some(html)) => html != open.saved,
             (Some(_), None) => false,
-            (None, _) => self.editor.text() != self.doc.text,
+            (None, _) => self.editor.text() != self.doc.text && !self.is_blank(),
         }
     }
     // Everything needed to bring back what is on the page.

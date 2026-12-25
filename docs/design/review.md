@@ -781,3 +781,21 @@ The 30-day chart and table, sprints, counting words or characters, and goal bars
 **Known limits** In a window of 780 × 480 the Bookshelf opens scrolled to the book, so the message about a sprint that ended by leaving is out of view. Undo and redo of a step from before a change of Count can leave today a little different.
 
 **Not tried by hand** The running program on Linux, macOS, midnight during a sprint, a failed save of Count, a real Malayalam keyboard, 150% scaling, a screen reader, and opening the library in the NEO app itself.
+
+## Faults reported in 0.13.0 · 24 December 2026
+
+The writer removed the `NeoFlash` books folder to see setup again. NeoFlash opened on a blank page instead. Leaving it asked to save the draft, Save As went behind the window, and NeoFlash could not be closed. All of it was repeated in the built program before the repair.
+
+| Fault | Cause | Repair |
+|---|---|---|
+| A blank page in place of setup | Recovery comes before setup, and a page of one space from a removed book counted as unsaved work. Before Task 42, a new book made after a blank one could write such a draft. It then came back at every start. | A page without a word that belongs to no book and no file is not kept, not recovered and not asked about. A draft with words is still recovered, and setup follows once it is saved. |
+| Save As behind NeoFlash, its message out of reach, and no way to close | None of the system windows had an owner. NeoFlash does not answer while one is open. | `src/dialog.rs` makes them all and gives them NeoFlash's window as owner, so they stay in front of it. |
+| "Choose a new filename" when the folder was the problem | One text for every failed save. | The message now says whether the name is taken or the folder cannot be written in. |
+
+**Build** `neoflash.exe` is 5,393,408 bytes. SHA-256 `7A837AE2F27EE224DEA16E2A8201A36A29C4FA0A6ADAC568D6D031DF1577DD93`. It is still 0.13.0, and replaces the one above.
+
+**Automated** On Windows 432 tests pass, with 93.27% of lines. In Ubuntu 423 pass, and Clippy reports nothing on either. In Ubuntu 2 of 40 repeated runs failed with "Recovery is busy", and none of 40 without the one test that starts a second process, so this is a fault of the tests.
+
+**In the built program** With a blank draft of a removed book, setup came first. With a draft of words, Save As belonged to NeoFlash. Saving in Documents, which Windows protects here, showed Windows' message in front of Save As, and nothing was written. After OK another folder could be chosen, the words were saved, setup followed, and NeoFlash closed.
+
+**Known limits** In a protected folder, Windows' own message says only "File not found. Check the file name and try again." On Linux the owner is not set, and this was not tried there.

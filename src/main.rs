@@ -4,6 +4,7 @@ mod chapters;
 mod chart;
 mod clock;
 use clock::Now;
+mod dialog;
 mod document;
 mod editor;
 mod history;
@@ -46,7 +47,7 @@ use iced::{Background, Color, Element, Fill, Font, Task, Theme, color, keyboard,
 use library::{BookId, Library};
 use markup::Style;
 use recovery::{Draft, Recovery};
-use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
+use rfd::{MessageButtons, MessageDialogResult};
 use session::Spot;
 use shelf::{Ask, Screen};
 use std::{
@@ -455,7 +456,7 @@ impl App {
                 .map_err(|error| io::Error::other(error.to_string()))
                 .and_then(|dir| Self::resume_in(dir, import::home().ok()))
                 .unwrap_or_else(|error| {
-                    MessageDialog::new()
+                    dialog::message()
                         .set_title("Recovery unavailable")
                         .set_description(format!("{error}\nSave manually in this window."))
                         .show();
@@ -494,13 +495,15 @@ impl App {
         app.load_list(dir);
         app.prefs = theme::read(dir);
         if let Some(draft) = store.read()? {
-            app.dirty = app.recover(draft);
+            // A blank page of a book that is gone holds nothing to bring back.
+            app.dirty = app.recover(draft) && !app.is_blank();
             if app.dirty {
                 app.notice = Some("Recovered draft");
             } else {
                 // The words are in the book. A copy that stays is checked again next time.
                 let _ = store.clear();
                 app.book = None;
+                app.lost = None;
                 app.editor = Editor::default();
             }
         }
@@ -641,7 +644,7 @@ impl App {
         protected
     }
     fn confirm_discard() -> bool {
-        MessageDialog::new()
+        dialog::message()
             .set_title("Unsaved changes")
             .set_description(
                 "Discard changes to this draft? Choose No to keep editing and save first.",
@@ -843,9 +846,9 @@ impl App {
                     self.file(msg.clone(), Self::pick)
                 };
                 if let Err(e) = result {
-                    MessageDialog::new()
+                    dialog::message()
                         .set_title("Draft unchanged")
-                        .set_description(format!("{e}\n\nFor Save As, choose a new filename."))
+                        .set_description(dialog::not_saved(&e))
                         .show();
                 }
             }
@@ -916,6 +919,8 @@ impl App {
             Msg::Opened(id) => {
                 self.window = Some(id);
                 self.shown_menu = None;
+                let own = window::run(id, dialog::own).discard();
+                return Task::batch([own, self.settle()]);
             }
             Msg::Chosen(ref id) => return self.choose(id, confirm),
             Msg::Bar(menu) => {
@@ -1078,7 +1083,7 @@ impl App {
         self.settle()
     }
     fn pick(open: bool) -> Option<std::path::PathBuf> {
-        let dialog = FileDialog::new().add_filter("UTF-8 text", &["txt"]);
+        let dialog = dialog::files().add_filter("UTF-8 text", &["txt"]);
         if open {
             dialog.pick_file()
         } else {
@@ -1086,7 +1091,7 @@ impl App {
         }
     }
     fn pick_folder() -> Option<PathBuf> {
-        FileDialog::new().pick_folder()
+        dialog::files().pick_folder()
     }
     // The Bookshelf is dark already and keeps its own colours.
     fn theme(&self) -> Theme {
