@@ -751,3 +751,33 @@ Words written today, a daily goal, a book goal and the end of a day, built as 0.
 **Fixed on the way** Changing only the day's end also wrote a daily goal of 0 into the library.
 
 **Not tried by hand** `Ctrl+,` and `Ctrl+X` as keys, a failed save of a goal, a click outside the window, midnight passing while NeoFlash is open, a daylight saving change, Night, a real Malayalam keyboard while the counter changes, 150% scaling, a screen reader, opening the library in the NEO app itself, macOS, and the running program on Linux.
+
+## N5 Build 2 native results · 24 December 2026
+
+The 30-day chart and table, sprints, counting words or characters, and goal bars on the Bookshelf, built as 0.13.0. The writer has not tried it yet. Not released.
+
+**Build** `neoflash.exe` is 5,387,776 bytes, 84,992 more than 0.12.0. SHA-256 `EEAF9AEDADF51C425F2C1B9B505ACBAB4212E57FFB08B716BB8412A9EC996EEB`. The Linux program is 10,802,880 bytes. With a book of 10,900 words open, the Windows program uses 47 MB, and 0.12.0 uses 47 to 50 MB with the same book. On the Bookshelf at start it uses 24 to 25 MB. No dependency was added.
+
+**Automated** On Windows 427 tests pass, and one more runs only for acceptance. Lines: 93.30% overall. In Ubuntu 420 tests pass. Clippy reports nothing on either. One Ubuntu run during Task 44 failed in one test that opens the recovery folder again; the 12 runs after it and the final run passed.
+
+**Long chapter** Measured by a temporary test, without drawing, in a chapter of about 21,000 English and Malayalam words: 400 keys, three runs each, in turn with 0.12.0. Typing takes 1.7 ms a key in both, and at worst 2.8 ms in both.
+
+**By keys on Windows** The built program, with a disposable home folder and a month of made-up days. Keys were posted to its window.
+
+| Step | Result |
+|---|---|
+| Two words, then Goals…, and two days back | Pass. "41 today", and "410 words · 10,516 total · Tue, Dec 22". |
+| Show as a table, and one row down | Pass. Yesterday was marked in the table and the chart. |
+| A sprint of 50, started with Enter | Pass. "5 / 50 sprint" stayed visible while typing. |
+| Its end | Pass. "Sprint finished: 50 words in less than a minute." |
+| A second sprint, left for the Bookshelf | Pass. "Your sprint in road ended: 2 words in less than a minute." The bar was at 73%. |
+| Options, Characters, then Cancel | Pass. Words stayed chosen. |
+| Characters again, and accepted, then two more words | Pass. 98 words today became 391 characters, then 400. |
+| Stop and start again | Pass. The book opened at its place, with "400 / 500 today" and 43,555 characters. |
+| The Bookshelf | Pass. "100% of book goal", because 15,000 is now a goal in characters. |
+| NEO's own code reading the library | Pass. It read the book, changed nothing, and kept 21 days, one with its unit. |
+| Night at 780 × 480: chart, sprint and Bookshelf | Pass. The sprint row scrolled into view. |
+
+**Known limits** In a window of 780 × 480 the Bookshelf opens scrolled to the book, so the message about a sprint that ended by leaving is out of view. Undo and redo of a step from before a change of Count can leave today a little different.
+
+**Not tried by hand** The running program on Linux, macOS, midnight during a sprint, a failed save of Count, a real Malayalam keyboard, 150% scaling, a screen reader, and opening the library in the NEO app itself.

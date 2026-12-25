@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026. Approved by the writer on the same day, with its five recommended choices and the new labels. Build 1 (Tasks 34–40) is built and approved. The steps of [Build 2](#build-2--sprints-and-history-0130) are approved too.
+**Status** Written on 24 December 2026. Approved by the writer on the same day, with its five recommended choices and the new labels. Build 1 (Tasks 34–40) is built and approved. The steps of [Build 2](#build-2--sprints-and-history-0130) are approved too, and Tasks 41–45 are built as 0.13.0, which the writer has not yet tried.
 
 **Goal:** A writer sees how much they wrote today, sets a daily goal and a book goal, runs a sprint, and looks back over 30 days.
 
@@ -387,11 +387,13 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
 
 ### Task 45: Accept and record 0.13.0
 
-- [ ] Set the version. Run `./check.ps1`, and the tests and Clippy in Ubuntu.
-- [ ] By keys, with a disposable home: write on a book with a made-up month of days, walk the chart, open the table, run a sprint to its end and end one by leaving, change Count and Cancel, change it and go on writing, restart, see the bar on the Bookshelf, and read the library with NEO's own code.
-- [ ] Repeat the chart and the sprint in a window of 780 × 480, and in Night.
-- [ ] Time typing in a chapter of 20,000 words against 0.12.0. Record size and memory.
-- [ ] Record the results in [review](../../design/review.md), and update parity, terminology, README and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+- [x] Set the version. Run `./check.ps1`, and the tests and Clippy in Ubuntu.
+- [x] By keys, with a disposable home: write on a book with a made-up month of days, walk the chart, open the table, run a sprint to its end and end one by leaving, change Count and Cancel, change it and go on writing, restart, see the bar on the Bookshelf, and read the library with NEO's own code.
+- [x] Repeat the chart and the sprint in a window of 780 × 480, and in Night.
+- [x] Time typing in a chapter of 20,000 words against 0.12.0. Record size and memory.
+- [x] Record the results in [review](../../design/review.md), and update parity, terminology, README and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+
+**Result, 2026-12-24.** 0.13.0 is built and recorded in [the N5 Build 2 results](../../design/review.md#n5-build-2-native-results--24-december-2026). It waits for the writer to try it. It is not pushed and not released.
 
 ## Not in N5
 

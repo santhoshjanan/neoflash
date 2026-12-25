@@ -24,6 +24,13 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book, or **Try bilingual sample** to create a disposable draft. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Goals and sprints in 0.13.0, not released yet
+
+- **Goals…** opens on a chart of the last 30 days: what you wrote each day, and the total. The arrow keys move by day, and **Show as a table** gives the same as numbers.
+- A sprint counts toward a target of its own, 500 words at first. Start it in **Goals…**. The footer shows it while you type and says when you reach the target. Leaving the book ends it.
+- File, then **Options…**, has **Count**: words or characters. Characters are counted as NEO counts them, without spaces. Past days keep the unit they were counted in.
+- A book with a goal has a thin bar on its cover that shows how far it is.
+
 ## Progress in 0.12.0, not released yet
 
 - The footer counts the words you write today. It hides while you type.
