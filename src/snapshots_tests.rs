@@ -19,7 +19,7 @@ fn take_at(book: &TempDir, now: &Version, kind: Kind, wall: i64) -> Taken {
 }
 fn new(taken: Taken) -> Snapshot {
     match taken {
-        Taken::New(snapshot) => snapshot,
+        Taken::New(snapshot) | Taken::First(snapshot) => snapshot,
         other => panic!("{other:?}"),
     }
 }
@@ -254,4 +254,37 @@ fn a_damaged_list_does_not_stop_the_next_snapshot() {
     let next = new(take_at(&book, &now, Kind::Kept, NOON));
     assert!(next.at >= NOON - 678 + 1000 && next.changed == 1);
     assert_eq!(newest(&book), now);
+}
+// NEO knows nothing of the names that NeoFlash writes down, and NEO's snapshots
+// have none.
+#[test]
+fn chapters_are_found_with_and_without_the_names_written_down() {
+    let book = tempdir().unwrap();
+    let mut now = version(&[("c1", "<p>One</p>"), ("c2", "<p>Two</p>")]);
+    let mut taken = Vec::new();
+    for (n, word) in ["Three", "Four", "Five"].iter().enumerate() {
+        now.texts.insert("c2".into(), format!("<p>{word}</p>"));
+        let at = NOON + 10_000 * n as i64;
+        taken.push((new(take_at(&book, &now, Kind::Kept, at)), now.clone()));
+    }
+    let root = book.path().join("snapshots");
+    let inside = read_list(book.path(), &taken[2].0.name).unwrap();
+    assert_eq!(inside["holders"]["c1"], taken[0].0.name[..]);
+    assert_eq!(inside["holders"]["c2"], taken[2].0.name[..]);
+    // As NEO tidies up: the first goes, and hands its chapter on.
+    let (first, second) = (root.join(&taken[0].0.name), root.join(&taken[1].0.name));
+    fs::rename(first.join("c1.html"), second.join("c1.html")).unwrap();
+    fs::remove_dir_all(first).unwrap();
+    let all = list(book.path()).unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(read(book.path(), &all, 0).unwrap(), taken[1].1);
+    assert_eq!(read(book.path(), &all, 1).unwrap(), taken[2].1);
+    // As NEO writes them, and with a name that leads out of the folder.
+    for holders in [Value::Null, json!({"c1": "../../elsewhere", "c2": 5})] {
+        let mut list_file = inside.clone();
+        list_file["holders"] = holders;
+        let file = root.join(&taken[2].0.name).join(LIST);
+        fs::write(file, list_file.to_string()).unwrap();
+        assert_eq!(read(book.path(), &all, 1).unwrap(), taken[2].1);
+    }
 }

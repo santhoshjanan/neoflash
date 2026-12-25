@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 const LIST: &str = "snapshot.json";
@@ -50,7 +50,6 @@ pub struct Snapshot {
     pub kind: Option<Kind>,
     pub changed: usize,
     pub words: usize,
-    files: BTreeSet<String>,
 }
 // A whole book at one time.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -65,6 +64,8 @@ pub struct Version {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Taken {
     New(Snapshot),
+    // The same, and the book had none before.
+    First(Snapshot),
     // The last one still holds the book as it is.
     Same(Snapshot),
     // There is nothing to keep yet.
@@ -147,7 +148,6 @@ fn parse(name: &str) -> Option<Snapshot> {
         kind: Kind::read(kind),
         changed: changed.parse().ok()?,
         words: words.parse().ok()?,
-        files: BTreeSet::new(),
     })
 }
 fn read_list(book: &Path, snapshot: &str) -> io::Result<Value> {
@@ -160,8 +160,13 @@ fn read_list(book: &Path, snapshot: &str) -> io::Result<Value> {
         Err(io::Error::other("Its list of chapters is damaged."))
     }
 }
-// Oldest first. One that is still being written is left out.
-pub fn list(book: &Path) -> io::Result<Vec<Snapshot>> {
+fn finished(book: &Path, snapshot: &Snapshot) -> bool {
+    let folder = book.join("snapshots").join(&snapshot.name);
+    folder.join(LIST).is_file()
+}
+// By their names alone, oldest first, also those that are not finished. There can
+// be thousands, so their folders are only opened when there is a need.
+fn names(book: &Path) -> io::Result<Vec<Snapshot>> {
     let folders = match fs::read_dir(book.join("snapshots")) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         folders => folders?,
@@ -169,18 +174,10 @@ pub fn list(book: &Path) -> io::Result<Vec<Snapshot>> {
     let mut all = Vec::new();
     for folder in folders {
         let folder = folder?;
-        let Some(mut snapshot) = folder.file_name().to_str().and_then(parse) else {
-            continue;
-        };
-        if !folder.file_type()?.is_dir() {
-            continue;
-        }
-        for file in fs::read_dir(folder.path())? {
-            if let Ok(name) = file?.file_name().into_string() {
-                snapshot.files.insert(name);
-            }
-        }
-        if snapshot.files.contains(LIST) {
+        let snapshot = folder.file_name().to_str().and_then(parse);
+        if let Some(snapshot) = snapshot
+            && folder.file_type()?.is_dir()
+        {
             all.push(snapshot);
         }
     }
@@ -199,20 +196,70 @@ pub fn list(book: &Path) -> io::Result<Vec<Snapshot>> {
     all.sort_by(|a, b| (a.at, &a.name).cmp(&(b.at, &b.name)));
     Ok(all)
 }
-// The newest one, at this place or before it, that has this chapter's words.
-fn holder<'a>(all: &'a [Snapshot], at: usize, id: &str) -> Option<&'a Snapshot> {
-    let file = format!("{id}.html");
-    all[..=at].iter().rev().find(|s| s.files.contains(&file))
+// Oldest first. One that is still being written is left out.
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
+pub fn list(book: &Path) -> io::Result<Vec<Snapshot>> {
+    let mut all = names(book)?;
+    all.retain(|snapshot| finished(book, snapshot));
+    Ok(all)
 }
+// Whether one was taken on this day of the writer's clock.
+pub fn taken_on(book: &Path, day: i64) -> io::Result<bool> {
+    let all = names(book)?;
+    let mut that_day = all.iter().rev().filter(|s| clock::local(s.at).0 == day);
+    Ok(that_day.any(|snapshot| finished(book, snapshot)))
+}
+// Finds the folder that has a chapter's words: the newest one at or before a
+// snapshot. A snapshot of NeoFlash says which that is. For NEO's own, the folders
+// are looked through, each at most once.
+struct Holders<'a> {
+    root: PathBuf,
+    all: &'a [Snapshot],
+    known: Value,
+    folders: BTreeMap<usize, BTreeSet<String>>,
+}
+impl<'a> Holders<'a> {
+    fn new(book: &Path, all: &'a [Snapshot], list: &Value) -> Self {
+        Self {
+            root: book.join("snapshots"),
+            all,
+            known: list["holders"].clone(),
+            folders: BTreeMap::new(),
+        }
+    }
+    fn find(&mut self, id: &str) -> Option<String> {
+        let file = format!("{id}.html");
+        // NEO may have removed that folder since, after moving its chapters on.
+        let known = self.known[id].as_str().filter(|name| parse(name).is_some());
+        if let Some(name) = known.filter(|name| self.root.join(name).join(&file).is_file()) {
+            return Some(name.to_owned());
+        }
+        let all = self.all;
+        let found = (0..all.len()).rev().find(|at| {
+            let inside = self.folders.entry(*at).or_insert_with(|| {
+                let files = fs::read_dir(self.root.join(&all[*at].name));
+                let files = files.into_iter().flatten().flatten();
+                files
+                    .filter_map(|f| f.file_name().into_string().ok())
+                    .collect()
+            });
+            inside.contains(LIST) && inside.contains(&file)
+        });
+        found.map(|at| all[at].name.clone())
+    }
+}
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
 fn map(value: &Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 // The book as it was. What is missing is an error, never an empty chapter.
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
 pub fn read(book: &Path, all: &[Snapshot], at: usize) -> io::Result<Version> {
     let snapshot = all
         .get(at)
         .ok_or_else(|| io::Error::other("It is no longer there."))?;
     let list = read_list(book, &snapshot.name)?;
+    let mut holders = Holders::new(book, &all[..=at], &list);
     let mut texts = BTreeMap::new();
     let order = neo::strings(&list["chapterOrder"]);
     for id in &order {
@@ -220,8 +267,8 @@ pub fn read(book: &Path, all: &[Snapshot], at: usize) -> io::Result<Version> {
         if !neo::inside(id) {
             return Err(missing());
         }
-        let from = holder(all, at, id).ok_or_else(missing)?;
-        let folder = book.join("snapshots").join(&from.name);
+        let from = holders.find(id).ok_or_else(missing)?;
+        let folder = book.join("snapshots").join(from);
         let file = folder.join(format!("{id}.html"));
         import::is_here(&file)?;
         texts.insert(id.clone(), fs::read_to_string(file)?);
@@ -243,7 +290,9 @@ pub fn take(
     wall: i64,
     at: Watch<'_>,
 ) -> io::Result<Taken> {
-    let all = list(book)?;
+    let mut all = names(book)?;
+    let done = all.iter().rposition(|snapshot| finished(book, snapshot));
+    all.truncate(done.map_or(0, |at| at + 1));
     let last = all.last();
     let known = last.and_then(|last| read_list(book, &last.name).ok());
     // The order holds even when the computer's clock goes back.
@@ -256,6 +305,8 @@ pub fn take(
     });
     let time = wall.max(after);
     let known = known.unwrap_or(Value::Null);
+    let mut holders = Holders::new(book, &all, &known);
+    let mut kept = Map::new();
     let (mut hashes, mut words) = (Map::new(), Map::new());
     let (mut changed, mut total) = (Vec::new(), 0);
     for id in &now.order {
@@ -267,8 +318,11 @@ pub fn take(
         let number = count(&crate::chapters::counted(text), Unit::Words);
         total += number;
         let same = known["hashes"][id] == print[..];
-        if !same || holder(&all, all.len() - 1, id).is_none() {
-            changed.push(id.clone());
+        match same.then(|| holders.find(id)).flatten() {
+            Some(name) => {
+                kept.insert(id.clone(), name.into());
+            }
+            None => changed.push(id.clone()),
         }
         hashes.insert(id.clone(), print.into());
         words.insert(id.clone(), number.into());
@@ -295,11 +349,14 @@ pub fn take(
     }
     let folder = root.join(&name);
     fs::create_dir(&folder)?;
+    for id in &changed {
+        kept.insert(id.clone(), name.clone().into());
+    }
     let inside = json!({
         "v": 1, "at": iso(time), "kind": kind.letter().to_string(), "title": title,
         "chapterOrder": now.order, "chapterTitles": now.titles, "chapterKinds": now.kinds,
         "chapterNotes": now.summaries, "hashes": hashes, "words": words,
-        "changed": changed, "total": total,
+        "changed": changed, "total": total, "holders": kept,
     });
     let mut keep = || -> io::Result<()> {
         for id in &changed {
@@ -313,16 +370,18 @@ pub fn take(
         let _ = fs::remove_dir_all(&folder);
         return Err(error);
     }
-    let mut files: BTreeSet<_> = changed.iter().map(|id| format!("{id}.html")).collect();
-    files.insert(LIST.into());
-    Ok(Taken::New(Snapshot {
+    let new = Snapshot {
         name,
         at: time,
         kind: Some(kind),
         changed: changed.len(),
         words: total,
-        files,
-    }))
+    };
+    Ok(if last.is_some() {
+        Taken::New(new)
+    } else {
+        Taken::First(new)
+    })
 }
 #[cfg(test)]
 #[path = "snapshots_tests.rs"]

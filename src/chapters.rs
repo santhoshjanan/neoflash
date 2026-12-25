@@ -858,16 +858,18 @@ impl Book {
         }
         Ok(now)
     }
-    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+    pub fn snapshot_on(&self, day: i64) -> io::Result<bool> {
+        snapshots::taken_on(&self.dir, day)
+    }
+    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
     pub fn snapshots(&self) -> io::Result<Vec<snapshots::Snapshot>> {
         snapshots::list(&self.dir)
     }
-    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 48"))]
     pub fn earlier(&self, all: &[snapshots::Snapshot], at: usize) -> io::Result<Version> {
         snapshots::read(&self.dir, all, at)
     }
     // Keeps the book as its files are now.
-    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
     pub fn snapshot(&self, kind: Kind, wall: i64) -> io::Result<Taken> {
         self.snapshot_with(kind, wall, &mut |_| Ok(()))
     }

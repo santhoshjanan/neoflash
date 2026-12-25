@@ -115,10 +115,24 @@ Three small differences from the plan. `take` also has `Taken::Empty`, for an au
 - If the `Day` snapshot fails, the save goes on, nothing is said, and it is tried again at the next save.
 - An empty new book takes no `Day` snapshot.
 
-- [ ] Failing tests: `ctrl_s_saves_then_takes_a_snapshot`, `ctrl_s_with_a_failed_save_takes_none`, `ctrl_s_without_a_change_says_so`, `a_failed_snapshot_is_said_and_the_words_are_saved`, `the_first_change_of_a_day_keeps_how_the_day_began` (its text is the one before the change), `the_second_change_takes_no_other`, `midnight_begins_a_new_day`, `a_text_file_only_saves`, `the_menu_names_what_save_does`.
-- [ ] Implement.
-- [ ] Measure Ctrl+S and the first save of a day on a made-up book of 60 chapters and 100,000 words. If either takes more than 100 ms, move the writing off the window's thread with `Task::perform` and keep the order of snapshots. Record the figures.
-- [ ] Run the checks on both systems, tick, commit.
+- [x] Failing tests: `ctrl_s_saves_then_takes_a_snapshot`, `ctrl_s_with_a_failed_save_takes_none`, `ctrl_s_without_a_change_says_so`, `a_failed_snapshot_is_said_and_the_words_are_saved`, `the_first_change_of_a_day_keeps_how_the_day_began` (its text is the one before the change), `the_second_change_takes_no_other`, `midnight_begins_a_new_day`, `a_text_file_only_saves`, `the_menu_names_what_save_does`.
+- [x] Implement.
+- [x] Measure Ctrl+S and the first save of a day on a made-up book of 60 chapters and 100,000 words. If either takes more than 100 ms, move the writing off the window's thread with `Task::perform` and keep the order of snapshots. Record the figures.
+- [x] Run the checks on both systems, tick, commit.
+
+**Result, 24 December 2026.** Ctrl+S takes a snapshot, and the first change of a day keeps how the day began. 463 tests pass on Windows and 453 on Ubuntu. Ten failed with the two new functions switched off.
+
+Measured on Windows with 60 chapters and 106,800 words, in the window's thread:
+
+| Snapshots already there | First save of a day | Later save | Ctrl+S |
+|---|---|---|---|
+| None | 78 ms | 5 ms | 16 ms |
+| 400 | 25 ms | 7 ms | 20 ms |
+| 1,500 | 21 ms | 5 ms | 19 ms |
+
+At first Ctrl+S opened every snapshot's folder and took 334 ms with 1,500 of them. So `snapshot.json` now also has `holders`, which names the folder that has each chapter's words. NEO ignores it. Where it is missing or no longer true, the folders are looked through as before. Everything stays below 100 ms, so nothing was moved off the window's thread.
+
+As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot. Ctrl+S on the title page takes one too. If only the title or the order changed, it says "no chapters changed".
 
 ### Task 48: The list and an earlier version
 

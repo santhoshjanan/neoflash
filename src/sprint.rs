@@ -120,7 +120,7 @@ impl App {
         }
     }
 
-    fn say(&mut self, words: String) {
+    pub fn say(&mut self, words: String) {
         self.said = Some(words);
         self.said_until = Some((self.instant)() + SAID);
     }

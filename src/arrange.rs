@@ -210,6 +210,7 @@ impl App {
         self.make_step(vec![(new, None, Some(page))], edit, from, to, false)
     }
     pub fn apply_step(&mut self, step: &Step) -> bool {
+        self.keep_morning();
         let Some(open) = &mut self.book else {
             return false;
         };

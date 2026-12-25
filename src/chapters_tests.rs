@@ -858,7 +858,7 @@ fn a_snapshot_keeps_the_whole_book() {
     let mut book = salt(&copy);
     let before = listing(&copy);
     let taken = book.snapshot(Kind::Kept, 1_798_114_445_678).unwrap();
-    assert!(matches!(taken, Taken::New(_)));
+    assert!(matches!(taken, Taken::First(_)));
     let now = listing(&copy);
     // Nothing else in the copy changes.
     let new = changed(&before, &now);

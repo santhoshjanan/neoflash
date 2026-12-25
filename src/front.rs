@@ -59,6 +59,9 @@ impl App {
     }
     // What cannot be saved stays typed, with the reason.
     pub fn save_front(&mut self) -> bool {
+        if self.front_changed() {
+            self.keep_morning();
+        }
         let (Some(front), Some(open)) = (&mut self.front, &mut self.book) else {
             return true;
         };

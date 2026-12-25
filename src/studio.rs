@@ -25,6 +25,8 @@ pub struct OpenBook {
     pub visited: BTreeMap<String, Editor>,
     // The words of each writing day.
     pub tally: Tally,
+    // The day that a snapshot shows the beginning of.
+    pub morning: Option<i64>,
     // A goal for this book that could not be saved.
     pub unsaved_goal: Option<u64>,
 }
@@ -172,7 +174,13 @@ impl App {
         // A recovered draft is counted here at the latest.
         self.count(Change::Typed);
         let html = self.editor.chapter().map(Chapter::html);
-        let (Some(open), Some(html)) = (&mut self.book, html) else {
+        let (Some(open), Some(html)) = (&self.book, html) else {
+            return false;
+        };
+        if !open.book.holds(&open.current, &html) {
+            self.keep_morning();
+        }
+        let Some(open) = &mut self.book else {
             return false;
         };
         match open.book.save(&open.current, &html) {
@@ -240,6 +248,7 @@ impl App {
             why: Some("Reading only · This book has no chapters yet.".into()),
             visited,
             tally,
+            morning: None,
             unsaved_goal,
         });
         if let Some((id, paragraph, offset)) = place {
@@ -360,6 +369,7 @@ impl App {
                     visited: BTreeMap::new(),
                     // The words that were not saved are still to be counted.
                     tally,
+                    morning: None,
                     unsaved_goal: None,
                 });
             }

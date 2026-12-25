@@ -35,13 +35,11 @@ pub fn now() -> Now {
     }
 }
 // Milliseconds since 1970, the same everywhere.
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
 pub fn moment() -> i64 {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     now.map_or(0, |now| now.as_millis() as i64)
 }
 // The day, hour and minute that the writer's clock showed at a moment.
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
 #[cfg(windows)]
 pub fn local(at: i64) -> (i64, u8, u8) {
     use windows_sys::Win32::{
@@ -67,7 +65,6 @@ pub fn local(at: i64) -> (i64, u8, u8) {
     let day = count(time.wYear.into(), time.wMonth.into(), time.wDay.into());
     (day, time.wHour as u8, time.wMinute as u8)
 }
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
 #[cfg(unix)]
 pub fn local(at: i64) -> (i64, u8, u8) {
     let seconds = at.div_euclid(1000) as libc::time_t;
@@ -80,6 +77,11 @@ pub fn local(at: i64) -> (i64, u8, u8) {
     let (year, month) = (i64::from(time.tm_year) + 1900, i64::from(time.tm_mon) + 1);
     let day = count(year, month, time.tm_mday.into());
     (day, time.tm_hour as u8, time.tm_min as u8)
+}
+// 10:14 PM
+pub fn time((_, hour, minute): (i64, u8, u8)) -> String {
+    let half = if hour < 12 { "AM" } else { "PM" };
+    format!("{}:{minute:02} {half}", (hour + 11) % 12 + 1)
 }
 // Before the hour that ends a day, it is still the day before.
 pub fn writing_day(now: Now, ends: u8) -> i64 {

@@ -82,3 +82,14 @@ fn a_moment_is_shown_on_the_writers_clock() {
         assert_eq!((shown - at / 60_000) % 15, 0, "{at}");
     }
 }
+#[test]
+fn a_time_is_said_with_its_half_of_the_day() {
+    for (hour, minute, said) in [
+        (0, 5, "12:05 AM"),
+        (9, 40, "9:40 AM"),
+        (12, 0, "12:00 PM"),
+        (22, 14, "10:14 PM"),
+    ] {
+        assert_eq!(time((0, hour, minute)), said);
+    }
+}

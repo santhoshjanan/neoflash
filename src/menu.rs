@@ -31,7 +31,10 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     ("Escape", "Go back to the page"),
     ("Ctrl+N, Ctrl+O", "New book, open a file"),
-    ("Ctrl+S, Ctrl+Shift+S", "Save, save as"),
+    (
+        "Ctrl+S, Ctrl+Shift+S",
+        "Save, and take a snapshot of a book; save as",
+    ),
     ("Ctrl+Z, Ctrl+Y", "Undo, redo"),
     (
         "Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+A",
@@ -107,7 +110,11 @@ impl App {
                 all.push(item("&New", "Ctrl+N", Msg::New));
                 all.push(item("&Open…", "Ctrl+O", Msg::Open));
                 if writing || front {
-                    all.push(item("&Save", "Ctrl+S", Msg::Save));
+                    let label = match self.book {
+                        Some(_) => "&Save and take snapshot",
+                        None => "&Save",
+                    };
+                    all.push(item(label, "Ctrl+S", Msg::Save));
                 }
                 if writing && (self.book.is_none() || self.failed.is_some()) {
                     all.push(item("Save &as…", "Ctrl+Shift+S", Msg::SaveAs));

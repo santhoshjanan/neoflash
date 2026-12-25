@@ -25,7 +25,6 @@ mod progress;
 mod recovery;
 mod session;
 mod shelf;
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
 mod snapshots;
 mod sprint;
 mod studio;
@@ -40,6 +39,7 @@ mod front;
 mod goals;
 mod setup;
 mod setup_view;
+mod versions;
 use editor::Editor;
 use front::Front;
 use history::History;
@@ -245,6 +245,8 @@ struct App {
     history: History,
     // The local date and hour, which tests set, and the hour that ends a day.
     clock: fn() -> Now,
+    // The time in UTC, for snapshots, which tests set too.
+    moment: fn() -> i64,
     // Measures a sprint and its message. Tests set this too.
     instant: fn() -> Instant,
     // How many sprints there were, so that each has its own number.
@@ -335,6 +337,7 @@ impl Default for App {
             editor: Editor::default(),
             history: History::default(),
             clock: clock::now,
+            moment: clock::moment,
             instant: Instant::now,
             sprints: 0,
             sprint_target: 500,
@@ -671,7 +674,9 @@ impl App {
                 return Ok(());
             }
             if matches!(msg, Msg::Save) {
-                self.save_book();
+                if self.save_book() {
+                    self.keep_snapshot();
+                }
             } else if let Some(path) = choose(false) {
                 Document::default().save(&path, &self.editor.text())?;
                 let note = "Text file saved without formatting";
@@ -789,6 +794,7 @@ impl App {
             self.show_front();
         }
         if matches!(msg, Msg::Save) && self.front.is_some() {
+            self.keep_snapshot();
             return self.settle();
         }
         if matches!(msg, Msg::Close) && self.dirty && self.store.is_some() {

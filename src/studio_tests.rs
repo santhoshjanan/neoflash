@@ -86,6 +86,13 @@ fn an_imported_book_can_be_written_and_reopened() {
     // The chapter, and the day's words in the list, with its spare.
     let mut names: Vec<_> = names.into_iter().map(|(name, _)| name).collect();
     names.sort();
+    // The day's first snapshot, and the one from Ctrl+S.
+    let kept = |name: &PathBuf| name.starts_with("book-salt/snapshots");
+    let lists = names
+        .iter()
+        .filter(|n| kept(n) && n.ends_with("snapshot.json"));
+    assert_eq!(lists.count(), 2);
+    names.retain(|name| !kept(name));
     let expected = ["book.json", "book.json.bak", "chapters/c1.html"];
     let expected = expected.map(|name| Path::new("book-salt").join(name));
     let names = names.iter().map(|name| Path::new(name).to_owned());

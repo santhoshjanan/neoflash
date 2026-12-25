@@ -107,7 +107,14 @@ fn every_menu_command_works_or_is_absent() {
     let (_desk, app) = page(Kind::Book, State::Undone);
     assert_eq!(
         names(&app, File),
-        ["New", "Open…", "Save", "← Bookshelf", "Goals…", "Exit"]
+        [
+            "New",
+            "Open…",
+            "Save and take snapshot",
+            "← Bookshelf",
+            "Goals…",
+            "Exit"
+        ]
     );
     assert_eq!(names(&app, Edit), ["Redo", "Paste", "Select all"]);
     assert_eq!(names(&app, Format), ["Bold", "Italic", "Typography…"]);
@@ -143,7 +150,7 @@ fn every_menu_command_works_or_is_absent() {
                     // Bold and Italic waiting for the next letters.
                     let done = item.checked == Some(true)
                         || matches!(item.msg, Msg::Style(_)) && state != State::Selected
-                        || item.label == "&Save" && !app.dirty
+                        || matches!(item.msg, Msg::Save) && !app.dirty
                         || state == State::Selected && item.label == "Select &all"
                         || item.label == "&New"
                             && kind == Kind::Draft
