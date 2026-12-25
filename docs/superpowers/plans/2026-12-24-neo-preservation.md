@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Build 1 is built as 0.14.0. The steps of Build 2 are written and wait for approval.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are written and wait for approval.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -20,7 +20,7 @@
 | 2. Darlings | 0.15.0 | Move to Darlings, Restore, Delete forever, and removing a chapter that has writing |
 | 3. Notes | 0.16.0 | The book's notes, a page for each chapter, and the switch in Options |
 
-A version number here marks a build. Neither is released until the writer asks. Builds 1 and 2 have their full steps below. The steps of a build are written when it starts, as for N4 and N5, and are shown to the writer first.
+A version number here marks a build. Neither is released until the writer asks. All three builds have their full steps below. The steps of a build are written when it starts, as for N4 and N5, and are shown to the writer first.
 
 ## Choices for the writer (all approved as recommended)
 
@@ -430,7 +430,172 @@ The [global constraints](#global-constraints) hold, with these.
 
 ## Build 3 · Notes (0.16.0)
 
-Tasks 56 to 58, with steps to be written when it starts: `notes.html` and `notes-<chapter id>.html`, each with its own caret, undo and recovery; the list of pages with the chapter's summary above its notes; and **Chapter notes pages** in Options, off at first as in NEO. A page that has notes always stays within reach. When another program changed a page, both versions are kept, as NEO's `.bak` does. A chapter with notes can then be joined, and its notes go along.
+**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". They wait for approval, with the three choices below. Nothing is built.
+
+**What the writer gets** View, then Notes, opens a page beside the story for anything worth remembering. The book has one page. With **Chapter notes pages** on in Options, each chapter has one too. Each page keeps its own caret and undo, and notes never count as story words.
+
+**Already approved with T3, T4 and N6** Notes opens on the page of the chapter being written, or on the book's page if that chapter has none and the option is off. The chapter's Outline summary stands above its notes. The option is off at first. A page with notes on it stays in the list with the option off, and when its chapter becomes another kind of page. Escape goes back to the story. There are no tabs.
+
+### Choices for the writer
+
+1. **A list on the left and the page on the right. Recommended.** It is the same screen as Darlings and Snapshots, with the same keys, except that the page can be written on. The alternative puts notes beside the story in one window. That narrows the page, and the keyboard then has two places to write.
+2. **A chapter that leaves the book takes its notes to Darlings, also when Restore Whole Book takes it out. Recommended.** Removing a chapter does this already. Today a whole-book restore leaves the notes of a newer chapter in a file that nothing opens. The question before a restore would say so. This changes the approved line "Notes, Outline summaries and Darlings stay as they are.", and replaces the T3 choice to list such pages as "No longer in the book". The alternative lists them. But NEO keeps the files of joined and removed chapters too, so notes that are already in Darlings or on another page would show twice.
+3. **One switch for every book. Recommended.** Chapter notes pages is kept in NeoFlash's own library, as Count is. A NEO library that was imported keeps its own setting unchanged for NEO. The alternative follows each imported library, so the same menu would act differently from book to book.
+
+New labels: **Notes** in View, "Notes for the whole book", "Its notes go to Darlings: 7 · The Storm", "Notes not saved · " with the reason, "This page also changed in another program. That version is kept beside it as notes.html.bak.", "These notes cannot be read." and "This chapter has Outline lines or flags and cannot be joined yet." The others are the walkthrough's or NEO's own words: The Book, Notes list, "No notes yet", "Notes for this chapter", Outline, and Chapter notes pages with "A notes page for each chapter, beside the book’s own."
+
+### Constraints for this build
+
+The [global constraints](#global-constraints) hold, with these.
+
+- The files are NEO's: `notes.html` and `notes-<chapter id>.html` in the book's folder. An empty chapter page has no file until something is written. Opening or reading a page writes nothing.
+- The story's editor is never used for notes. `App::editor`, `OpenBook::current` and `save_chapter` always mean the story, so notes cannot be saved into a chapter or counted.
+- A page that cannot be read is shown as "These notes cannot be read." It is never shown as empty and never written.
+- Only one thing is unsaved at a time. The story is saved before Notes opens, and a page is saved before another opens. If that fails, the screen stays where it is and says why.
+- When another program changed the page, its words are kept as `notes.html.bak`, or `.bak2`, `.bak3` when that name holds other words. Then the page is written, as in NEO. NeoFlash makes no other `.bak` beside a notes page.
+- No new crate. Compare size with 5,967,360 bytes, and memory with 28 MB. Add `notes` to the 95% list in `check.ps1`.
+
+### Review focus
+
+1. Notes and story must not mix: type in Notes, let the timer save, press Ctrl+Z, and close. The chapter's file and today's count stay the same to the byte.
+2. NEO lets a page begin with words that are in no paragraph. NeoFlash shows such words now but does not let them be changed. They must be editable, and unchanged if they are not touched.
+3. NeoFlash is stopped while notes are unsaved. The next start must bring them back to the same page and caret, and not into the story.
+4. A NEO page with a pasted picture, a list or a link: what NeoFlash does not know stays as it is, and the rest can be written.
+5. A novel of 100 chapters with notes: opening Notes must not make the writer wait. The list may fill in after the page.
+
+### Task 56: The files, and what NEO writes in them
+
+**Files** Create `src/notes.rs`, `src/notes_tests.rs`. Extend `src/markup.rs`, `src/markup_tests.rs`, `src/chapters.rs`, `src/main.rs` (`mod notes`), `check.ps1`.
+
+**Consumes** `Book::ready`, `import::is_here`, `neo::inside`, `chapters::{write, Watch}`, `markup::Chapter`.
+
+**Produces**
+
+- `pub enum Page { Book, Chapter(String) }` with `file(&self) -> String`
+- `Book::notes(&self, page: &Page) -> io::Result<String>`: `""` when there is no file
+- `pub enum Kept { Done, Beside(String) }` and `Book::keep_notes(&self, page: &Page, html: &str, expected: &str, at: Watch<'_>) -> io::Result<Kept>`
+- `Chapter::of_notes(html: &str) -> Option<Chapter>`: as `parse`, and loose words can be edited
+- `Book::notes_page` as now, on top of `notes`
+
+**Rules**
+
+- Loose words made only of text, `b`, `strong`, `i`, `em` and `br` are read as a paragraph. They get a `<p>` only when that paragraph is changed. Chapters are read as before.
+- `keep_notes` reads the file again first. If it holds `expected` or `html`, or has no words and no picture, nothing is kept beside. A name that already holds the same words is used again.
+- The kept version is written before the page. Any failure leaves the page as it was.
+
+- [ ] Failing tests:
+  - `words_outside_a_paragraph_can_be_changed`: `Ask Appu<p>Tide</p>` is written back exactly when untouched. With "!" after "Appu" it is `<p>Ask Appu!</p><p>Tide</p>`. `Chapter::parse` of the same still protects the line.
+  - `what_is_not_known_stays`: a page with an `<img>`, a `<ul>` and a link, with one other paragraph changed.
+  - `both_versions_are_kept_as_in_neo`: `.bak`, then `.bak2` for other words, and no third file on a retry.
+  - `a_page_that_cannot_be_read_is_not_an_empty_one`: bytes that are not UTF-8, and a file that is only in the cloud.
+  - `a_failed_write_changes_nothing`: fail at every write in turn.
+  - `a_page_outside_the_book_is_refused`: a chapter called `../x`.
+- [ ] Implement.
+- [ ] Break three rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+
+### Task 57: Write on the book's page
+
+**Files** Create `src/notes_page.rs`, `src/notes_page_tests.rs`. Extend `src/main.rs`, `src/shelf.rs` (`Screen::Notes`), `src/menu.rs`, `src/recovery.rs`, `src/studio.rs`, `src/session.rs`.
+
+**Consumes** Task 56, `history::History`.
+
+**Produces**
+
+- `pub struct Desk { page: Page, editor: Editor, saved: String, history: History, why: Option<String>, failed: Option<String>, visited: BTreeMap<Page, (Editor, History)> }`, kept as `App::notes: Option<Desk>`
+- `pub enum Act { Open, Turn(Page), Leave, Retry, Travel(bool) }` and `Msg::Notes(Act)`
+- `App::pen(&mut self) -> &mut Editor`: the notes page on `Screen::Notes`, otherwise the story. Typing, cut, copy, paste, select all, bold, italic, the input method and the caret go through it.
+- `App::save_notes(&mut self) -> bool`
+- `Draft::Notes { copy, folder, page, before, html, line, column }`, written with the header `NF3`
+
+**Rules**
+
+- Notes is in View for a book, and not for a text file or while a question is open. Its letter is E ("Not&es"), because N is Page: Night. A book that is Reading only shows its notes and takes no typing.
+- The page has the story's typography and Night or Paper colours. Enter makes a paragraph. It never makes a section break or a chapter.
+- Undo is limited as in the story, to 1,000 steps and 8 MB for each page. Undo in the story does not touch notes.
+- Recovery and the file are written at the same times as for a chapter. Ctrl+S saves the page and takes a snapshot of the story, as in NEO.
+- A page that nothing was typed on takes what another program wrote when the window gets the keyboard back.
+- Move to Darlings, the Outline and the sprint commands are not offered here. A running sprint goes on.
+- The next start opens on the story, unless a draft of notes was recovered.
+
+- [ ] Failing tests:
+  - `notes_never_reach_the_story`: Review Focus 1, with the hash of every chapter, the word count, today and the sprint.
+  - `an_interrupted_page_returns_to_notes`: with the caret after a Malayalam word. A draft in `NF1` and `NF2` is still read.
+  - `each_page_has_its_own_undo`, `enter_three_times_is_three_paragraphs`.
+  - `notes_that_cannot_be_saved_stay_open`: Escape and closing a page say why, and Retry works.
+  - `an_unsaved_story_keeps_notes_closed`.
+  - `a_page_changed_elsewhere_is_taken_or_kept_beside`.
+  - `the_menu_offers_only_what_works_in_notes`, `a_text_file_has_no_notes`.
+- [ ] Implement.
+- [ ] Look at it by keys: Alt+V and E, type, undo, Escape, close and open, in Night and Paper, at 780 by 480 and 1050 by 780.
+- [ ] Break three rules on purpose. Run the checks on both systems, tick, commit.
+
+### Task 58: The list, and a page for each chapter
+
+**Files** Create `src/notes_view.rs`. Extend `src/notes_page.rs`, `src/options.rs`, `src/options_tests.rs`, `src/own.rs`, `src/menu.rs`.
+
+**Consumes** Tasks 56 and 57, `App::write_setting`.
+
+**Produces**
+
+- `pub struct Row { page: Page, label: String, first: String, words: usize, here: bool }` and `App::notes_rows(&self) -> Vec<Row>`
+- `App::chapter_notes: bool`, read from and written to `features.notesPages` in NeoFlash's own `library.json`. `write_setting` now only writes text at the top level, so it takes a path and a `Value`.
+
+**Rules**
+
+- The Book is first, then the chapters in the book's order. A row has its name, its first line or "No notes yet", and its words. The chapter being written has a mark that is also spoken in words.
+- With the option off, only pages with notes are listed, and the page that is open. Any entry in the book with notes is listed, whatever its kind.
+- F6 moves between the list and the page. In the list, Up and Down move, and Enter or Space opens. Escape goes to the story, with its caret where it was. The Edit menu acts on the page.
+- A chapter's page has its name, "‹ The Book" above it, and "Outline" with its summary below it when there is one.
+- The page shows first. The other files are read after it, a few at a time, and only what the list shows is kept in memory.
+- Chapter notes pages is a line in Options, saved at once. Every other setting in `features` stays as it is. Turning it off changes and hides no notes.
+
+- [ ] Failing tests:
+  - `notes_open_on_the_chapter_being_written`: with the option on, off with notes, and off without.
+  - `turning_the_option_off_hides_no_notes`, `other_features_are_kept`, `an_option_that_cannot_be_saved_says_so`.
+  - `switching_pages_keeps_text_caret_and_undo`.
+  - `an_unreadable_page_is_listed_and_says_so`.
+  - `the_list_goes_by_the_books_order`: with a Dedication that has notes, a lone chapter and a chapter without a title.
+  - `keys_reach_every_row`.
+- [ ] Implement.
+- [ ] Look at it by keys, with the option off and on. Measure the time to open Notes, and the memory, with 100 chapters that have notes.
+- [ ] Break three rules on purpose. Run the checks on both systems, tick, commit.
+
+### Task 59: Notes go along when chapters join or leave
+
+**Files** Extend `src/arrange.rs`, `src/outline.rs`, `src/restore.rs`, `src/chapters.rs`, `src/history.rs`, `src/removal.rs`, and their tests.
+
+**Consumes** `Book::notes`, `Book::keep_notes`, `darlings::Edit`.
+
+**Produces**
+
+- `Step::notes: Vec<(Page, String, String)>`: before and after, turned by undo
+- `Book::may_join` and `Book::may_fold` no longer stop at a notes page. `Book::may_remove` still does, so that the question is asked. `Obstacle::Notes` has the new message.
+
+**Rules**
+
+- Joining a chapter to the one above, or making it a section, puts its notes at the end of the other's, as in NEO. Its own file stays, so undo gives the chapter back with its notes.
+- The notes above are written first, then the story. If the story fails, the notes go back.
+- Undo takes the added notes out only if the page still ends with them. Otherwise it leaves them, so that newer words are never lost.
+- A whole-book restore puts the notes of each leaving chapter into Darlings before the book changes. Undo takes those Darlings out again. Without choice 2 this rule is left out.
+- An empty chapter with notes asks before it is removed, as one with writing does.
+- An open page whose chapter leaves is saved first.
+
+- [ ] Failing tests:
+  - `joined_chapters_keep_both_notes`, by Backspace and in the Outline, with undo and redo.
+  - `undo_keeps_notes_written_since`.
+  - `a_restore_loses_no_notes`: a newer chapter with notes leaves, and undo brings back everything as it was.
+  - `a_failure_at_any_write_leaves_the_notes_somewhere`: join, section and restore, failing at every write in turn.
+  - `outline_lines_and_flags_still_stop_a_join`, with the new message.
+- [ ] Implement.
+- [ ] Break three rules on purpose. Look at each by keys. Run the checks on both systems, tick, commit.
+
+### Task 60: Accept 0.16.0
+
+**Files** `Cargo.toml`, `Cargo.lock`, `tools/check-neo-copy.js`, `README.md`, `docs/design/review.md`, `docs/parity.md`, `docs/terminology.md`, `docs/superpowers/README.md`, this plan.
+
+- [ ] Add `--notes <library> <book> <new folder>` to `tools/check-neo-copy.js`. On a duplicate, NEO's own code reads the pages that NeoFlash wrote, writes one, meets a page that changed, and joins two. NeoFlash then reads what NEO wrote. Change one word and see the comparison fail.
+- [ ] In a made-up book, by keys: write on both kinds of page with Malayalam and italics, close and open, turn the option off, join and undo, restore the whole book and undo, make a page read-only, and stop NeoFlash while typing.
+- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the handoff notes. Run the checks on both systems. Commit. Ask the writer to try it.
 
 ## Not in N6
 
