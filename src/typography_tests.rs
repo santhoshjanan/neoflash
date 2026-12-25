@@ -408,3 +408,36 @@ fn a_gray_line_is_drawn_gray_from_end_to_end() {
         }
     }
 }
+
+// The page's own highlighter, as the writer sees it: 0.11.0 lost the size here.
+#[test]
+fn the_page_gives_each_script_its_own_size() {
+    use iced::advanced::{
+        graphics::text as graphics,
+        text::{Editor as _, Wrapping},
+    };
+    let text = "ABCമഴ, note";
+    let mut look = look("Georgia", "Rachana", "<p>ABCമഴ<i>, note</i></p>");
+    let font = Font::with_name("Georgia");
+    for (english, indic) in [(22, 28), (36, 16), (22, 22)] {
+        (look.size, look.indic_size) = (english, indic);
+        let mut page = Page::new(&look);
+        let mut editor = graphics::Editor::with_text(text);
+        editor.update(
+            iced::Size::new(680., 300.),
+            font,
+            iced::Pixels(f32::from(english)),
+            line_height(english, indic),
+            Wrapping::WordOrGlyph,
+            &mut page,
+        );
+        editor.highlight(font, &mut page, |span| format(span, &Theme::Light));
+        let runs: Vec<_> = editor.buffer().layout_runs().collect();
+        assert_eq!(runs.len(), 1);
+        for glyph in runs[0].glyphs {
+            let of_indic = (3.."ABCമഴ".len()).contains(&glyph.start);
+            let expected = if of_indic { indic } else { english };
+            assert_eq!(glyph.font_size, f32::from(expected), "{english} {indic}");
+        }
+    }
+}

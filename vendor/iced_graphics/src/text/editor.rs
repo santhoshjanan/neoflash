@@ -705,7 +705,12 @@ impl editor::Editor for Editor {
 
             for (range, highlight) in highlighter.highlight_line(line.text()) {
                 let format = format_highlight(&highlight);
-                let sized = (&highlight as &dyn std::any::Any).downcast_ref::<SizedFont>();
+                // The size may come alone, or with a mark of the caller's own.
+                let highlight = &highlight as &dyn std::any::Any;
+                let sized = highlight.downcast_ref::<SizedFont>().or_else(|| {
+                    let marked = highlight.downcast_ref::<(SizedFont, bool)>();
+                    marked.map(|(sized, _)| sized)
+                });
 
                 if format.color.is_some() || format.font.is_some() {
                     list.add_span(
