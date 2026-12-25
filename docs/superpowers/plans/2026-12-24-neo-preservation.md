@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". Waiting for the writer to approve it, with its seven choices and new labels. Nothing is built.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Build 1 is being built task by task.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -22,7 +22,7 @@
 
 A version number here marks a build. Neither is released until the writer asks. Build 1 has its full steps below. The steps of Builds 2 and 3 are written when each starts, as for N4 and N5, and are shown to the writer first.
 
-## Choices for the writer
+## Choices for the writer (all approved as recommended)
 
 1. **Snapshots first. Recommended.** They protect everything after them: a chapter can only be removed in Build 2 once an earlier version can be brought back. The alternative starts with Notes, which is simpler and used more often.
 2. **No tabs at the foot of the window. Recommended.** The approved mockup has Manuscript, Notes, Outline and Darlings as tabs. NeoFlash has since moved to native menus, and Outline opens from View. Snapshots…, Darlings and Notes open from View in the same way, and Escape goes back to the page. The alternative adds the row of tabs, which stays in view while reading and hides while typing.
@@ -85,7 +85,7 @@ New labels in Build 1: **Snapshots…** in View, **Earlier version**, "Snapshot 
 - If any listed chapter cannot be read, nothing is taken.
 - What another program left unfinished is not touched. What NeoFlash left unfinished is removed when `take` fails, if it can be.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `prints_are_the_same_as_neos`: `""` is `wvjl67o803:0`, `"a"` is `262p94epp1d:1`, `<p>The ferry</p>` is `w5fcjbgs8x:16`, `<p>മഴ പെയ്തു</p>` is `23bobboo70w:16` and `<p>😀</p>` is `37o1n9iuxq:9`. These come from running NEO's own code.
   - `a_name_carries_what_the_list_shows`: 2026-12-24 12:14:05.678 UTC, kept, 3 chapters, 84,210 words and `x7q2` give the name above, and it is read back.
   - `only_chapters_that_changed_are_written`: two snapshots with one edit between them. The second folder has one chapter, and both read back exactly.
@@ -96,7 +96,11 @@ New labels in Build 1: **Snapshots…** in View, **Earlier version**, "Snapshot 
   - `a_failed_write_leaves_the_book_and_older_snapshots_alone`: fail at every write in turn.
   - `a_missing_text_is_an_error_not_an_empty_chapter`.
   - `reading_only_books_take_none`.
-- [ ] Implement. Run `./check.ps1` and the Ubuntu tests, tick, commit.
+- [x] Implement. Run `./check.ps1` and the Ubuntu tests, tick, commit.
+
+**Result, 24 December 2026.** `src/snapshots.rs` reads and takes NEO's snapshot folders. 450 tests pass on Windows and 440 on Ubuntu. With four rules broken on purpose (the print, the time after the last snapshot, the check for `snapshot.json`, and the removal of an unfinished folder), six tests failed.
+
+Three small differences from the plan. `take` also has `Taken::Empty`, for an automatic snapshot of a book without a word. `Snapshot::at` has whole seconds when it is read from a folder's name, unless two share a second. A chapter whose earlier file is gone is written again in the next snapshot, even if it did not change.
 
 ### Task 47: Ctrl+S and the start of a day
 

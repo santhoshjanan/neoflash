@@ -852,3 +852,56 @@ fn a_copyright_page_names_the_author() {
         assert_eq!(year_of(day), year);
     }
 }
+#[test]
+fn a_snapshot_keeps_the_whole_book() {
+    let (_root, copy) = working_copy();
+    let mut book = salt(&copy);
+    let before = listing(&copy);
+    let taken = book.snapshot(Kind::Kept, 1_798_114_445_678).unwrap();
+    assert!(matches!(taken, Taken::New(_)));
+    let now = listing(&copy);
+    // Nothing else in the copy changes.
+    let new = changed(&before, &now);
+    assert!(
+        new.iter().all(|f| f.starts_with("book-salt/snapshots/")),
+        "{new:?}"
+    );
+    let was = book.version().unwrap();
+    let ids: Vec<_> = book.entries.iter().map(|e| e.id.clone()).collect();
+    assert_eq!(was.order, ids);
+    assert_eq!(
+        was.texts["c1"],
+        fs::read_to_string(file(&copy, "c1")).unwrap()
+    );
+    let mut chapter = book.chapter("c1").unwrap();
+    chapter.replace((0, 0), (0, 3), "മഴ").unwrap();
+    book.save("c1", &chapter.html()).unwrap();
+    let all = book.snapshots().unwrap();
+    assert_eq!(book.earlier(&all, all.len() - 1).unwrap(), was);
+    assert_ne!(book.version().unwrap(), was);
+}
+#[test]
+fn an_unreadable_chapter_stops_the_snapshot() {
+    let (_root, copy) = working_copy();
+    for damage in ["not text", "gone"] {
+        if damage == "gone" {
+            fs::remove_file(file(&copy, "c1")).unwrap();
+        } else {
+            put(&copy, "book-salt/chapters/c1.html", [255, 254]);
+        }
+        let before = listing(&copy);
+        let book = salt(&copy);
+        let error = book.snapshot(Kind::Kept, 0).unwrap_err().to_string();
+        assert!(error.starts_with("Chapter 1 cannot be read."), "{error}");
+        assert!(listing(&copy) == before);
+    }
+}
+#[test]
+fn reading_only_books_take_none() {
+    let (_root, copy) = working_copy();
+    fs::remove_file(copy.join(import::MARK)).unwrap();
+    let before = listing(&copy);
+    let error = salt(&copy).snapshot(Kind::Kept, 0).unwrap_err();
+    assert_eq!(error.to_string(), Reason::Unmarked.to_string());
+    assert!(listing(&copy) == before);
+}

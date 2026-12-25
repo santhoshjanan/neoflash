@@ -25,6 +25,8 @@ mod progress;
 mod recovery;
 mod session;
 mod shelf;
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+mod snapshots;
 mod sprint;
 mod studio;
 mod theme;

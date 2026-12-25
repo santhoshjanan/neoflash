@@ -8,6 +8,7 @@ use crate::{
     neo,
     progress::{Day, Unit, count},
     recovery::replace,
+    snapshots::{self, Kind, Taken, Version},
 };
 use serde_json::Value;
 use std::{
@@ -129,7 +130,7 @@ impl fmt::Display for Reason {
         })
     }
 }
-type Watch<'a> = &'a mut dyn FnMut(&Path) -> io::Result<()>;
+pub type Watch<'a> = &'a mut dyn FnMut(&Path) -> io::Result<()>;
 
 fn shown(html: &str) -> String {
     Chapter::parse(html).map_or_else(
@@ -138,7 +139,7 @@ fn shown(html: &str) -> String {
     )
 }
 // The same without the gray lines of an outline.
-fn counted(html: &str) -> String {
+pub fn counted(html: &str) -> String {
     Chapter::parse(html).map_or_else(|| shown(html), |chapter| chapter.counted())
 }
 fn has_words(html: &str) -> bool {
@@ -157,7 +158,7 @@ fn writable(path: &Path) -> io::Result<()> {
     Ok(())
 }
 // The file is replaced whole or not at all. The watcher sees every step.
-fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
+pub fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
     writable(path)?;
     at(path)?;
     let at = std::cell::RefCell::new(at);
@@ -172,7 +173,7 @@ fn write(path: &Path, data: &[u8], at: Watch<'_>) -> io::Result<()> {
     })?;
     at.into_inner()(path)
 }
-fn base36(mut n: u128) -> String {
+pub fn base36(mut n: u128) -> String {
     let mut out = Vec::new();
     while n > 0 || out.is_empty() {
         out.push(b"0123456789abcdefghijklmnopqrstuvwxyz"[(n % 36) as usize]);
@@ -182,10 +183,12 @@ fn base36(mut n: u128) -> String {
 }
 // The kind, the time and a few more letters, as NEO names its chapters and books.
 pub fn id(kind: &str, millis: u128, letters: u32) -> String {
+    format!("{kind}-{}-{}", base36(millis), random(letters))
+}
+pub fn random(letters: u32) -> String {
     let random = std::hash::RandomState::new().build_hasher().finish();
     let tail = base36(u128::from(random % 36_u64.pow(letters)));
-    let width = letters as usize;
-    format!("{kind}-{}-{tail:0>width$}", base36(millis))
+    format!("{tail:0>width$}", width = letters as usize)
 }
 fn new_id() -> String {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -827,6 +830,54 @@ impl Book {
         };
         page || mark("stickies.json") || mark("darlings.json")
     }
+    // The whole book as its files are now. One that cannot be read is an error,
+    // because an empty chapter in its place could be restored later.
+    pub fn version(&self) -> io::Result<Version> {
+        let (_, mut meta) = list(&self.dir)?;
+        settle_roles(&mut meta);
+        let all = |field: &str| meta[field].as_object().cloned().unwrap_or_default();
+        let mut now = Version {
+            titles: all("chapterTitles"),
+            kinds: all("chapterKinds"),
+            summaries: all("chapterNotes"),
+            ..Version::default()
+        };
+        for heading in neo::chapters(&meta) {
+            let contents = now.kinds.get(&heading.id).is_some_and(|k| k == "contents");
+            let text = match self.read(&heading.id) {
+                // Nothing of the writer's is kept in it.
+                Err(error) if contents && error.kind() == io::ErrorKind::NotFound => String::new(),
+                Err(error) => {
+                    let name = heading.name;
+                    return Err(io::Error::other(format!("{name} cannot be read. {error}")));
+                }
+                Ok(text) => text,
+            };
+            now.texts.insert(heading.id.clone(), text);
+            now.order.push(heading.id);
+        }
+        Ok(now)
+    }
+    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+    pub fn snapshots(&self) -> io::Result<Vec<snapshots::Snapshot>> {
+        snapshots::list(&self.dir)
+    }
+    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+    pub fn earlier(&self, all: &[snapshots::Snapshot], at: usize) -> io::Result<Version> {
+        snapshots::read(&self.dir, all, at)
+    }
+    // Keeps the book as its files are now.
+    #[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+    pub fn snapshot(&self, kind: Kind, wall: i64) -> io::Result<Taken> {
+        self.snapshot_with(kind, wall, &mut |_| Ok(()))
+    }
+    fn snapshot_with(&self, kind: Kind, wall: i64, at: Watch<'_>) -> io::Result<Taken> {
+        if let Some(reason) = self.closed {
+            return Err(io::Error::other(reason.to_string()));
+        }
+        self.ready()?;
+        snapshots::take(&self.dir, &self.version()?, &self.title, kind, wall, at)
+    }
     // The first words of a new copyright page, as in NEO.
     pub fn copyright(&self) -> String {
         let library = neo::json(&self.copy, "library.json").unwrap_or_default();
@@ -887,6 +938,18 @@ fn story_end(meta: &Value) -> usize {
     let last = last.or_else(|| all.iter().rposition(|h| !back.contains(&h.kind)));
     last.map_or(0, |i| i + 1)
 }
+// NEO 1 kept two kinds as places in the order. Later they would be wrong.
+fn settle_roles(meta: &mut Value) {
+    for (role, kind) in [("prologue", "Prologue"), ("epilogue", "Epilogue")] {
+        if let Some(first) = meta[role].as_str().map(str::to_owned)
+            && neo::chapters(meta)
+                .iter()
+                .any(|h| h.id == first && h.kind == kind)
+        {
+            set(meta, "chapterKinds", &first, Some(role));
+        }
+    }
+}
 fn apply(meta: &mut Value, edit: &ListEdit) -> io::Result<()> {
     let (id, after) = match edit {
         ListEdit::Title { id, title } => {
@@ -911,16 +974,7 @@ fn apply(meta: &mut Value, edit: &ListEdit) -> io::Result<()> {
         ListEdit::Insert { id, after, .. } | ListEdit::Move { id, after } => (id, Some(after)),
         ListEdit::Remove { id } => (id, None),
     };
-    // NEO 1 kept two kinds as places in the order. Later they would be wrong.
-    for (role, kind) in [("prologue", "Prologue"), ("epilogue", "Epilogue")] {
-        if let Some(first) = meta[role].as_str().map(str::to_owned)
-            && neo::chapters(meta)
-                .iter()
-                .any(|h| h.id == first && h.kind == kind)
-        {
-            set(meta, "chapterKinds", &first, Some(role));
-        }
-    }
+    settle_roles(meta);
     let mut order = neo::strings(&meta["chapterOrder"]);
     let known = order.iter().any(|c| c == id);
     if matches!(edit, ListEdit::Move { .. }) && !known {

@@ -66,3 +66,19 @@ fn the_computer_tells_a_local_time() {
     // No place is more than 14 hours from UTC.
     assert!((now.day * 24 + i64::from(now.hour) - utc).abs() <= 15);
 }
+#[test]
+fn a_moment_is_shown_on_the_writers_clock() {
+    let (moment, clock) = (moment(), now());
+    let (day, hour, _) = local(moment);
+    // The hour may turn between the two.
+    let hours = |day: i64, hour: u8| day * 24 + i64::from(hour);
+    let apart = hours(day, hour) - hours(clock.day, clock.hour);
+    assert!((-1..=1).contains(&apart), "{apart}");
+    // No zone is a whole day away, and minutes go by together.
+    for at in [0, 1_798_114_445_678, 1_782_000_000_000] {
+        let (day, hour, minute) = local(at);
+        let shown = (day * 24 + i64::from(hour)) * 60 + i64::from(minute);
+        assert!((shown - at / 60_000).abs() <= 14 * 60, "{at}");
+        assert_eq!((shown - at / 60_000) % 15, 0, "{at}");
+    }
+}

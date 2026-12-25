@@ -34,6 +34,53 @@ pub fn now() -> Now {
         hour: time.tm_hour as u8,
     }
 }
+// Milliseconds since 1970, the same everywhere.
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+pub fn moment() -> i64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(0, |now| now.as_millis() as i64)
+}
+// The day, hour and minute that the writer's clock showed at a moment.
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+#[cfg(windows)]
+pub fn local(at: i64) -> (i64, u8, u8) {
+    use windows_sys::Win32::{
+        Foundation::SYSTEMTIME, System::Time::SystemTimeToTzSpecificLocalTime,
+    };
+    let (days, minutes) = (
+        at.div_euclid(86_400_000),
+        at.rem_euclid(86_400_000) / 60_000,
+    );
+    let (year, month, day) = date(days);
+    let utc = SYSTEMTIME {
+        wYear: year as u16,
+        wMonth: month as u16,
+        wDay: day as u16,
+        wHour: (minutes / 60) as u16,
+        wMinute: (minutes % 60) as u16,
+        ..SYSTEMTIME::default()
+    };
+    let mut time = utc;
+    // SAFETY: Windows only fills in the structure it is given. If it cannot, the
+    // time stays as it is everywhere. No zone means the one that is set.
+    unsafe { SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut time) };
+    let day = count(time.wYear.into(), time.wMonth.into(), time.wDay.into());
+    (day, time.wHour as u8, time.wMinute as u8)
+}
+#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 47"))]
+#[cfg(unix)]
+pub fn local(at: i64) -> (i64, u8, u8) {
+    let seconds = at.div_euclid(1000) as libc::time_t;
+    // SAFETY: the call only fills in the structure, and a zeroed tm is valid.
+    let time = unsafe {
+        let mut time: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&seconds, &mut time);
+        time
+    };
+    let (year, month) = (i64::from(time.tm_year) + 1900, i64::from(time.tm_mon) + 1);
+    let day = count(year, month, time.tm_mday.into());
+    (day, time.tm_hour as u8, time.tm_min as u8)
+}
 // Before the hour that ends a day, it is still the day before.
 pub fn writing_day(now: Now, ends: u8) -> i64 {
     now.day - i64::from(now.hour < ends)
