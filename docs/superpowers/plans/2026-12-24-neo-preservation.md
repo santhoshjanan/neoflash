@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Tasks 56 to 59 are built.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Tasks 56 to 60 are built.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -430,7 +430,7 @@ The [global constraints](#global-constraints) hold, with these.
 
 ## Build 3 · Notes (0.16.0)
 
-**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Tasks 56 to 59 are built.
+**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Tasks 56 to 60 are built.
 
 **What the writer gets** View, then Notes, opens a page beside the story for anything worth remembering. The book has one page. With **Chapter notes pages** on in Options, each chapter has one too. Each page keeps its own caret and undo, and notes never count as story words.
 
@@ -652,9 +652,11 @@ With 100 chapters of 800 words of notes each, the page is there in 8 ms the firs
 
 **Files** `Cargo.toml`, `Cargo.lock`, `tools/check-neo-copy.js`, `README.md`, `docs/design/review.md`, `docs/parity.md`, `docs/terminology.md`, `docs/superpowers/README.md`, this plan.
 
-- [ ] Add `--notes <library> <book> <new folder>` to `tools/check-neo-copy.js`. On a duplicate, NEO's own code reads the pages that NeoFlash wrote, writes one, meets a page that changed, and joins two. NeoFlash then reads what NEO wrote. Change one word and see the comparison fail.
-- [ ] In a made-up book, by keys: write on both kinds of page with Malayalam and italics, close and open, turn the option off, join and undo, restore the whole book and undo, make a page read-only, and stop NeoFlash while typing.
-- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the handoff notes. Run the checks on both systems. Commit. Ask the writer to try it.
+- [x] Add `--notes <library> <book> <new folder>` to `tools/check-neo-copy.js`. On a duplicate, NEO's own code reads the pages that NeoFlash wrote, writes one, meets a page that changed, and joins two. NeoFlash then reads what NEO wrote. Change one word and see the comparison fail.
+- [x] In a made-up book, by keys: write on both kinds of page with Malayalam and italics, close and open, turn the option off, join and undo, restore the whole book and undo, make a page read-only, and stop NeoFlash while typing.
+- [x] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the handoff notes. Run the checks on both systems. Commit. Ask the writer to try it.
+
+**Accepted** on 25 December 2026, for the writer to try. Results are in [review](../../design/review.md#n6-build-3-native-results--25-december-2026). The Keyboard shortcuts window also names F6 in Notes.
 
 ## Not in N6
 

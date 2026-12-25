@@ -463,7 +463,7 @@ fn shortcuts_are_the_menus_only_where_the_page_would_take_them() {
 fn shortcuts_are_named_as_on_the_keyboard() {
     let names = |mac| key_names(mac).map(|(keys, _)| keys).collect::<Vec<_>>();
     assert_eq!(names(false).len(), KEYS.len());
-    assert_eq!(names(false)[3], "Ctrl+N, Ctrl+O");
+    assert!(names(false).contains(&"Ctrl+N, Ctrl+O".into()));
     let mac = names(true);
     assert_eq!(mac[0], "F6");
     assert!(mac.contains(&"Cmd+Z, Cmd+Shift+Z".into()));

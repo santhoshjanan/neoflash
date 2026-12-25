@@ -29,6 +29,7 @@ pub const KEYS: &[(&str, &str)] = &[
         "F6",
         "Show the chapter list, and move on to the other buttons",
     ),
+    ("F6, in Notes", "Go between the list and the page"),
     ("Escape", "Go back to the page"),
     ("Ctrl+N, Ctrl+O", "New book, open a file"),
     (

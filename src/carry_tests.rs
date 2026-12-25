@@ -399,3 +399,54 @@ fn a_failure_at_any_write_leaves_the_notes_somewhere() {
         }
     }
 }
+// For acceptance: tools/check-neo-copy.js --notes <library> <book> <folder>
+//   NEOFLASH_COPY=<folder>/<book> NEOFLASH_NAMES=<its output> cargo test notes_match -- --ignored
+#[test]
+#[ignore = "needs a copy and the output of tools/check-neo-copy.js"]
+fn notes_match_what_neo_reads_and_joins() {
+    let var = |name| std::env::var_os(name).expect("both variables are set");
+    let book = std::path::PathBuf::from(var("NEOFLASH_COPY"));
+    let printed = fs::read_to_string(var("NEOFLASH_NAMES")).unwrap();
+    let find = |kind: &str| -> Vec<serde_json::Value> {
+        let lines = printed.lines().filter_map(|line| line.strip_prefix(kind));
+        lines.map(|l| serde_json::from_str(l).unwrap()).collect()
+    };
+    let lines = |html: &str| {
+        let text = Chapter::of_notes(html).unwrap().text();
+        let lines = text.split('\n').map(str::trim).filter(|l| !l.is_empty());
+        lines.collect::<Vec<_>>().join("\n")
+    };
+    let pages = find("NEO notes\t");
+    assert!(pages.len() > 2);
+    for neo in &pages {
+        let file = neo["file"].as_str().unwrap();
+        let id = file
+            .strip_prefix("notes-")
+            .map(|id| id.trim_end_matches(".html"));
+        let page = id.map_or(Page::Book, |id| Page::Chapter(id.into()));
+        let html = notes::read(&book, &page).unwrap();
+        assert_eq!(neo["html"], html, "{file}");
+        assert_eq!(neo["lines"], lines(&html), "{file}");
+    }
+    let both = &find("NEO joined\t")[0];
+    let part = |name: &str| both[name].as_str().unwrap();
+    assert_eq!(
+        joined(part("above"), part("below")).as_deref(),
+        Some(part("both"))
+    );
+    // NeoFlash meets the same change as NEO did, and keeps the same words in the same file.
+    let kept = &find("NEO kept\t")[0];
+    let part = |name: &str| kept[name].as_str().unwrap();
+    assert_eq!(lines(part("own")).lines().next(), Some("Written in NEO"));
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("notes.html"), part("own")).unwrap();
+    let (last, before) = (part("last"), part("before"));
+    let done = notes::write(dir.path(), &Page::Book, last, before, &mut |_| Ok(())).unwrap();
+    assert_eq!(done, Kept::Beside(part("file").into()));
+    for (name, words) in [(part("file"), part("own")), ("notes.html", last)] {
+        let mine = fs::read(dir.path().join(name)).unwrap();
+        assert_eq!(mine, fs::read(book.join(name)).unwrap(), "{name}");
+        assert_eq!(mine, words.as_bytes(), "{name}");
+    }
+    println!("the same in both: {} pages", pages.len());
+}

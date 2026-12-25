@@ -26,6 +26,14 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Notes in 0.16.0, not released yet
+
+- View, then **Notes**, opens a page beside the story for anything worth remembering. Escape goes back to the story. Notes are saved by themselves and never count as story words.
+- File, then **Options…**, has **Chapter notes pages**: a page for each chapter, beside the book's own. Turning it off hides no notes.
+- F6 goes between the list and the page. The arrow keys move in the list, and Enter opens.
+- When a chapter joins the one above, its notes go along. When it leaves the book, they go to Darlings. Ctrl+Z takes both back.
+- Notes are in NEO's format, and each program reads the other's. If another program changed the same page, both versions are kept. Text files have no notes.
+
 ## Darlings in 0.15.0, not released yet
 
 - When a passage you love no longer fits, select it and press Ctrl+Shift+D. It leaves the page and waits in Darlings.
@@ -89,7 +97,7 @@ These follow NEO, and replace the matching lines of 0.10.0 below.
 ## Arranging chapters in 0.8.0
 
 - Press Enter once for a paragraph, twice for a section break and three times for a new chapter. Holding Enter only makes paragraphs.
-- Backspace at the very start of a chapter joins it to the one above. A chapter with a title or notes is not joined, and the status line says why.
+- Backspace at the very start of a chapter joins it to the one above. A chapter with a title, Outline lines or flags is not joined, and the status line says why. From 0.16.0 its notes go along.
 - Choose the faint **+** between two chapters to add a chapter, part, prologue or other page there.
 - Drag a chapter to move it, or focus it with F6 and press Alt+Up or Alt+Down. Backspace or Delete there removes an entry that is empty. From 0.15.0 it also removes one with writing, after a question.
 - Type a chapter's title above the page.
@@ -110,7 +118,7 @@ Import a library, then open a book. Its chapters are listed on the left, and one
 **Import…** on the Bookshelf makes a complete, separate copy of a NEO library. NeoFlash only reads the original. Close NEO first: if anything changes during the copy, nothing is imported.
 
 - Choose the folder that contains `library.json`. The copy goes to `NeoFlash` in your home folder, or where you choose with **Change…**. An existing folder is never replaced. A second import becomes "NEO Library 2".
-- Your NEO shelves appear below Works in Progress in NEO's order. Notes and covers are kept in the copy but not shown yet.
+- Your NEO shelves appear below Works in Progress in NEO's order. Notes are shown from 0.16.0. Covers are kept in the copy but not shown yet.
 - Later changes in NEO do not reach the copy. Import again for a fresh one.
 - Files that are still only in OneDrive or iCloud stop the import. Make the folder available offline first.
 - Once a library is imported, NeoFlash 0.5.0 reports the Bookshelf list as damaged and leaves it alone.

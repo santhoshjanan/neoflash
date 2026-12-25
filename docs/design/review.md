@@ -899,3 +899,35 @@ Darlings, built as 0.15.0 from Tasks 51 to 55 of the [plan](../superpowers/plans
 - A chapter with flags from NEO stays, and says so. Notes come with Build 3.
 - The menu was chosen by a message to the window, because another program was in front.
 - Darlings was not looked at on Linux or on a Mac, and no screen reader was used.
+
+## N6 Build 3 native results · 25 December 2026
+
+Notes, built as 0.16.0 from Tasks 56 to 60 of the [plan](../superpowers/plans/2026-12-24-neo-preservation.md#build-3--notes-0160). The writer has not tried it yet. Not released.
+
+**What it does** View, then Notes, opens a page beside the story. The Book has one page, and with Chapter notes pages on in Options each chapter has one. The list on the left shows them all. Notes never count as story words. When a chapter joins another one, its notes go along, and when it leaves the book they go to Darlings. The files are NEO's own.
+
+**Automated** On Windows 633 tests pass, with 94.34% of lines. In Ubuntu 623 pass, and Clippy reports nothing on either.
+
+**With NEO's own code** `node tools/check-neo-copy.js --notes <library> <book> <new folder>` works on a duplicate. NEO's code read the five pages that NeoFlash had saved, wrote one, met a page that had changed, and joined the notes of two chapters. NeoFlash then read every page that NEO left, found the same lines in it, joined the same two pages to the same text, and kept the same words in the same `notes.html.bak`. With one word changed in NEO's answer the comparison failed, for the joined page and for the lines. NEO's way of finding the lines of a page needs a browser, so the tool does that part itself.
+
+**By keys in the built program** The book was made up, in Night, at 1050 by 600 and 1050 by 780. The keyboard list was looked at in 780 by 480.
+
+| Step | Result |
+|---|---|
+| Write on the page of the book and of three chapters, with italics | Each went into its own file. The story's files did not change |
+| Close, open, write around Malayalam and make it italic | Everything was there, and the rest of the page was kept |
+| Turn Chapter notes pages off | The pages with notes stayed. A new chapter without notes was not listed |
+| Join Chapter 2 to Chapter 1, then Ctrl+Z | Its notes went to the end of Chapter 1's. Undo gave both pages back as they were |
+| Restore the whole book, with a newer chapter that has notes, then Ctrl+Z | The question said so. The notes went to Darlings, and undo brought the chapter and its notes back |
+| Write on a read-only page and press Escape | "Notes not saved · notes-k2.html is read-only." The page stayed open, and saved by itself when the file could be written again |
+| Stop NeoFlash with notes that could not be saved | The next start opened that page with the words and the caret where they were |
+| Stop NeoFlash 0.4 seconds after the last letter | The last two words were lost. Notes are saved 2 seconds after a pause and at least every 10 seconds, as chapters are |
+
+**Build** `neoflash.exe` is 6,135,296 bytes, 167,936 more than 0.15.0. SHA-256 `9DDA8E5D513BB2A4B346BC32EDBECBB0D3FB2E02E8416EF5C56B1C3F2D68694C`. Memory was 28 MB after the start and 30 MB after the walk. With 100 chapters of notes it was 39 MB with Notes open, measured with [Task 58](../superpowers/plans/2026-12-24-neo-preservation.md#task-58-the-list-and-a-page-for-each-chapter).
+
+**Known limits**
+
+- Malayalam was put in the file by a script and then edited by keys. Typing it with a real Malayalam keyboard needs a person.
+- Sticky notes and placeholders beside Notes, and resizing the list, are not built.
+- The menus were chosen by a message to the window, so that nothing went to the program in front.
+- Notes was not looked at on Linux or on a Mac, and no screen reader was used.

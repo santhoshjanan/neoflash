@@ -17,6 +17,9 @@
 // With --darlings <library> <book> <new folder>, NEO's own code finds the place of every
 // Darling in a duplicate, takes in one from another device, adds one of its own and writes
 // the list. The duplicate stays in the new folder, for NeoFlash to compare.
+// With --notes <library> <book> <new folder>, NEO's own code reads every page of notes in a
+// duplicate, writes the book's page, writes it again over a version it does not know, and
+// joins the notes of two chapters. The duplicate stays there, for NeoFlash to compare.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -293,6 +296,69 @@ async function darlings(library, book, folder) {
   }
 }
 
+// The lines of a page, as NEO's htmlText gives them. NEO's own needs a page in a window.
+function noteLines(html) {
+  const text = textNodes((html || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, '$&\n')).map((node) => node.textContent).join('');
+  return text.split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
+}
+
+async function notes(library, book, folder) {
+  if (fs.existsSync(folder)) throw new Error('The new folder is there already');
+  const before = hashes(library);
+  fs.cpSync(library, folder, { recursive: true, preserveTimestamps: true });
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const call = loadNeo(folder, temp);
+    const file = (name) => path.join(folder, book, `${name}.html`);
+    const disk = (name) => fs.readFileSync(file(name), 'utf8');
+    const meta = await call('book:readMeta', book);
+    const chapters = meta.chapterOrder.filter((id) => fs.existsSync(file(`notes-${id}`)));
+    const names = ['notes', ...chapters.map((id) => `notes-${id}`)];
+    if (!fs.existsSync(file('notes')) || chapters.length < 2) throw new Error('Notes for the book and two chapters are needed');
+    for (const name of names) {
+      const html = await call('aux:read', book, name);
+      if (html !== disk(name) || !noteLines(html)) throw new Error(`NEO reads something else: ${name}`);
+    }
+    const mine = disk('notes');
+    // The first line typed on an empty page in NEO is in no paragraph.
+    const own = `Written in NEO<p><i>\u0d2e\u0d34</i> &amp; tide</p>${mine}`;
+    if (await call('aux:write', book, 'notes', own, mine) !== true || disk('notes') !== own) throw new Error('NEO did not write its page');
+    // NEO still knows the page as NeoFlash wrote it, so the words in between are another's.
+    const last = `${mine}<p>Written later in NEO</p>`;
+    const { kept } = await call('aux:write', book, 'notes', last, mine);
+    if (!kept || fs.readFileSync(path.join(folder, book, kept), 'utf8') !== own || disk('notes') !== last) throw new Error('NEO did not keep both versions');
+
+    const [into, gone] = chapters;
+    const [above, below] = [disk(`notes-${into}`), disk(`notes-${gone}`)];
+    const context = vm.createContext({
+      window: { neo: { readAux: (...args) => call('aux:read', ...args), writeAux: (...args) => call('aux:write', ...args), logError(why) { throw new Error(why); } } },
+      $: () => ({ dataset: {} }),
+      auxDirty: false,
+      book: meta,
+      htmlText: noteLines,
+      toast(why) { throw new Error(why); }
+    });
+    vm.runInContext([
+      from('cards.js', 'const auxPending = {};', '// An open notes or outline page'),
+      "let notesPage = 'book'; const notesPeeks = {};",
+      from('nav.js', 'const notesKind =', "// a chapter's own page is behind"),
+      from('nav.js', 'function readNotesPage', 'const htmlText'),
+      from('nav.js', 'async function foldNotesPage', '// a chapter deleted takes')
+    ].join('\n'), context);
+    context.ids = [gone, into];
+    await vm.runInContext('foldNotesPage(...ids).then(() => Promise.all(Object.values(auxQueue)))', context);
+    const both = disk(`notes-${into}`);
+    if (both === above || disk(`notes-${gone}`) !== below) throw new Error('NEO did not join the two pages');
+    console.log(`NEO joined\t${JSON.stringify({ above, below, both })}`);
+    for (const name of names) console.log(`NEO notes\t${JSON.stringify({ file: `${name}.html`, html: await call('aux:read', book, name), lines: noteLines(disk(name)) })}`);
+    console.log(`NEO kept\t${JSON.stringify({ file: kept, before: mine, own, last })}`);
+    console.log(`Read by NEO: ${names.length} pages of notes`);
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // NEO's names for chapters live in its window, so only those functions are loaded.
 function neoNames(meta) {
   const other = { copyright: 'Copyright', dedication: 'Dedication', epigraph: 'Epigraph', prologue: 'Prologue', part: 'Part', epilogue: 'Epilogue', acknowledgments: 'Acknowledgments', about: 'About the Author' };
@@ -337,6 +403,7 @@ async function main() {
   if (original === '--created' && copy) return created(copy);
   if (original === '--snapshots' && copy && rest.length === 2) return snapshots(copy, ...rest);
   if (original === '--darlings' && copy && rest.length === 2) return darlings(copy, ...rest);
+  if (original === '--notes' && copy && rest.length === 2) return notes(copy, ...rest);
   if (original === '--days' && copy && rest.length === 1) return days(copy, rest[0]);
   if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...');
   const { changed, arranged } = named(rest);
