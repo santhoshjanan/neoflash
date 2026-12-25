@@ -656,7 +656,7 @@ With 100 chapters of 800 words of notes each, the page is there in 8 ms the firs
 - [x] In a made-up book, by keys: write on both kinds of page with Malayalam and italics, close and open, turn the option off, join and undo, restore the whole book and undo, make a page read-only, and stop NeoFlash while typing.
 - [x] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the handoff notes. Run the checks on both systems. Commit. Ask the writer to try it.
 
-**Accepted** on 25 December 2026, for the writer to try. Results are in [review](../../design/review.md#n6-build-3-native-results--25-december-2026). The Keyboard shortcuts window also names F6 in Notes.
+**Accepted** on 25 December 2026, and approved by the writer on the same day. Results are in [review](../../design/review.md#n6-build-3-native-results--25-december-2026). The Keyboard shortcuts window also names F6 in Notes.
 
 ## Not in N6
 

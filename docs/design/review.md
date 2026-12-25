@@ -902,7 +902,7 @@ Darlings, built as 0.15.0 from Tasks 51 to 55 of the [plan](../superpowers/plans
 
 ## N6 Build 3 native results · 25 December 2026
 
-Notes, built as 0.16.0 from Tasks 56 to 60 of the [plan](../superpowers/plans/2026-12-24-neo-preservation.md#build-3--notes-0160). The writer has not tried it yet. Not released.
+Notes, built as 0.16.0 from Tasks 56 to 60 of the [plan](../superpowers/plans/2026-12-24-neo-preservation.md#build-3--notes-0160). Approved by the writer on 25 December 2026. Not released.
 
 **What it does** View, then Notes, opens a page beside the story. The Book has one page, and with Chapter notes pages on in Options each chapter has one. The list on the left shows them all. Notes never count as story words. When a chapter joins another one, its notes go along, and when it leaves the book they go to Darlings. The files are NEO's own.
 
