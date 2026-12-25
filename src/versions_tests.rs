@@ -35,7 +35,7 @@ fn act(app: &mut App, action: Action) {
 pub fn save(app: &mut App) {
     let _ = app.update(Msg::Save);
 }
-fn all(app: &App) -> Vec<Snapshot> {
+pub fn all(app: &App) -> Vec<Snapshot> {
     app.book.as_ref().unwrap().book.snapshots().unwrap()
 }
 fn kinds(app: &App) -> Vec<Kind> {
@@ -288,14 +288,14 @@ fn a_long_novel_is_kept_quickly() {
         ));
     }
 }
-fn press(app: &mut App, key: Named) {
+pub fn press(app: &mut App, key: Named) {
     let _ = app.update(Msg::Key(Key::Named(key), Modifiers::empty(), false));
     let _ = app.update(Msg::Released);
 }
 fn past(app: &App) -> &Past {
     app.past.as_ref().unwrap()
 }
-fn look(app: &mut App) {
+pub fn look(app: &mut App) {
     let _ = app.update(Msg::Versions(Act::Open));
 }
 fn marked(app: &App) -> Vec<String> {
@@ -493,6 +493,8 @@ fn keys_reach_everything_and_escape_returns_to_the_caret() {
     look(&mut app);
     press(&mut app, Named::Tab);
     press(&mut app, Named::Tab);
+    press(&mut app, Named::ArrowDown);
+    press(&mut app, Named::ArrowDown);
     press(&mut app, Named::Enter);
     assert!(app.screen == Screen::Page && app.editor.text() == text && !app.dirty);
 }

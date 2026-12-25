@@ -62,7 +62,8 @@ impl App {
         let Some(step) = self.history.next(back) else {
             return;
         };
-        if !step.edits.is_empty() {
+        // Typing changes one chapter, on the page. All else is written at once.
+        if !step.edits.is_empty() || step.chapters.len() > 1 {
             if self.ready_to_arrange() && self.history.can(back) && self.apply_step(&step) {
                 self.history.moved(back);
             }
@@ -355,7 +356,7 @@ impl App {
         let chapters = vec![(id, Some(whole), Some(upper)), (new, None, Some(lower))];
         self.make_step(chapters, edit, from, to, false);
     }
-    fn here(&self) -> Caret {
+    pub fn here(&self) -> Caret {
         Caret {
             id: self.on_page().unwrap_or_default().into(),
             cursor: Some(self.editor.content.cursor()),

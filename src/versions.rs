@@ -20,6 +20,9 @@ pub enum Act {
     Scroll(bool),
     Take,
     Copy,
+    // Asks whether to bring back the whole book, or else the open chapter.
+    Restore(bool),
+    Sure,
     Press,
 }
 // Where the keys go.
@@ -68,6 +71,8 @@ pub struct Past {
     paragraphs: HashSet<String>,
     then: Option<Version>,
     pub why: Option<String>,
+    // Whether anything would change if the whole book went back.
+    pub whole: bool,
     pub chapters: Vec<Old>,
     pub open: usize,
     pub lines: Vec<Line>,
@@ -75,6 +80,19 @@ pub struct Past {
 impl Past {
     pub fn shown(&self) -> Option<&Snapshot> {
         self.all.get(self.at)
+    }
+    pub fn now(&self) -> &Version {
+        &self.now
+    }
+    pub fn then(&self) -> Option<&Version> {
+        self.then.as_ref()
+    }
+    pub fn plan(&self, chapter: Option<&str>) -> Option<restore::Plan> {
+        Some(restore::plan(&self.now, self.then.as_ref()?, chapter))
+    }
+    // The same chapters stand in another order.
+    pub fn moved(&self) -> bool {
+        self.whole && self.differing() + self.added() == 0
     }
     pub fn differing(&self) -> usize {
         let differ = self.chapters.iter().filter(|c| c.fate != Fate::Same);
@@ -106,7 +124,7 @@ impl Past {
         (why, what)
     }
     fn read(&mut self, book: &chapters::Book) {
-        (self.then, self.why) = (None, None);
+        (self.then, self.why, self.whole) = (None, None, false);
         (self.open, self.chapters, self.lines) = (0, Vec::new(), Vec::new());
         if self.all.is_empty() {
             return;
@@ -118,9 +136,10 @@ impl Past {
                 return;
             }
         };
+        self.whole = !restore::plan(&self.now, &then, None).is_empty();
         let olds = book.headings(&then).into_iter().map(|h| {
             let same = |a: &Version, b: &Version| {
-                a.texts.get(&h.id) == b.texts.get(&h.id)
+                (h.kind == "Contents" || a.texts.get(&h.id) == b.texts.get(&h.id))
                     && a.titles.get(&h.id) == b.titles.get(&h.id)
                     && a.kinds.get(&h.id) == b.kinds.get(&h.id)
             };
@@ -346,6 +365,11 @@ impl App {
                     self.open_versions();
                 }
             }
+            Act::Restore(whole) => {
+                self.ask_restore(whole);
+                return self.settle();
+            }
+            Act::Sure => self.restore(),
             Act::Copy => {
                 let past = self.past.as_ref().filter(|_| self.may_copy_version());
                 let lines = past.iter().flat_map(|past| &past.lines);
@@ -468,6 +492,7 @@ impl App {
             now,
             then: None,
             why: None,
+            whole: false,
             chapters: Vec::new(),
             open: 0,
             lines: Vec::new(),
@@ -507,7 +532,19 @@ impl App {
         past.is_some_and(|past| past.lines.iter().any(|line| !line.text.is_empty()))
     }
     pub fn version_choices(&self) -> Vec<(String, Msg)> {
-        vec![("Close".to_owned(), Msg::Versions(Act::Close))]
+        let own = |label: &str, act| (label.to_owned(), Msg::Versions(act));
+        let may = self.book.as_ref().is_some_and(|o| o.book.may_change());
+        let past = self.past.as_ref().filter(|_| may);
+        let open = past.and_then(|past| past.chapters.get(past.open));
+        let mut all = Vec::new();
+        if open.is_some_and(|old| old.fate != Fate::Same) {
+            all.push(own("Restore This Chapter", Act::Restore(false)));
+        }
+        if past.is_some_and(|past| past.whole) {
+            all.push(own("Restore Whole Book", Act::Restore(true)));
+        }
+        all.push(own("Close", Act::Close));
+        all
     }
     // Every key while the versions are shown. None of them reaches the page.
     pub fn versions_key(
@@ -549,4 +586,4 @@ fn changes(chapters: usize) -> String {
 }
 #[cfg(test)]
 #[path = "versions_tests.rs"]
-mod tests;
+pub mod tests;

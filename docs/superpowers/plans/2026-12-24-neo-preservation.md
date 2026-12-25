@@ -191,7 +191,7 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 - Afterwards the restored chapter is on the page, and "Restored from yesterday at 9:40 PM. Ctrl+Z undoes it." is said. Ctrl+Z gives back the exact book. Undo never removes a snapshot.
 - Restore Whole Book is not offered when nothing differs.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `one_chapter_goes_back_with_its_title`, `a_chapter_that_left_returns_to_its_place`, `the_whole_book_goes_back`: compared with the files, character for character, with Malayalam, footnotes and hidden lines.
   - `undo_gives_back_the_exact_book`, and Redo restores it again.
   - `a_failed_safety_snapshot_changes_nothing_and_can_be_retried`.
@@ -201,8 +201,18 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
   - `notes_summaries_and_darlings_stay`: the three files are unchanged.
   - `the_question_names_what_changes`, `cancel_changes_nothing`.
   - `a_damaged_chapter_stops_the_restore`.
-- [ ] Implement.
-- [ ] Run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Run the checks on both systems, tick, commit.
+
+**Result, 24 December 2026.** Restore This Chapter and Restore Whole Book work, and one Ctrl+Z takes either back. 504 tests pass on Windows and 494 on Ubuntu. Six failed with five rules broken on purpose. One test stops a whole-book restore at every write, once as a failed write and once as a crash. The book can be opened each time, and the safety snapshot has every word. Done by keys on Windows at 1050 by 780 and 780 by 480.
+
+- The code is in `src/restore.rs`. `plan` compares two versions, and the same function gives the changes for Undo.
+- If several chapters lose words in one step, they are now all written before the list and all go back when one fails. Before, only one failed chapter could be shown.
+- Testing found a fault in Undo: a step that gave several chapters other words, without a change to the list, was taken back in the first chapter only. Repaired.
+- A chapter that returns may find an older file of its own that no list names. Its words are set aside as `chapters/<id>.html.<random>.bak`. NEO overwrites that file.
+- When only the order changed, the view says "Every chapter is the same as now, in another order", and only Restore Whole Book is offered.
+- The words of a Contents page are built, so they are never compared or restored.
+- If the safety snapshot fails, the message also gives the reason.
 
 ### Task 50: Accept and record 0.14.0
 

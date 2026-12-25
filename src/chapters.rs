@@ -69,6 +69,11 @@ pub enum ListEdit {
         id: String,
         title: String,
     },
+    Kind {
+        id: String,
+        // The same words as for a new entry.
+        kind: String,
+    },
     // An outline's summary of a chapter, and of its sections as NEO stores them.
     Note {
         id: String,
@@ -564,8 +569,14 @@ impl Book {
         self.ready()?;
         list(&self.dir)?;
         writable(&self.dir.join("book.json"))?;
+        // A Contents page that becomes a chapter again may get its words back.
+        let becomes = |id: &str| {
+            let to = |edit: &ListEdit| matches!(edit, ListEdit::Kind { id: i, kind } if i == id && kind != "contents");
+            self.is_contents(id) && change.edits.iter().any(to)
+        };
         for (id, _) in &change.files {
-            if let Some(reason) = self.refused(id).filter(|_| self.lists(id)) {
+            let refused = self.refused(id).filter(|_| self.lists(id) && !becomes(id));
+            if let Some(reason) = refused {
                 return Err(io::Error::other(reason.to_string()));
             }
             writable(&self.file(id))?;
@@ -586,7 +597,12 @@ impl Book {
             let known = self.files.get(id).filter(|_| self.lists(id));
             known.is_none_or(|known| letters(html).contains(&letters(known)))
         };
-        let (first, last): (Vec<_>, Vec<_>) = change.files.iter().partition(gains);
+        let (mut first, mut last): (Vec<_>, Vec<_>) = change.files.iter().partition(gains);
+        // One chapter that could not lose its words is shown on the page. Of
+        // several none may be left behind, so they can all go back instead.
+        if last.len() > 1 {
+            first.append(&mut last);
+        }
         let (mut done, mut written) = (Arranged::default(), Vec::new());
         let step = || -> io::Result<()> {
             for (id, html) in first {
@@ -627,6 +643,29 @@ impl Book {
             fs::remove_file(&file)?;
             self.files.remove(id);
         }
+        Ok(())
+    }
+    // A chapter that comes back may find an older file in its place. No list
+    // names that file, so its words are set aside first.
+    pub fn make_way(&mut self, id: &str, html: &str) -> io::Result<()> {
+        self.ready()?;
+        if self.lists(id) {
+            return Ok(());
+        }
+        let now = match self.read(id) {
+            Ok(now) => now,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.files.remove(id);
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+        };
+        if now != html && has_words(&now) {
+            let aside = format!("{id}.html.{}.bak", random(6));
+            let aside = self.dir.join("chapters").join(aside);
+            write(&aside, now.as_bytes(), &mut |_| Ok(()))?;
+        }
+        self.files.insert(id.into(), now);
         Ok(())
     }
     // Made to a fresh copy of the list, so what another program changed stays.
@@ -727,19 +766,27 @@ impl Book {
                 id: id.clone(),
                 title: self.title_of(id).into(),
             },
+            ListEdit::Kind { id, .. } => ListEdit::Kind {
+                id: id.clone(),
+                kind: self.kind_of(id)?,
+            },
         })
     }
-    fn putting_back(&self, id: &str) -> Option<ListEdit> {
+    // The kind as it is stored, also where NEO 1 kept it as a place in the order.
+    fn kind_of(&self, id: &str) -> Option<String> {
         let all = neo::chapters(&self.meta);
         let kind = all.iter().find(|h| h.id == id)?.kind;
         let shown = |(_, name): &&(&str, &str)| *name == kind;
         let known = neo::KINDS.iter().find(shown);
         let known = known.map_or("unnumbered", |(stored, _)| stored);
         let stored = self.meta["chapterKinds"][id].as_str().unwrap_or(known);
+        Some(stored.into())
+    }
+    fn putting_back(&self, id: &str) -> Option<ListEdit> {
         Some(ListEdit::Insert {
             id: id.into(),
             after: self.above(id),
-            kind: stored.into(),
+            kind: self.kind_of(id)?,
             title: self.title_of(id).into(),
         })
     }
@@ -975,6 +1022,16 @@ fn apply(meta: &mut Value, edit: &ListEdit) -> io::Result<()> {
         ListEdit::Title { id, title } => {
             let title = Some(&title[..]).filter(|title| !title.trim().is_empty());
             set(meta, "chapterTitles", id, title);
+            return Ok(());
+        }
+        ListEdit::Kind { id, kind } => {
+            settle_roles(meta);
+            if let Some(fields) = meta.as_object_mut() {
+                fields.shift_remove("prologue");
+                fields.shift_remove("epilogue");
+            }
+            let kind = Some(&kind[..]).filter(|kind| *kind != "chapter");
+            set(meta, "chapterKinds", id, kind);
             return Ok(());
         }
         ListEdit::Note { id, text } => {

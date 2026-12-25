@@ -66,6 +66,12 @@ pub enum Ask {
         // Where the focus was.
         back: Option<usize>,
     },
+    // Whether to bring back a chapter, or the whole book, as it was then.
+    Restore {
+        name: String,
+        chapter: Option<String>,
+        failed: Option<String>,
+    },
     // Whether to count something else, asked from Options.
     Count {
         to: progress::Unit,
@@ -265,7 +271,7 @@ impl App {
         }
         if let Some(Ask::Options { back, .. } | Ask::Goals { back, .. }) = asked {
             self.focus = back;
-        } else if self.screen == Screen::Page {
+        } else if self.screen != Screen::Shelf {
             self.focus = None;
         } else if let Some(Ask::Missing(id, _)) = asked {
             self.focus_book(Some(id));
@@ -573,6 +579,11 @@ impl App {
                 skipped,
                 failed,
             }) => self.setup_choices(*looks, *skipped, failed.is_some()),
+            Some(Ask::Restore { failed, .. }) => {
+                let go = if failed.is_some() { "Retry" } else { "Restore" };
+                let sure = Msg::Versions(versions::Act::Sure);
+                vec![own("Cancel", Msg::Stay), own(go, sure)]
+            }
             Some(Ask::Count { to, .. }) => vec![
                 own("Cancel", Msg::Stay),
                 (format!("Count {}", to.name(2)), Msg::CountSure),
@@ -1292,6 +1303,22 @@ impl App {
             Some(Ask::Typography) => ("Typography", self.font_choices(look)),
             Some(Ask::Options { failed, .. }) => {
                 ("Options", self.options_view(failed.as_deref(), look))
+            }
+            Some(Ask::Restore {
+                name,
+                chapter,
+                failed,
+            }) => {
+                let lines = self.restore_lines(name, chapter.as_deref()).into_iter();
+                let mut lines: Vec<_> = lines.map(|words| line(words).into()).collect();
+                if let Some(failed) = failed {
+                    lines.insert(0, line(failed.clone()).color(look.ring).into());
+                }
+                let title = match chapter {
+                    Some(_) => "Restore this chapter?",
+                    None => "Restore the whole book?",
+                };
+                (title, lines)
             }
             Some(Ask::Count { to, .. }) => (
                 match to {

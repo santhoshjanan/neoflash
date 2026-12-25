@@ -23,6 +23,7 @@ mod outline_view;
 mod own;
 mod progress;
 mod recovery;
+mod restore;
 mod session;
 mod shelf;
 mod snapshots;

@@ -31,6 +31,7 @@ pub fn row_top(past: &Past) -> f32 {
 // What is said about the version as a whole.
 fn note(past: &Past) -> String {
     let differ = match past.differing() {
+        0 if past.moved() => "Every chapter is the same as now, in another order".into(),
         0 => "Every chapter is the same as now".into(),
         1 => "1 chapter differs from now".into(),
         many => format!("{many} chapters differ from now"),

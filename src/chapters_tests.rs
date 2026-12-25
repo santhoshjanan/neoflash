@@ -905,3 +905,68 @@ fn reading_only_books_take_none() {
     assert_eq!(error.to_string(), Reason::Unmarked.to_string());
     assert!(listing(&copy) == before);
 }
+
+#[test]
+fn a_restore_stopped_at_any_write_loses_nothing() {
+    let texts = |book: &Book| book.version().unwrap().texts;
+    let mut stops = 0;
+    for crash in [false, true] {
+        for fail in 1.. {
+            let (_root, copy) = working_copy();
+            let old = salt(&copy).version().unwrap();
+            put(&copy, "book-salt/chapters/c1.html", "<p>മഴ one</p>");
+            put(&copy, "book-salt/chapters/c3.html", "<p>Now three</p>");
+            put(&copy, "book-salt/chapters/n1.html", "<p>New</p>");
+            let mut book = salt(&copy);
+            arrange(
+                &mut book,
+                vec![insert("n1", Some("c1"), "chapter"), remove("c2")],
+            );
+            let now = book.version().unwrap();
+            book.snapshot(Kind::Restore, 1_800_000_000_000).unwrap();
+            let plan = crate::restore::plan(&now, &old, None);
+            assert_eq!((plan.files.len(), plan.returning.len()), (3, 1));
+            let files = plan.files.iter();
+            let files = files.map(|id| (id.clone(), plan.to.texts[id].clone()));
+            let next = Change {
+                files: files.collect(),
+                edits: plan.edits,
+            };
+            let mut step = 0;
+            let result = book.arrange_with(&next, &mut |_| {
+                step += 1;
+                if step == fail || crash && step > fail {
+                    Err(io::Error::other("stopped"))
+                } else {
+                    Ok(())
+                }
+            });
+            let again = salt(&copy);
+            let after = again.version().unwrap();
+            if result.is_ok() {
+                assert!(step < fail);
+                assert!(after.order == old.order && after.texts == old.texts);
+                stops += fail;
+                break;
+            }
+            // Either program finds a whole book, and the snapshot has every word.
+            let last = after.order == old.order;
+            assert!(last || after.order == now.order, "{crash} {fail}");
+            if last && crash {
+                // The list was written, and it is written last.
+                assert_eq!(after.texts, old.texts);
+            }
+            for (id, text) in &after.texts {
+                let known = [now.texts.get(id), old.texts.get(id)];
+                assert!(known.contains(&Some(text)), "{crash} {fail} {id}");
+            }
+            // A write that fails leaves the old list, so this stop is only a crash.
+            if !crash && !last {
+                assert_eq!(texts(&book), now.texts, "{fail}");
+            }
+            let all = again.snapshots().unwrap();
+            assert_eq!(again.earlier(&all, all.len() - 1).unwrap().texts, now.texts);
+        }
+    }
+    assert!(stops > 8, "{stops}");
+}
