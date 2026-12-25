@@ -430,3 +430,14 @@ fn pages_are_counted_as_the_story_is() {
     act(&mut app, Act::Open);
     assert_eq!(lines(&app)[1].2, 5);
 }
+#[test]
+fn a_page_of_notes_is_listed_without_numbers() {
+    let note = "<span class=\"fn\" data-note=\"n\">\u{200b}</span>";
+    let editor = |html: &str| Editor::styled(Chapter::of_notes(html).unwrap());
+    let words = format!("<p>{note}</p><p>Tide{note} table</p>");
+    let peek = Peek::of(&editor(&words), &words).unwrap();
+    assert_eq!((&peek.first[..], peek.words), ("Tide table", 2));
+    let only = format!("<p>{note}</p>");
+    assert_eq!(Peek::of(&editor(&only), &only).unwrap().first, WORDLESS);
+    assert!(Peek::of(&editor("<p><br></p>"), "<p><br></p>").is_none());
+}

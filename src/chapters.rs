@@ -32,6 +32,7 @@ pub struct Entry {
     pub opening: String,
     pub story: bool,
     pub words: usize,
+    pub footnotes: usize,
 }
 // Why a chapter can only be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -314,6 +315,7 @@ impl Book {
                 id: heading.id.clone(),
                 opening: known.map(|e| e.opening.clone()).unwrap_or_default(),
                 words: known.map_or(0, |e| e.words),
+                footnotes: known.map_or(0, |e| e.footnotes),
             });
             if known.is_none() {
                 self.describe(&heading.id);
@@ -333,10 +335,17 @@ impl Book {
                 (text, first)
             }
         };
+        let footnotes = crate::markup::footnotes(html);
         for entry in self.entries.iter_mut().filter(|e| e.id == id) {
+            entry.footnotes = footnotes;
             entry.words = count(&text, self.unit);
             entry.opening = first.graphemes(true).take(80).collect();
         }
+    }
+    // How many footnotes the book has before this chapter.
+    pub fn footnotes_before(&self, id: &str) -> usize {
+        let above = self.entries.iter().take_while(|e| e.id != id);
+        above.map(|e| e.footnotes).sum()
     }
     // The title, subtitle and author for the title page, as NEO shows them there.
     pub fn details(&self) -> [String; 3] {
@@ -450,7 +459,12 @@ impl Book {
                 let names = self.entries.iter().filter(shown).map(Entry::label);
                 names.collect::<Vec<_>>().join("\n")
             }
-            Some(_) => html.as_deref().map(shown).unwrap_or_default(),
+            Some(_) => {
+                let html = html.as_deref().unwrap_or_default();
+                let first = self.footnotes_before(id) + 1;
+                let page = Chapter::parse(html).map(|chapter| chapter.numbered(first).0.text());
+                page.unwrap_or_else(|| shown(html))
+            }
             None => {
                 let chapter = html.as_deref().and_then(Chapter::parse);
                 return chapter.ok_or((Reason::Unsupported, String::new()));

@@ -10,7 +10,7 @@ use iced::{
     },
 };
 use keyboard::{Key, Modifiers, key::Named};
-use markup::{Chapter, Passage, Place};
+use markup::{Chapter, Numbers, Passage, Place};
 use progress::count;
 use versions::Line;
 
@@ -50,6 +50,8 @@ pub struct Placing {
     pub chapters: Vec<(String, String)>,
     pub open: usize,
     chapter: Option<Chapter>,
+    // The footnotes of the book before it.
+    before: usize,
     spots: Vec<Spot>,
     at: usize,
     // The chapter with the passage in it.
@@ -57,14 +59,15 @@ pub struct Placing {
     // The line where the passage begins.
     pub first: usize,
 }
-fn lines_of(chapter: &Chapter) -> Vec<Line> {
-    let (text, styles) = (chapter.text(), chapter.all_styles());
+fn lines_of(chapter: &Chapter, before: usize) -> (Vec<Line>, Numbers) {
+    let (page, numbers) = chapter.numbered(before + 1);
+    let (text, styles) = (page.text(), page.all_styles());
     let lines = text.split('\n').zip(styles).map(|(text, styles)| Line {
         text: text.to_owned(),
         styles,
         gone: Vec::new(),
     });
-    lines.collect()
+    (lines.collect(), numbers)
 }
 impl Page {
     pub fn chosen(&self) -> Option<&Darling> {
@@ -78,7 +81,7 @@ impl Page {
             return;
         };
         self.lines = match darling.passage().paper() {
-            Some(chapter) => lines_of(&chapter),
+            Some(chapter) => lines_of(&chapter, 0).0,
             None => {
                 let lines = darling.text().split('\n').map(|text| Line {
                     text: text.to_owned(),
@@ -102,7 +105,9 @@ impl Placing {
             if let Some((chapter, from, to)) = made {
                 self.at = at;
                 self.first = from.0;
-                self.lines = lines_of(&chapter);
+                let numbers;
+                (self.lines, numbers) = lines_of(&chapter, self.before);
+                let (from, to) = (numbers.shown(from), numbers.shown(to));
                 for (i, line) in self.lines.iter_mut().enumerate() {
                     if (from.0..=to.0).contains(&i) {
                         let start = if i == from.0 { from.1 } else { 0 };
@@ -469,6 +474,7 @@ impl App {
                 .collect(),
             open: at,
             chapter: None,
+            before: 0,
             spots: Vec::new(),
             at: 0,
             lines: Vec::new(),
@@ -494,6 +500,8 @@ impl App {
             return false;
         };
         let chapter = self.chapter_now(&id);
+        let open = self.book.as_ref();
+        let before = open.map_or(0, |open| open.book.footnotes_before(&id));
         let Some(page) = &mut self.aside else {
             return false;
         };
@@ -504,7 +512,7 @@ impl App {
         let found = chapter.as_ref().map(|c| spots(c, darling, &passage));
         let (all, first) = found.unwrap_or_default();
         (placing.open, placing.chapter, placing.spots) = (at, chapter, all);
-        placing.lines = Vec::new();
+        (placing.before, placing.lines) = (before, Vec::new());
         placing.move_to(&passage, first, true) || placing.move_to(&passage, first, false)
     }
     fn place_darling(&mut self) {

@@ -140,7 +140,7 @@ impl App {
             sprint: gain.sprint,
             unit: self.unit,
             from: at(from),
-            to: at(self.editor.content.cursor()),
+            to: at(self.editor.cursor()),
             chapters: vec![(id, Some(before), self.editor.chapter().cloned())],
             edits: Vec::new(),
             back: Vec::new(),
@@ -152,7 +152,7 @@ impl App {
         }
     }
     fn rewrite(&mut self, next: Chapter, at: Place, merge: bool) -> Task<Msg> {
-        let from = self.editor.content.cursor();
+        let from = self.editor.cursor();
         if let Some(before) = self.editor.chapter().cloned() {
             self.editor.become_chapter(next, caret(at));
             self.note(before, from, merge);
@@ -295,7 +295,7 @@ impl App {
             }
             self.load(&step.to.id, (0, 0));
             if let Some(cursor) = step.to.cursor.filter(|_| self.writing()) {
-                self.editor.content.move_to(cursor);
+                self.editor.move_to(cursor);
             }
         }
         if done.both {
@@ -383,7 +383,7 @@ impl App {
     pub fn here(&self) -> Caret {
         Caret {
             id: self.on_page().unwrap_or_default().into(),
-            cursor: Some(self.editor.content.cursor()),
+            cursor: Some(self.editor.cursor()),
         }
     }
     fn backspace_at_start(&mut self) -> Option<Task<Msg>> {

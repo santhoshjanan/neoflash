@@ -321,7 +321,7 @@ impl App {
                             span(&line.text[range])
                                 .font(run.face.font)
                                 .size(run.face.size)
-                                .color(if run.gray { colours.soft } else { colours.ink })
+                                .color(typography::colour(run.ink, &colours))
                                 .underline(gone)
                                 .background_maybe(gone.then_some(colours.selection)),
                         );

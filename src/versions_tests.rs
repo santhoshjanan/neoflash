@@ -666,3 +666,38 @@ fn a_very_long_paragraph_is_not_compared_word_by_word() {
     let (old, now) = (words("old"), words("new"));
     assert_eq!(gone(&[&old], &[&now]), [Gone::All]);
 }
+#[test]
+fn an_earlier_version_counts_its_footnotes_from_one() {
+    const NOTE: &str = "<span class=\"fn\" data-note=\"n\">\u{200b}</span>";
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    set_moment(NOON);
+    app.moment = || AT.get();
+    let two = format!("<p>One{NOTE} two</p>");
+    put(&dir, "book-salt/chapters/c1.html", &two);
+    let words = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    let ten = words.map(|word| format!("{word}{NOTE} ")).concat();
+    let ten = format!("<p>{ten}red sky.</p>");
+    put(&dir, "book-salt/chapters/c3.html", &ten);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c3");
+    save(&mut app);
+    act(
+        &mut app,
+        Action::Move(iced::widget::text_editor::Motion::DocumentEnd),
+    );
+    for _ in 0..8 {
+        act(&mut app, Action::Edit(Edit::Backspace));
+    }
+    set_moment(NOON + HOUR);
+    look(&mut app);
+    let line = &past(&app).lines[0];
+    assert!(
+        line.text.starts_with("a¹ b² ") && line.text.ends_with("j¹⁰ red sky."),
+        "{}",
+        line.text
+    );
+    // Only the words that are gone are marked, and not the numbers.
+    assert_eq!(marked(&app), ["red sky."]);
+    assert_eq!(line.said(), format!("{} red sky.", words.join(" ")));
+}

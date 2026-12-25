@@ -270,7 +270,7 @@ fn cut_copy_and_paste_follow_the_typing_rules() {
 
     let (_desk, mut app) = page(Kind::Book, State::Selected);
     let words = app.editor.text();
-    assert!(words.contains('†'));
+    assert!(words.contains('¹'));
     let settled = app.settle().units();
     assert_eq!(app.update(Msg::Cut).units(), settled);
     assert_eq!(app.editor.text(), words);

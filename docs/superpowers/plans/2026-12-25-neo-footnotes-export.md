@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Task 61 is built. The writer starts each task.
+**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 and 62 are built. The writer starts each task.
 
 **Goal:** A writer can add footnotes, leave a "come back to this" note at any place in the story, and turn the finished book into an EPUB or a Word file.
 
@@ -151,14 +151,28 @@ Copy and Cut on the page still put `†` and `⚑` on the clipboard. That is par
 - A step in the history keeps the numbers of its own time. When it is undone, its chapter and caret are numbered again first.
 - An earlier version and a Darling are numbered from 1.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `numbers_run_through_the_book`: two in Chapter 1 and one in Chapter 2, also when Chapter 2 is moved up.
   - `numbering_changes_no_file`: opening and leaving a chapter that starts at 12 writes nothing, adds no step, and shows no unsaved mark.
   - `the_caret_never_stands_in_a_number`: Left, Right, Up, Down, a click and a selection with Shift, at `¹²`.
   - `the_tenth_footnote_moves_no_caret`: 9 footnotes, a tenth before the caret, undo and redo. The caret stays between the same letters.
   - `a_place_is_found_again`: `places.nf` from today's version still leads to the same letter when the number has two digits.
-- [ ] Implement.
-- [ ] By keys: numbers 1 to 12 in an English and a Malayalam sentence, on Paper and on Night, at three font sizes. If a font lacks some digits, use the font of the menus for all of them. Then break three rules on purpose, run the checks, tick, commit.
+- [x] Implement.
+- [x] By keys: numbers 1 to 12 in an English and a Malayalam sentence, on Paper and on Night, at three font sizes. If a font lacks some digits, use the font of the menus for all of them. Then break three rules on purpose, run the checks, tick, commit.
+
+**Built** on 25 December 2026. The design differs from the text above in one way, to keep words safe: only the page shows numbers. The chapter in memory, its history, the recovery draft, `places.nf` and the files keep `†`, so a place saved by an older version still fits.
+
+- `Chapter::numbered(first)` gives the page and a `Numbers`, which turns a place in the chapter into a place on the page and back. There is no `places` argument, and `src/history.rs` did not change.
+- `Editor::steady` gets the place the caret came from, and whether the mouse was used. After a click exactly in the middle, the caret goes after the number.
+- `src/main.rs` numbers the page again after each message, and does nothing when the number of footnotes before the chapter is the same.
+- Footnotes in lines that cannot be changed count too, as in NEO.
+- Footnotes and flags have the accent colour. In a gray outline note they stay gray. Nirmala UI has only `¹²³`, so with it all digits come from Segoe UI.
+- Words copied from an earlier version leave the numbers out. The first words of a Notes page in the list have no numbers either.
+- `vendor/iced_graphics` looks up the letter size by the exact type of a highlight, which now holds an `Ink` colour. With any other type every letter gets the English size. A test caught this.
+
+Copy and Cut on the page now put the numbers on the clipboard. That is part of Task 64.
+
+**Checked** 656 tests on Windows and 646 on Ubuntu pass, with 94.44% line coverage. Ten rules were broken on purpose, and each time a test failed. Looked at in the running program with Georgia and Nirmala UI: 1 to 12 in an English and a Malayalam sentence, on Paper and on Night, at 16, 22, 28 and 36, with nothing written to the files. By keys, Left and Right step over `¹²` at once, words typed on both sides land beside the mark in the file, and undo and save give the same bytes back.
 
 ### Task 63: Write, change and remove a footnote
 

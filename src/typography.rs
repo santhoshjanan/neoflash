@@ -1,4 +1,5 @@
 use crate::markup::Shown;
+pub use iced::advanced::graphics::text::editor::Ink;
 use iced::advanced::graphics::text::editor::SizedFont;
 use iced::{
     Font, Theme,
@@ -148,6 +149,14 @@ fn has_faces(c: char) -> bool {
         _ => false,
     }
 }
+// An outline note is soft, and a footnote's number or a flag has the accent.
+pub fn colour(ink: Ink, colours: &crate::theme::Palette) -> iced::Color {
+    match ink {
+        Ink::Page => colours.ink,
+        Ink::Soft => colours.soft,
+        Ink::Accent => colours.accent,
+    }
+}
 // Draws a page: Indic runs in their own font, and bold and italic in the English one.
 pub struct Page {
     look: Look,
@@ -167,11 +176,23 @@ impl Page {
         }
     }
 }
+impl Page {
+    // One font for every digit. Nirmala UI has only ¹, ² and ³.
+    fn mark(&self) -> SizedFont {
+        let plain = self.face(false, false);
+        if self.look.english == "Nirmala UI" {
+            return SizedFont {
+                font: Font::with_name("Segoe UI"),
+                ..plain
+            };
+        }
+        plain
+    }
+}
 impl Highlighter for Page {
     type Settings = Look;
-    // The face, and whether the words are a gray outline note.
-    type Highlight = (SizedFont, bool);
-    type Iterator<'a> = std::vec::IntoIter<(Range<usize>, (SizedFont, bool))>;
+    type Highlight = (SizedFont, Ink);
+    type Iterator<'a> = std::vec::IntoIter<(Range<usize>, (SizedFont, Ink))>;
     fn new(look: &Look) -> Self {
         Self {
             look: look.clone(),
@@ -198,26 +219,36 @@ impl Highlighter for Page {
         let shown = self.look.styles.get(self.indic.current_line());
         let shown = shown.cloned().unwrap_or_default();
         let mut runs: Vec<_> = self.indic.highlight_line(line).collect();
+        let marks = shown.iter().filter(|style| style.mark);
+        let marks = marks.map(|style| (style.range.clone(), self.mark()));
+        let marks: Vec<_> = marks.filter(|m| line.get(m.0.clone()).is_some()).collect();
         if shown.iter().any(|style| style.gray) {
             // Every letter of a gray line needs a run, so the gaps get the page's face.
+            runs.extend(marks);
+            runs.sort_by_key(|(range, _)| range.start);
             let (mut all, mut at) = (Vec::new(), 0);
             for (range, face) in runs {
                 if at < range.start {
-                    all.push((at..range.start, (self.face(false, false), true)));
+                    all.push((at..range.start, (self.face(false, false), Ink::Soft)));
                 }
                 at = range.end;
-                all.push((range, (face, true)));
+                all.push((range, (face, Ink::Soft)));
             }
             if at < line.len() {
-                all.push((at..line.len(), (self.face(false, false), true)));
+                all.push((at..line.len(), (self.face(false, false), Ink::Soft)));
             }
             return all.into_iter();
         }
         let mut runs: Vec<_> = runs
             .drain(..)
-            .map(|(range, face)| (range, (face, false)))
+            .map(|(range, face)| (range, (face, Ink::Page)))
             .collect();
-        for style in shown {
+        runs.extend(
+            marks
+                .into_iter()
+                .map(|(range, face)| (range, (face, Ink::Accent))),
+        );
+        for style in shown.into_iter().filter(|style| !style.mark) {
             let mut last: Option<Range<usize>> = None;
             let face = self.face(style.bold, style.italic);
             let words = line.get(style.range.clone()).unwrap_or_default();
@@ -230,12 +261,12 @@ impl Highlighter for Page {
                 match &mut last {
                     Some(range) if range.end == start => range.end = end,
                     _ => {
-                        runs.extend(last.take().map(|range| (range, (face, false))));
+                        runs.extend(last.take().map(|range| (range, (face, Ink::Page))));
                         last = Some(start..end);
                     }
                 }
             }
-            runs.extend(last.map(|range| (range, (face, false))));
+            runs.extend(last.map(|range| (range, (face, Ink::Page))));
         }
         runs.sort_by_key(|(range, _)| range.start);
         runs.into_iter()
@@ -245,7 +276,7 @@ impl Highlighter for Page {
 pub struct Run {
     pub range: Range<usize>,
     pub face: SizedFont,
-    pub gray: bool,
+    pub ink: Ink,
 }
 // The same faces for lines that are only read. Every letter is in one run.
 pub fn runs(look: &Look, lines: &[&str]) -> Vec<Vec<Run>> {
@@ -253,32 +284,32 @@ pub fn runs(look: &Look, lines: &[&str]) -> Vec<Vec<Run>> {
     let plain = page.face(false, false);
     let every = lines.iter().map(|line| {
         let (mut all, mut at) = (Vec::new(), 0);
-        for (range, (face, gray)) in page.highlight_line(line) {
+        for (range, (face, ink)) in page.highlight_line(line) {
             if at < range.start {
                 all.push(Run {
                     range: at..range.start,
                     face: plain,
-                    gray: false,
+                    ink: Ink::Page,
                 });
             }
             at = range.end;
-            all.push(Run { range, face, gray });
+            all.push(Run { range, face, ink });
         }
         if at < line.len() {
             all.push(Run {
                 range: at..line.len(),
                 face: plain,
-                gray: false,
+                ink: Ink::Page,
             });
         }
         all
     });
     every.collect()
 }
-pub fn format(&(font, gray): &(SizedFont, bool), theme: &Theme) -> Format<Font> {
+pub fn format(&(font, ink): &(SizedFont, Ink), theme: &Theme) -> Format<Font> {
     let night = *theme != Theme::Light;
     Format {
-        color: gray.then(|| crate::theme::palette(night).soft),
+        color: (ink != Ink::Page).then(|| colour(ink, &crate::theme::palette(night))),
         font: Some(font.font),
     }
 }

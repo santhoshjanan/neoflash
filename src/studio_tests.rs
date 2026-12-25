@@ -103,7 +103,7 @@ fn an_imported_book_can_be_written_and_reopened() {
     assert!(app.screen == Screen::Page && current(&app) == "c1" && !app.dirty);
     read(&mut app, id, "book-salt");
     go(&mut app, "c1");
-    assert_eq!(app.editor.text(), "മഴ One two†\nhidden");
+    assert_eq!(app.editor.text(), "മഴ One two¹\nhidden");
     assert!(app.editor.styles[0][0].bold);
 }
 #[test]
@@ -209,7 +209,7 @@ fn closing_with_an_unsaved_chapter_recovers_it() {
     let mut app = desk_relaunch(&desk, app);
     assert!(app.screen == Screen::Page && app.dirty && current(&app) == "c1");
     assert_eq!(app.page_status(), "Recovered draft");
-    assert_eq!(app.editor.text(), "മഴ\nOne two†\nhidden");
+    assert_eq!(app.editor.text(), "മഴ\nOne two¹\nhidden");
     assert_eq!(app.editor.content.cursor().position, caret);
     let _ = app.view();
     lock(&chapter(&dir, "c1"), false);
@@ -286,7 +286,7 @@ fn a_draft_without_its_book_can_still_be_saved() {
     let mut app = desk_relaunch(&desk, app);
     assert!(app.screen == Screen::Page && app.dirty && app.book.is_none());
     assert_eq!(app.page_status(), "Recovered draft");
-    assert_eq!(app.editor.text(), "മഴ One two†\nhidden");
+    assert_eq!(app.editor.text(), "മഴ One two¹\nhidden");
     assert!(labels(&app).contains(&"Retry".into()));
     let _ = app.view();
     // Changes are kept with the chapter's place and formatting.
@@ -394,7 +394,7 @@ fn a_refused_edit_is_explained_until_the_next_one() {
     act(&mut app, Action::Move(Motion::DocumentStart));
     act(&mut app, Action::Move(Motion::End));
     act(&mut app, Action::Edit(Edit::Backspace));
-    assert!(!app.dirty && app.editor.text() == "One two†\nhidden");
+    assert!(!app.dirty && app.editor.text() == "One two¹\nhidden");
     assert_eq!(app.page_status(), "This part cannot be changed yet");
     type_in(&mut app, "!");
     assert_eq!(app.page_status(), "Unsaved changes");
@@ -1371,11 +1371,10 @@ fn undo_all_then_redo_all_returns_both_states() {
                 assert!(app.save_book(), "{what}: {}", app.page_status());
             }
             if app.writing() {
-                assert_eq!(
-                    app.editor.text(),
-                    app.editor.chapter().unwrap().text(),
-                    "{what}"
-                );
+                let book = &app.book.as_ref().unwrap().book;
+                let first = book.footnotes_before(current(&app)) + 1;
+                let page = app.editor.chapter().unwrap().numbered(first).0;
+                assert_eq!(app.editor.text(), page.text(), "{what}");
                 let html = app.editor.chapter().unwrap().html();
                 assert_eq!(on_disk(&dir, current(&app)), html, "{what}");
             }
@@ -1693,4 +1692,85 @@ fn composing_does_not_hide_controls_or_lose_escape() {
     assert!(!app.quiet());
     let _ = app.update(Msg::Composing(false));
     assert!(app.typing());
+}
+const NOTE: &str = "<span class=\"fn\" data-note=\"n\" contenteditable=\"false\">\u{200b}</span>";
+#[test]
+fn numbers_run_through_the_book() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    put(
+        &dir,
+        "book-salt/chapters/c1.html",
+        format!("<p>a{NOTE}b{NOTE}</p>"),
+    );
+    put(
+        &dir,
+        "book-salt/chapters/c2.html",
+        format!("<p>c{NOTE}d</p>"),
+    );
+    let files = listing(&dir);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c1");
+    assert_eq!(app.editor.text(), "a¹b²");
+    go(&mut app, "c2");
+    assert_eq!(app.editor.text(), "c³d");
+    // Its number is its own again when it stands above Chapter 1.
+    act(&mut app, Action::Move(Motion::DocumentEnd));
+    app.move_entry("c2", Some("p1".into()));
+    let _ = app.update(Msg::Frame);
+    assert_eq!(app.editor.text(), "c¹d");
+    assert_eq!(app.editor.content.cursor().position.column, "c¹d".len());
+    go(&mut app, "c1");
+    assert_eq!(app.editor.text(), "a²b³");
+    let _ = app.update(Msg::Undo);
+    go(&mut app, "c1");
+    assert_eq!(app.editor.text(), "a¹b²");
+    // The list of chapters changed, and no chapter did.
+    let chapters = |all: &std::collections::BTreeMap<PathBuf, _>| {
+        let own = all
+            .keys()
+            .filter(|name| name.starts_with("book-salt/chapters"));
+        own.cloned().collect::<Vec<_>>()
+    };
+    let now = listing(&dir);
+    for name in chapters(&files) {
+        assert!(files[&name] == now[&name], "{name:?}");
+    }
+}
+#[test]
+fn numbering_changes_no_file() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    put(
+        &dir,
+        "book-salt/chapters/c9.html",
+        format!("<p>{}</p>", format!("a{NOTE}").repeat(11)),
+    );
+    put(
+        &dir,
+        "book-salt/chapters/c1.html",
+        format!("<p>One{NOTE} two</p>"),
+    );
+    let files = listing(&dir);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c1");
+    assert_eq!(app.editor.text(), "One¹² two");
+    assert!(!app.dirty && !app.modified() && !app.history.can(true) && !drafted(&app));
+    assert_eq!(app.page_status(), "Saved");
+    go(&mut app, "c2");
+    go(&mut app, "c1");
+    assert!(!app.dirty && !app.history.can(true) && listing(&dir) == files);
+    // What is typed after it comes back after a crash, with its caret.
+    act(&mut app, Action::Move(Motion::DocumentStart));
+    for _ in 0..4 {
+        act(&mut app, Action::Move(Motion::Right));
+    }
+    type_in(&mut app, " മഴ");
+    let caret = app.editor.content.cursor().position;
+    assert_eq!(caret.column, "One¹² മഴ".len());
+    let store = app.store.as_ref().unwrap();
+    store.write(&app.draft()).unwrap();
+    let app = desk_relaunch(&desk, app);
+    assert_eq!(app.editor.text(), "One¹² മഴ two");
+    assert_eq!(app.editor.content.cursor().position, caret);
 }

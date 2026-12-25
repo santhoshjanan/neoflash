@@ -7,7 +7,7 @@ fn mixed_paragraph_keeps_joiners_marks_digits_and_chillus() {
         .highlight_line(s)
         .map(|(range, font)| {
             assert_eq!(
-                format(&(font, false), &Theme::Light).font,
+                format(&(font, Ink::Page), &Theme::Light).font,
                 Some(Font::with_name("Rachana"))
             );
             &s[range]
@@ -113,7 +113,7 @@ fn caret_follows_indic_font_reflow_in_both_directions() {
         high.update(&(face, size));
         layout(&mut editor, &mut high, size);
         let _ime_anchor = editor.selection();
-        editor.highlight(font, &mut high, |f| format(&(*f, false), &Theme::Light));
+        editor.highlight(font, &mut high, |f| format(&(*f, Ink::Page), &Theme::Light));
         let Selection::Caret(painted) = editor.selection() else {
             panic!("expected caret")
         };
@@ -159,7 +159,7 @@ fn mixed_runs_use_independent_sizes_on_one_baseline() {
             &mut high,
         );
         editor.highlight(font, &mut high, |span| {
-            format(&(*span, false), &Theme::Light)
+            format(&(*span, Ink::Page), &Theme::Light)
         });
         let runs: Vec<_> = editor.buffer().layout_runs().collect();
         assert_eq!(runs.len(), 1);
@@ -438,6 +438,38 @@ fn the_page_gives_each_script_its_own_size() {
             let of_indic = (3.."ABCമഴ".len()).contains(&glyph.start);
             let expected = if of_indic { indic } else { english };
             assert_eq!(glyph.font_size, f32::from(expected), "{english} {indic}");
+        }
+    }
+}
+#[test]
+fn a_mark_has_one_font_and_the_accent_colour() {
+    let note = r#"<span class="fn" data-note="n"></span>"#;
+    let flag = r#"<span class="ph-mark" data-sid="s">⚑</span>"#;
+    let html = format!("<p>മഴ{note}<b>b{note}</b>{flag}</p><p class=\"ghost\">g{note}</p>");
+    let chapter = crate::markup::Chapter::parse(&html).unwrap().numbered(9).0;
+    // Nirmala UI has only three of the raised digits.
+    for (english, font) in [("Georgia", "Georgia"), ("Nirmala UI", "Segoe UI")] {
+        let look = Look {
+            styles: std::rc::Rc::new(chapter.all_styles()),
+            ..look(english, "Rachana", "<p>x</p>")
+        };
+        let lines = ["മഴ⁹b¹⁰⚑", "g¹¹"];
+        let all = runs(&look, &lines);
+        for (line, runs, marks, ink) in [
+            (lines[0], &all[0], "⁹¹⁰⚑", Ink::Accent),
+            (lines[1], &all[1], "¹¹", Ink::Soft),
+        ] {
+            for run in runs {
+                let words = &line[run.range.clone()];
+                let mark = words.chars().all(|c| marks.contains(c));
+                assert!(mark || !words.contains(|c| marks.contains(c)), "{words}");
+                if mark {
+                    assert_eq!(run.face.font, Font::with_name(font), "{words}");
+                    assert_eq!((run.ink, f32::from(run.face.size)), (ink, 22.));
+                } else {
+                    assert!(run.ink != Ink::Accent);
+                }
+            }
         }
     }
 }

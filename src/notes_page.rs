@@ -113,7 +113,7 @@ impl Desk {
     }
     // Everything needed to bring back what is on the page.
     fn draft(&self) -> Draft {
-        let at = self.editor.content.cursor().position;
+        let at = self.editor.cursor().position;
         Draft::Notes {
             copy: self.copy.clone(),
             folder: self.folder.clone(),
@@ -437,7 +437,7 @@ impl App {
                 id: id.clone(),
                 cursor: Some(cursor),
             };
-            let (from, to) = (at(from), at(desk.editor.content.cursor()));
+            let (from, to) = (at(from), at(desk.editor.cursor()));
             let after = desk.editor.chapter().cloned();
             desk.history.add(Step {
                 notes: Vec::new(),
@@ -464,7 +464,7 @@ impl App {
             return Task::none();
         };
         if let Some((_, _, Some(after))) = step.chapters.pop() {
-            let cursor = step.to.cursor.unwrap_or(desk.editor.content.cursor());
+            let cursor = step.to.cursor.unwrap_or(desk.editor.cursor());
             desk.editor.become_chapter(after, cursor);
             desk.history.moved(back);
         }

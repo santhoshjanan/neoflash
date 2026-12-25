@@ -7,7 +7,7 @@ fn read(html: &str) -> Chapter {
 fn styled(chapter: &Chapter) -> Vec<String> {
     let mut out = Vec::new();
     for (i, line) in chapter.text().split('\n').enumerate() {
-        for run in chapter.styles(i) {
+        for run in chapter.styles(i).into_iter().filter(|run| !run.mark) {
             let kind = match (run.bold, run.italic) {
                 (true, true) => "bi",
                 (true, false) => "b",

@@ -801,3 +801,41 @@ fn a_long_darling_is_shown_quickly() {
     timed("up", &mut app, &mut |app| press(app, Named::ArrowUp));
     timed("place", &mut app, &mut |app| act(app, Act::Place));
 }
+#[test]
+fn a_passage_is_marked_beside_wide_numbers() {
+    const NOTE: &str = "<span class=\"fn\" data-note=\"n\">\u{200b}</span>";
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk);
+    let ten = format!("a{NOTE} ").repeat(10);
+    let page = format!("<p>{ten}one</p><p>two{NOTE}</p><p>three{NOTE}</p>");
+    put(&book, "chapters/c3.html", &page);
+    let owner = app.book.as_ref().unwrap().owner;
+    read(&mut app, owner, "book-salt");
+    go(&mut app, "c3");
+    // The book has one footnote before this chapter.
+    let end = |app: &App| app.editor.text().rsplit(' ').next().unwrap().to_owned();
+    assert_eq!(end(&app), "one\ntwo¹²\nthree¹³");
+    select(&mut app, (1, 0), (2, 0));
+    set_aside(&mut app);
+    // The number after it is one less now.
+    assert_eq!(end(&app), "one\nthree¹²");
+    // The words on both sides change, so that its place is asked.
+    type_in(&mut app, "x");
+    for _ in 0..2 {
+        let _ = app.update(Msg::Edit(Action::Move(Motion::Left)));
+    }
+    type_in(&mut app, "y");
+    act(&mut app, Act::Open);
+    // Alone it counts from 1.
+    let lines = &super::tests::page(&app).lines;
+    assert_eq!(lines[0].text, "two¹");
+    act(&mut app, Act::Restore);
+    assert_eq!(marked(&app), ["two¹²"]);
+    act(&mut app, Act::Close);
+    act(&mut app, Act::Close);
+    for _ in 0..3 {
+        let _ = app.update(Msg::Undo);
+    }
+    assert_eq!((&html(&app)[..], &file(&book)[..]), (&page[..], &page[..]));
+    assert_eq!(end(&app), "one\ntwo¹²\nthree¹³");
+}

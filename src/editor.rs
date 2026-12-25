@@ -1,10 +1,10 @@
 use crate::{
     document::canonical,
-    markup::{Chapter, Place, Shown, Style},
+    markup::{Chapter, Numbers, Place, Shown, Style},
     progress::{Unit, count},
 };
 use iced::widget::text_editor::{self, Action, Content, Cursor, Edit};
-use std::rc::Rc;
+use std::{ops::Range, rc::Rc};
 use unicode_segmentation::UnicodeSegmentation;
 
 struct Snapshot {
@@ -21,8 +21,12 @@ pub struct Editor {
     unit: Unit,
     // Where bold and italic words are, for each line on the page.
     pub styles: Rc<Vec<Vec<Shown>>>,
-    // None for a text file. Otherwise the page always shows this chapter's words.
+    // None for a text file. Otherwise the page always shows this chapter's words, with
+    // numbers for its footnotes. Everything outside the page goes by the chapter.
     chapter: Option<Chapter>,
+    numbers: Numbers,
+    // The footnotes of the book before this chapter.
+    before: usize,
     // Bold and italic as switched for the next words.
     next: Option<(bool, bool)>,
     past: Vec<Snapshot>,
@@ -37,9 +41,11 @@ impl Editor {
         }
     }
     pub fn styled(chapter: Chapter) -> Self {
+        let (page, numbers) = chapter.numbered(1);
         Self {
-            styles: Rc::new(chapter.all_styles()),
-            ..Self::new(&chapter.text())
+            styles: Rc::new(page.all_styles()),
+            numbers,
+            ..Self::new(&page.text())
         }
         .with(chapter)
     }
@@ -76,23 +82,78 @@ impl Editor {
         Snapshot {
             text: self.text(),
             chapter: self.chapter.clone(),
-            cursor: self.content.cursor(),
+            cursor: self.cursor(),
         }
     }
+    // The caret and the selection in the chapter. The content has them on the page, where
+    // a number can be wider than its mark.
+    pub fn cursor(&self) -> Cursor {
+        let bare = |place| self.numbers.bare(place, false);
+        moved(self.content.cursor(), bare)
+    }
+    pub fn move_to(&mut self, cursor: Cursor) {
+        let cursor = moved(cursor, |place| self.numbers.shown(place));
+        self.content.move_to(cursor);
+    }
+    // The number of its first footnote follows from the chapters before it.
+    pub fn number(&mut self, before: usize) {
+        let cursor = self.cursor();
+        if std::mem::replace(&mut self.before, before) == before {
+            return;
+        }
+        if let Some(chapter) = self.chapter.take() {
+            let next = self.next;
+            self.become_chapter(chapter, cursor);
+            self.next = next;
+        }
+    }
+    // The caret never stands inside a number. It goes on as it was going, or after a
+    // click to the nearer side.
+    fn steady(&mut self, was: Place, click: bool) {
+        let (from, to) = self.range();
+        let start = self.numbers.around(from).map_or(from.1, |n| n.start);
+        let end = self.numbers.around(to).map_or(to.1, |n| n.end);
+        let cursor = self.content.cursor();
+        let at = (cursor.position.line, cursor.position.column);
+        if from != to && at != from && at != to {
+            // A word taken with the mouse, where the caret only says what was clicked.
+            if (start, end) != (from.1, to.1) {
+                self.select((from.0, start), (to.0, end));
+            }
+            return;
+        }
+        let Some(number) = self.numbers.around(at) else {
+            return;
+        };
+        let line = self.content.line(at.0);
+        let line = line.map(|line| line.text.into_owned()).unwrap_or_default();
+        let digits = |range: Range<usize>| line[range].chars().count();
+        let on = if click {
+            digits(number.start..at.1) >= digits(at.1..number.end)
+        } else {
+            at > was
+        };
+        let column = if on { number.end } else { number.start };
+        self.content.move_to(Cursor {
+            position: text_editor::Position { line: at.0, column },
+            selection: cursor.selection,
+        });
+    }
     fn restore(&mut self, s: Snapshot) {
+        if let Some(chapter) = s.chapter {
+            return self.become_chapter(chapter, s.cursor);
+        }
         self.content = Content::with_text(&s.text);
         self.content.move_to(s.cursor);
         self.words = count(&s.text, self.unit);
         self.next = None;
-        self.show(s.chapter);
     }
-    fn show(&mut self, chapter: Option<Chapter>) {
-        let styles = chapter.as_ref().map(Chapter::all_styles);
-        self.styles = Rc::new(styles.unwrap_or_default());
-        if let Some(chapter) = &chapter {
-            self.words = chapter.count(self.unit);
-        }
-        self.chapter = chapter;
+    fn show(&mut self, chapter: Chapter) {
+        let (page, numbers) = chapter.numbered(self.before + 1);
+        self.styles = Rc::new(page.all_styles());
+        self.numbers = numbers;
+        self.words = chapter.count(self.unit);
+        self.chapter = Some(chapter);
     }
     pub fn undo(&mut self) {
         if let Some(s) = self.past.pop() {
@@ -150,7 +211,8 @@ impl Editor {
     // Shows another version of the chapter. Lines that stay are not touched,
     // so the page does not jump.
     pub fn become_chapter(&mut self, chapter: Chapter, cursor: Cursor) {
-        let (old, new) = (self.text(), chapter.text());
+        let new = chapter.numbered(self.before + 1).0.text();
+        let old = self.text();
         if old != new {
             let (was, now): (Vec<_>, Vec<_>) =
                 (old.split('\n').collect(), new.split('\n').collect());
@@ -170,15 +232,24 @@ impl Editor {
             if self.text() != new {
                 self.content = Content::with_text(&new);
             }
-            self.words = count(&new, self.unit);
         }
-        self.content.move_to(cursor);
         self.next = None;
-        self.show(Some(chapter));
+        self.show(chapter);
+        self.move_to(cursor);
     }
-    // The selected range, or the caret twice. For a word or line selected with
-    // the mouse, Iced only tells the place of the click.
+    // The selected range of the chapter, or the caret twice.
     pub fn selected(&self) -> (Place, Place) {
+        self.bare(self.range())
+    }
+    fn bare(&self, (from, to): (Place, Place)) -> (Place, Place) {
+        (
+            self.numbers.bare(from, false),
+            self.numbers.bare(to, from != to),
+        )
+    }
+    // The same on the page. For a word or line selected with the mouse, Iced only tells
+    // the place of the click.
+    fn range(&self) -> (Place, Place) {
         let cursor = self.content.cursor();
         let place = |p: text_editor::Position| (p.line, p.column);
         let caret = place(cursor.position);
@@ -205,10 +276,17 @@ impl Editor {
     }
     pub fn apply(&mut self, action: Action) -> bool {
         if !action.is_edit() {
-            if !matches!(action, Action::Scroll { .. }) {
-                self.next = None;
-            }
+            let moves = !matches!(action, Action::Scroll { .. });
+            let click = matches!(
+                action,
+                Action::Click(_) | Action::Drag(_) | Action::SelectWord
+            );
+            let was = self.content.cursor().position;
             self.content.perform(action);
+            if moves {
+                self.next = None;
+                self.steady((was.line, was.column), click);
+            }
             return true;
         }
         if let (Some(chapter), Action::Edit(edit)) = (&self.chapter, &action) {
@@ -229,7 +307,7 @@ impl Editor {
     }
     // The chapter changes first. When it refuses, the page stays as it is.
     fn edit_chapter(&mut self, mut chapter: Chapter, edit: &Edit) -> bool {
-        let (mut from, mut to) = self.selected();
+        let (mut from, mut to) = self.range();
         let text = match edit {
             Edit::Insert(c) if c.is_control() && *c != '\t' => return true,
             Edit::Insert(c) => c.to_string(),
@@ -253,6 +331,7 @@ impl Editor {
             }
             debug_assert!(from <= (line, column) && (line, column) <= to);
         }
+        let (from, to) = self.bare((from, to));
         let Ok((from, to)) = chapter.replace(from, to, &text) else {
             return false;
         };
@@ -273,14 +352,14 @@ impl Editor {
         }
         let before = self.snapshot();
         if from != to {
-            self.select(from, to);
+            self.select(self.numbers.shown(from), self.numbers.shown(to));
         }
         self.content.perform(Action::Edit(if text.is_empty() {
             Edit::Backspace
         } else {
             Edit::Paste(text.into())
         }));
-        self.show(Some(chapter));
+        self.show(chapter);
         self.remember(before);
         true
     }
@@ -304,7 +383,7 @@ impl Editor {
             return false;
         }
         let before = self.snapshot();
-        self.show(Some(chapter));
+        self.show(chapter);
         self.remember(before);
         true
     }
@@ -318,6 +397,17 @@ impl Editor {
         {
             self.past.remove(0);
         }
+    }
+}
+// The same caret and selection by other places.
+fn moved(cursor: Cursor, to: impl Fn(Place) -> Place) -> Cursor {
+    let place = |at: text_editor::Position| {
+        let (line, column) = to((at.line, at.column));
+        text_editor::Position { line, column }
+    };
+    Cursor {
+        position: place(cursor.position),
+        selection: cursor.selection.map(place),
     }
 }
 #[cfg(test)]

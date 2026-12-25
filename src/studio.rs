@@ -135,7 +135,7 @@ impl App {
     }
     // Everything needed to bring back what is on the page.
     pub fn draft(&self) -> Draft {
-        let place = self.editor.content.cursor().position;
+        let place = self.editor.cursor().position;
         let (line, column) = (place.line, place.column);
         let chapter = self.editor.chapter().map(Chapter::html);
         if let (None, Some(lost), Some(html)) = (&self.book, &self.lost, &chapter)
@@ -184,7 +184,16 @@ impl App {
         self.drag = None;
         self.failed = None;
         self.reveal = 2;
-        std::mem::replace(&mut self.editor, editor)
+        let old = std::mem::replace(&mut self.editor, editor);
+        self.number_page();
+        old
+    }
+    // Footnotes are one series through the book, so those of the page follow from the
+    // chapters before it.
+    pub fn number_page(&mut self) {
+        let open = self.book.as_ref();
+        let before = open.map_or(0, |open| open.book.footnotes_before(&open.current));
+        self.editor.number(before);
     }
     // Recovery first, then the chapter itself.
     pub fn save_book(&mut self) -> bool {
@@ -799,9 +808,9 @@ impl App {
     }
 }
 pub fn at(mut editor: Editor, line: usize, column: usize) -> Editor {
-    let mut cursor = editor.content.cursor();
+    let mut cursor = editor.cursor();
     cursor.position = text_editor::Position { line, column };
-    editor.content.move_to(cursor);
+    editor.move_to(cursor);
     editor
 }
 pub fn is_indic(words: &str) -> bool {

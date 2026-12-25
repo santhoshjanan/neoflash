@@ -787,6 +787,8 @@ impl App {
             self.remember();
         }
         let task = self.handle(msg, &mut confirm);
+        // The chapters before the page may have changed or moved.
+        self.number_page();
         let task = Task::batch([task, self.read_on()]);
         // A question or the Bookshelf ends the quiet until there is typing again.
         if self.ask.is_some() || !self.on_paper() {

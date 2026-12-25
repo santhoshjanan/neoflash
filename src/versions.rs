@@ -59,6 +59,16 @@ pub struct Line {
     pub styles: Vec<Shown>,
     pub gone: Vec<Range<usize>>,
 }
+impl Line {
+    // Its words for other programs, without numbers and flags.
+    fn said(&self) -> String {
+        let mut out = self.text.clone();
+        for mark in self.styles.iter().rev().filter(|style| style.mark) {
+            out.replace_range(mark.range.clone(), "");
+        }
+        out
+    }
+}
 pub struct Past {
     // Oldest first.
     pub all: Vec<Snapshot>,
@@ -172,7 +182,11 @@ impl Past {
         }
         let html = |version: &Version| version.texts.get(&old.id).cloned().unwrap_or_default();
         let (was, now) = (html(then), html(&self.now));
-        let styles = Chapter::parse(&was).map(|chapter| chapter.all_styles());
+        // It is compared without numbers, which another footnote above it can change.
+        let page = Chapter::parse(&was).map(|chapter| chapter.numbered(1));
+        let (page, numbers) = page.unzip();
+        let numbers = numbers.unwrap_or_default();
+        let styles = page.as_ref().map(|page| page.all_styles());
         let mut styles = styles.unwrap_or_default().into_iter();
         let (was, now) = (chapters::shown(&was), chapters::shown(&now));
         let was: Vec<_> = was.split('\n').collect();
@@ -186,10 +200,15 @@ impl Past {
                 places(line, &gone)
             }
         });
-        let lines = marks.zip(&was).map(|(gone, line)| Line {
-            text: (*line).to_owned(),
-            styles: styles.next().unwrap_or_default(),
-            gone,
+        let shown = page.map_or_else(|| was.join("\n"), |page| page.text());
+        let lines = marks.zip(shown.split('\n')).enumerate();
+        let lines = lines.map(|(i, (gone, line))| {
+            let gone = gone.into_iter().map(|range| numbers.stretch(i, range));
+            Line {
+                text: line.to_owned(),
+                styles: styles.next().unwrap_or_default(),
+                gone: gone.collect(),
+            }
         });
         self.lines = lines.collect();
     }
@@ -373,7 +392,7 @@ impl App {
             Act::Copy => {
                 let past = self.past.as_ref().filter(|_| self.may_copy_version());
                 let lines = past.iter().flat_map(|past| &past.lines);
-                let words: Vec<_> = lines.map(|line| &line.text[..]).collect();
+                let words: Vec<_> = lines.map(|line| line.said()).collect();
                 if !words.is_empty() {
                     return Task::batch([clipboard::write(words.join("\n")), self.settle()]);
                 }

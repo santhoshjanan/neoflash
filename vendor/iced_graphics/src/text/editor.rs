@@ -22,6 +22,17 @@ pub struct SizedFont {
     pub size: Pixels,
 }
 
+/// The colour of a [`SizedFont`] span, for the format function of the caller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ink {
+    /// The colour of the page.
+    Page,
+    /// Fainter than the page.
+    Soft,
+    /// The accent colour.
+    Accent,
+}
+
 /// A multi-line text editor.
 #[derive(Debug, PartialEq)]
 pub struct Editor(Option<Arc<Internal>>);
@@ -705,10 +716,10 @@ impl editor::Editor for Editor {
 
             for (range, highlight) in highlighter.highlight_line(line.text()) {
                 let format = format_highlight(&highlight);
-                // The size may come alone, or with a mark of the caller's own.
+                // The size may come alone, or with a colour.
                 let highlight = &highlight as &dyn std::any::Any;
                 let sized = highlight.downcast_ref::<SizedFont>().or_else(|| {
-                    let marked = highlight.downcast_ref::<(SizedFont, bool)>();
+                    let marked = highlight.downcast_ref::<(SizedFont, Ink)>();
                     marked.map(|(sized, _)| sized)
                 });
 

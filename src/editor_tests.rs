@@ -81,7 +81,8 @@ fn styled(html: &str) -> Editor {
 }
 fn html(e: &Editor) -> String {
     let chapter = e.chapter().unwrap();
-    assert_eq!(e.text(), chapter.text(), "the page and the chapter differ");
+    let page = chapter.numbered(e.before + 1).0.text();
+    assert_eq!(e.text(), page, "the page and the chapter differ");
     chapter.html()
 }
 fn select(e: &mut Editor, from: (usize, usize), to: (usize, usize)) {
@@ -172,9 +173,9 @@ fn a_refused_edit_changes_nothing_and_adds_no_undo_step() {
         format!("<p>a{FOOTNOTE}b</p><p class=\"scene-break\">***</p><p class=\"litrpg\">x</p>");
     let mut e = styled(&source);
     for (from, to, edit) in [
-        ((0, 4), (0, 4), Edit::Backspace),
+        ((0, 3), (0, 3), Edit::Backspace),
         ((0, 1), (0, 1), Edit::Delete),
-        ((0, 0), (0, 5), Edit::Paste("x".to_owned().into())),
+        ((0, 0), (0, 4), Edit::Paste("x".to_owned().into())),
         ((1, 1), (1, 1), Edit::Insert('x')),
         ((2, 0), (2, 1), Edit::Delete),
         ((2, 1), (2, 1), Edit::Insert('x')),
@@ -281,4 +282,118 @@ fn a_malayalam_commit_inside_italics_is_one_edit() {
     e.undo();
     e.undo();
     assert_eq!(html(&e), "<p><i>കൃത്രിമ .</i></p>");
+}
+// The page with one footnote that is number 12.
+fn twelfth() -> Editor {
+    let mut e = styled(&format!("<p>wwwwww</p><p>a{FOOTNOTE}b</p><p>wwwwww</p>"));
+    e.number(11);
+    assert_eq!(e.text(), "wwwwww\na¹²b\nwwwwww");
+    e
+}
+const LEFT: (usize, usize) = (1, 1);
+const RIGHT: (usize, usize) = (1, "a¹²".len());
+#[test]
+fn the_caret_never_stands_in_a_number() {
+    let mut e = twelfth();
+    let go = |e: &mut Editor, from, action: Action| {
+        select(e, from, from);
+        e.apply(action);
+        caret(e)
+    };
+    assert_eq!(go(&mut e, LEFT, Action::Move(Motion::Right)), RIGHT);
+    assert_eq!(go(&mut e, RIGHT, Action::Move(Motion::Left)), LEFT);
+    assert_eq!(e.cursor().position.column, 1);
+    e.apply(Action::Move(Motion::Right));
+    assert_eq!(e.cursor().position.column, "a†".len());
+    // Shift takes the whole number too, in both directions.
+    let whole = ((1, 1), (1, "a†".len()));
+    assert_eq!(go(&mut e, LEFT, Action::Select(Motion::Right)), RIGHT);
+    assert_eq!(e.selected(), whole);
+    assert_eq!(e.content.selection().unwrap(), "¹²");
+    assert_eq!(go(&mut e, RIGHT, Action::Select(Motion::Left)), LEFT);
+    assert_eq!(e.selected(), whole);
+    // From every place above and below, and for a click anywhere on the line.
+    let inside = |(line, column)| line == 1 && LEFT.1 < column && column < RIGHT.1;
+    for column in 0..=6 {
+        let down = go(&mut e, (0, column), Action::Move(Motion::Down));
+        let up = go(&mut e, (2, column), Action::Move(Motion::Up));
+        assert!(!inside(down) && !inside(up), "{column}: {down:?} {up:?}");
+        assert!(down.0 == 1 && up.0 == 1);
+    }
+    // Over a word with the mouse, half a number is never taken.
+    for x in 0..80_u8 {
+        let point = iced::Point::new(f32::from(x), 26.);
+        for action in [
+            Action::Click(point),
+            Action::SelectWord,
+            Action::Drag(point),
+        ] {
+            e.apply(action);
+            assert!(!inside(caret(&e)), "{x}: {:?}", caret(&e));
+            let ((_, from), (_, to)) = e.range();
+            assert!(!inside((1, from)) && !inside((1, to)), "{x}");
+        }
+    }
+}
+#[test]
+fn words_beside_a_number_are_written_beside_its_mark() {
+    let mut e = twelfth();
+    select(&mut e, RIGHT, RIGHT);
+    commit(&mut e, "മഴ");
+    select(&mut e, LEFT, LEFT);
+    commit(&mut e, "x");
+    assert_eq!(
+        html(&e).split("<p>").nth(2).unwrap(),
+        format!("ax{FOOTNOTE}മഴb</p>")
+    );
+    assert_eq!(e.text(), "wwwwww\nax¹²മഴb\nwwwwww");
+    // The number itself still stays.
+    let before = html(&e);
+    let left = (1, "ax".len());
+    select(&mut e, left, left);
+    assert!(!e.apply(Action::Edit(Edit::Delete)));
+    let right = (1, "ax¹²".len());
+    select(&mut e, right, right);
+    assert!(!e.apply(Action::Edit(Edit::Backspace)));
+    assert_eq!(html(&e), before);
+    e.undo();
+    e.undo();
+    assert_eq!(
+        (e.text(), caret(&e)),
+        ("wwwwww\na¹²b\nwwwwww".into(), RIGHT)
+    );
+}
+#[test]
+fn the_tenth_footnote_moves_no_caret() {
+    let nine = format!("<p>{}de</p>", format!("c{FOOTNOTE}").repeat(9));
+    let ten = format!("<p>{}de</p>", format!("c{FOOTNOTE}").repeat(10));
+    let mut e = styled(&nine);
+    let place = |marks: usize| Position {
+        line: 0,
+        column: marks * "c†".len() + 1,
+    };
+    let at = |marks| Cursor {
+        position: place(marks),
+        selection: None,
+    };
+    let letters = |e: &Editor| {
+        let text = e.text();
+        let (left, right) = text.split_at(caret(e).1);
+        (left.ends_with('d'), right.to_owned())
+    };
+    e.move_to(at(9));
+    assert_eq!(letters(&e), (true, "e".into()));
+    for (html, marks) in [(&ten, 10), (&nine, 9), (&ten, 10)] {
+        e.become_chapter(Chapter::parse(html).unwrap(), at(marks));
+        assert_eq!(letters(&e), (true, "e".into()));
+        assert_eq!(e.text().contains("⁹c¹⁰"), marks == 10);
+    }
+    // Later chapters get wider numbers, and a selection stays on its words.
+    let end = caret(&e);
+    select(&mut e, (0, 0), end);
+    e.number(95);
+    assert_eq!(letters(&e), (true, "e".into()));
+    assert!(e.content.selection().unwrap().ends_with("c¹⁰⁵d"));
+    e.move_to(at(9));
+    assert_eq!(e.text().split_at(caret(&e).1).1, "¹⁰⁵de");
 }

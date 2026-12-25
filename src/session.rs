@@ -135,7 +135,8 @@ pub fn nudge(cursor: Cursor, mut move_to: impl FnMut(Cursor)) {
 
 impl App {
     fn spot(&self) -> Option<Spot> {
-        let at = self.editor.content.cursor().position;
+        // In the chapter, so that a wider number does not move it.
+        let at = self.editor.cursor().position;
         let (line, column) = (at.line, at.column);
         match &self.book {
             _ if self.lost.is_some() => None,
@@ -174,11 +175,13 @@ impl App {
         read_places(dir).into_iter().find(|spot| wanted(spot))
     }
     pub fn move_caret(&mut self, line: usize, column: usize) {
-        let (line, column) = nearest(&self.editor.text(), line, column);
-        let mut cursor = self.editor.content.cursor();
+        let text = self.editor.chapter().map(|chapter| chapter.text());
+        let text = text.unwrap_or_else(|| self.editor.text());
+        let (line, column) = nearest(&text, line, column);
+        let mut cursor = self.editor.cursor();
         cursor.position = text_editor::Position { line, column };
         cursor.selection = None;
-        self.editor.content.move_to(cursor);
+        self.editor.move_to(cursor);
     }
     // Opens the newest place whose book is still on the Bookshelf.
     pub fn return_to_last(&mut self) {

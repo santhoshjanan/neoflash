@@ -143,3 +143,50 @@ fn a_long_darling_is_copied_without_marks() {
     let darling = Darling::new(&passage, None, "", None, 0);
     assert_eq!(darling.whole(), "word ".repeat(500));
 }
+#[test]
+fn raised_digits_are_one_series() {
+    assert_eq!(super::raised(1234567890), "¹²³⁴⁵⁶⁷⁸⁹⁰");
+    let html = format!("<p>മഴ{NOTE}<i>b{NOTE}</i><br>{NOTE}c{FLAG}</p><p>d{NOTE}</p>");
+    let chapter = read(&html);
+    let (page, numbers) = chapter.numbered(9);
+    assert_eq!(page.text(), "മഴ⁹b¹⁰\n¹¹c⚑\nd¹²");
+    // Only what is shown changed.
+    assert_eq!((page.html(), chapter.html()), (html.clone(), html));
+    // Every place goes to the page and back, with the same words around it.
+    let around = |text: &str, (line, at): Place| {
+        let words = text.split('\n').nth(line).unwrap().split_at(at);
+        let letters = |c: &char| c.is_alphabetic();
+        let left = words.0.chars().rev().take_while(letters).count();
+        (left, words.1.chars().take_while(letters).count())
+    };
+    for (line, words) in chapter.text().split('\n').enumerate() {
+        for (at, _) in words.char_indices().chain([(words.len(), ' ')]) {
+            let there = numbers.shown((line, at));
+            assert_eq!(numbers.bare(there, false), (line, at));
+            assert_eq!(numbers.bare(there, true), (line, at));
+            let (here, there) = (
+                around(&chapter.text(), (line, at)),
+                around(&page.text(), there),
+            );
+            assert_eq!(here, there, "{line} {at}");
+        }
+    }
+    // In the middle of ¹¹ it is on one of its sides.
+    assert_eq!(numbers.around((1, 2)), Some(0..4));
+    assert_eq!(
+        (numbers.around((1, 0)), numbers.around((1, 4))),
+        (None, None)
+    );
+    assert_eq!(numbers.bare((1, 2), false), (1, 0));
+    assert_eq!(numbers.bare((1, 2), true), (1, "†".len()));
+    assert_eq!(numbers.stretch(1, 0.."†c".len()), 0.."¹¹c".len());
+}
+#[test]
+fn footnotes_in_lines_that_cannot_be_changed_count_too() {
+    let odd = format!("<p class=\"litrpg\">HP{NOTE}</p>");
+    let html = format!("{NOTE}<p>a{NOTE}</p>{odd}<!-- {NOTE} --><p>b{FLAG}{NOTE}</p>");
+    assert_eq!(super::footnotes(&html), 4);
+    assert_eq!(super::footnotes("<p>fn</p>"), 0);
+    let text = read(&html).numbered(1).0.text();
+    assert!(text.contains("a²") && text.ends_with("b⚑⁴"), "{text}");
+}

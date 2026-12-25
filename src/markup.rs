@@ -17,6 +17,8 @@ pub struct Shown {
     pub italic: bool,
     // An outline note that is not yet the writer's prose.
     pub gray: bool,
+    // A footnote's number or a flag.
+    pub mark: bool,
 }
 // The edit would lose something that NeoFlash cannot write back.
 #[derive(Debug, PartialEq, Eq)]
@@ -184,7 +186,7 @@ fn read_pieces(inner: &str) -> Option<Vec<Piece>> {
             let from = source.len() + after.len();
             let whole = &inner[inner.len() - from..];
             let whole = &whole[..element(whole, "span")?];
-            let shown = if has_class(tag, "fn") { "†" } else { "⚑" };
+            let shown = if has_class(tag, "fn") { DAGGER } else { "⚑" };
             pieces.push(Piece {
                 text: shown.into(),
                 mark: Some(whole.to_owned()),
@@ -370,19 +372,22 @@ impl Para {
         for piece in &self.pieces {
             let bold = has(&piece.tags, Style::Bold);
             let italic = has(&piece.tags, Style::Italic);
+            let mark = piece.mark.is_some();
+            // A mark looks the same everywhere.
+            let (bold, italic) = (bold && !mark, italic && !mark);
             for (i, part) in piece.text.split('\n').enumerate() {
                 if i > 0 {
                     (line, column) = (line + 1, 0);
                 }
                 let range = column..column + part.len();
                 column = range.end;
-                if range.is_empty() || !(bold || italic) {
+                if range.is_empty() || !(bold || italic || mark) {
                     continue;
                 }
                 match lines[line].last_mut() {
                     Some(last)
                         if last.range.end == range.start
-                            && (last.bold, last.italic) == (bold, italic) =>
+                            && (last.bold, last.italic, last.mark) == (bold, italic, mark) =>
                     {
                         last.range.end = range.end;
                     }
@@ -391,18 +396,22 @@ impl Para {
                         bold,
                         italic,
                         gray: false,
+                        mark,
                     }),
                 }
             }
         }
         if self.kind == Kind::Ghost {
             for (line, text) in lines.iter_mut().zip(self.text.split('\n')) {
-                *line = vec![Shown {
+                line.retain(|shown| shown.mark);
+                let whole = Shown {
                     range: 0..text.len(),
                     bold: false,
                     italic: false,
                     gray: true,
-                }];
+                    mark: false,
+                };
+                line.insert(0, whole);
             }
         }
         lines
@@ -1012,6 +1021,7 @@ impl Chapter {
 }
 #[path = "footnote.rs"]
 mod footnote;
+pub use footnote::{DAGGER, Numbers, footnotes};
 #[path = "ghosts.rs"]
 mod ghosts;
 #[path = "passage.rs"]

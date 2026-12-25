@@ -40,8 +40,10 @@ impl Peek {
     }
     // None when there is nothing on the page. A picture is seen in what its file holds.
     pub fn of(editor: &Editor, file: &str) -> Option<Self> {
-        let first = editor.content.lines().find_map(|line| start(&line.text));
-        let first = first.or_else(|| file.contains("<img").then(|| WORDLESS.into()));
+        let page = editor.chapter();
+        let first = page.and_then(|page| page.said().lines().find_map(start));
+        let more = file.contains("<img") || page.is_some_and(|page| !page.is_empty());
+        let first = first.or_else(|| more.then(|| WORDLESS.into()));
         let words = editor.words;
         first.map(|first| Self { first, words })
     }

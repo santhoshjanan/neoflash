@@ -343,3 +343,32 @@ fn a_place_of_an_unknown_kind_empties_the_file() {
     std::fs::write(dir.join(FILE), format!("{HEADER}\nX\t1\t2\tnowhere\n")).unwrap();
     assert!(read_places(&dir).is_empty());
 }
+#[test]
+fn a_place_is_found_again_beside_a_wide_number() {
+    const NOTE: &str = "<span class=\"fn\" data-note=\"n\">\u{200b}</span>";
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    let eleven = format!("<p>{}</p>", format!("a{NOTE}").repeat(11));
+    put(&dir, "book-salt/chapters/c9.html", &eleven);
+    let html = format!("<p>One{NOTE} two</p>");
+    put(&dir, "book-salt/chapters/c1.html", &html);
+    read(&mut app, id, "book-salt");
+    let copy = app.book.as_ref().unwrap().dir.clone();
+    let _ = app.update(Msg::Close);
+    drop(app);
+    // As 0.16.0 wrote it: before the w, with a mark of three bytes.
+    let place = Spot::Chapter {
+        copy,
+        folder: "book-salt".into(),
+        id: "c1".into(),
+        line: 0,
+        column: "One† t".len(),
+    };
+    keep(&desk.settings(), place.clone()).unwrap();
+    let app = desk.launch();
+    assert_eq!(app.editor.text(), "One¹² two");
+    assert_eq!(caret(&app), (0, "One¹² t".len()));
+    // And it is kept in the same way.
+    drop(leave(&desk, app));
+    assert_eq!(read_places(&desk.settings())[0], place);
+}
