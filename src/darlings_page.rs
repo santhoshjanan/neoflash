@@ -570,6 +570,7 @@ impl App {
         };
         let (credit, unit) = darling.taken();
         let mut step = Step {
+            notes: Vec::new(),
             chapters: vec![(id.into(), Some(before), Some(after))],
             edits: Vec::new(),
             back: Vec::new(),
@@ -628,6 +629,7 @@ impl App {
         match self.change_darlings(&edits) {
             Some(back) if !back.is_empty() => {
                 self.history.add(Step {
+                    notes: Vec::new(),
                     chapters: Vec::new(),
                     edits: Vec::new(),
                     back: Vec::new(),

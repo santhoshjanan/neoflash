@@ -9,6 +9,7 @@ fn typed(id: &str, before: &str, after: &str) -> Step {
         cursor: None,
     };
     Step {
+        notes: Vec::new(),
         chapters: vec![(id.into(), Some(page(before)), Some(page(after)))],
         edits: Vec::new(),
         back: Vec::new(),
@@ -27,6 +28,7 @@ fn title(old: &str, new: &str) -> Step {
         title: title.into(),
     };
     Step {
+        notes: Vec::new(),
         chapters: Vec::new(),
         edits: vec![edit(new)],
         back: vec![edit(old)],
@@ -94,6 +96,7 @@ fn the_history_stays_within_its_limits() {
 #[test]
 fn steps_that_merge_add_up_what_they_earned() {
     let step = |credit: Vec<(i64, i64)>| Step {
+        notes: Vec::new(),
         credit,
         ..typed("a", "", "x")
     };
@@ -108,6 +111,7 @@ fn steps_that_merge_add_up_what_they_earned() {
 fn steps_that_merge_add_up_what_they_earned_in_a_sprint() {
     let merged = |last, next| {
         let step = |sprint| Step {
+            notes: Vec::new(),
             sprint,
             ..typed("a", "", "x")
         };
@@ -126,6 +130,7 @@ fn steps_in_different_units_stay_apart() {
     let mut all = History::default();
     all.add(typed("a", "", "one"));
     all.merge(Step {
+        notes: Vec::new(),
         unit: Unit::Characters,
         ..typed("a", "one", "one two")
     });

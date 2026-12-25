@@ -16,6 +16,8 @@ use std::{fs, io, path::Path};
 const LIST: &str = "darlings.json";
 // How much of a removed chapter's text NEO keeps beside its HTML, in UTF-16 units.
 const SHORT: usize = 2000;
+// How NEO names the notes of a chapter that was removed.
+const NOTES: &str = "notes for ";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Darling(Value);
@@ -89,6 +91,18 @@ impl Darling {
                 "line": passage.line,
             },
         }))
+    }
+    // The notes of a chapter that leaves.
+    pub fn of_notes(chapter: &str, html: &str, at: i64) -> Self {
+        let passage = Passage {
+            html: html.into(),
+            text: shortened(chapters::shown(html).trim()).into(),
+            ..Passage::default()
+        };
+        Self::new(&passage, None, &format!("{NOTES}{chapter}"), None, at)
+    }
+    pub fn is_notes(&self) -> bool {
+        self.chapter().is_none() && self.label().starts_with(NOTES)
     }
     // How much of a writing day went with it.
     pub fn took(&mut self, day: i64, words: i64, unit: Unit) {

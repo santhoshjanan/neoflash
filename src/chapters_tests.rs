@@ -782,8 +782,16 @@ fn notes_of_every_kind_stop_a_join() {
     ] {
         put(&copy, name, &data);
         let book = salt(&copy);
-        assert_eq!(book.may_join("p2"), Err(Obstacle::Notes), "{data}");
-        assert_eq!(book.may_remove("p2"), Err(Obstacle::Notes), "{data}");
+        // A page of notes goes along with a chapter that joins, but does not just go.
+        let page = name.contains("notes-");
+        let join = if page { Ok(()) } else { Err(Obstacle::Notes) };
+        let gone = if page {
+            Obstacle::Page
+        } else {
+            Obstacle::Notes
+        };
+        assert_eq!(book.may_join("p2"), join, "{data}");
+        assert_eq!(book.may_remove("p2"), Err(gone), "{data}");
         if name == at {
             put(&copy, at, &list);
         } else {

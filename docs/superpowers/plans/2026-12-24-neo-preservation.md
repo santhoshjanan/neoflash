@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Tasks 56 to 58 are built.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Tasks 56 to 59 are built.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -430,7 +430,7 @@ The [global constraints](#global-constraints) hold, with these.
 
 ## Build 3 · Notes (0.16.0)
 
-**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Tasks 56 to 58 are built.
+**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Tasks 56 to 59 are built.
 
 **What the writer gets** View, then Notes, opens a page beside the story for anything worth remembering. The book has one page. With **Chapter notes pages** on in Options, each chapter has one too. Each page keeps its own caret and undo, and notes never count as story words.
 
@@ -624,14 +624,29 @@ With 100 chapters of 800 words of notes each, the page is there in 8 ms the firs
 - An empty chapter with notes asks before it is removed, as one with writing does.
 - An open page whose chapter leaves is saved first.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `joined_chapters_keep_both_notes`, by Backspace and in the Outline, with undo and redo.
   - `undo_keeps_notes_written_since`.
   - `a_restore_loses_no_notes`: a newer chapter with notes leaves, and undo brings back everything as it was.
   - `a_failure_at_any_write_leaves_the_notes_somewhere`: join, section and restore, failing at every write in turn.
   - `outline_lines_and_flags_still_stop_a_join`, with the new message.
-- [ ] Implement.
-- [ ] Break three rules on purpose. Look at each by keys. Run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Break three rules on purpose. Look at each by keys. Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. The rules are in `src/carry.rs`, and every step that adds or takes out a chapter goes through `App::settle_notes` and `App::carry_out` there.
+
+- `Obstacle::Page` is new. It is what `may_remove` gives for a chapter that has a page of notes, so that this can be told from Outline lines and flags, which still stop a join.
+- Backspace in an empty chapter with notes puts it into the chapter above, with its notes and without a question, as NEO does. Only when no chapter is above does it ask, and its notes then go to Darlings. After that question the keys are back on the page.
+- Backspace on such a line in the Outline does not remove the chapter. It says "This chapter has notes. Remove it in the chapter list."
+- Notes are read again when a step is undone or made again, because they have an undo of their own. Notes written in between go along too, and notes that are there already are not put there twice.
+- When undo takes away a chapter that got notes after it was added, those notes go to Darlings.
+- NEO can leave words outside any paragraph. An empty line is put between two pages where such words would run into each other.
+- Notes that cannot be read stop the step, and the message names the chapter.
+- If the other page cannot be saved while a join is undone, the chapter comes back, the notes stay on both pages, and a message says so.
+- Undoing the first notes on a page leaves an empty file, which counts as no notes.
+- "Restored from …. Ctrl+Z undoes it." stayed on the screen after the next step, when Ctrl+Z undid something else. It now goes away with that step.
+
+**Checked** 633 tests pass on Windows, with 94.34% of lines, and 623 in Ubuntu. All 14 rules broken on purpose were caught. The program was used by keys on a small book in a disposable library, in Night, at 1050 by 600 and 780 by 480, and the files were read after each step: joining by Backspace with undo, redo and undo, a chapter that becomes a section, the Outline's refusal, a whole-book restore with a newer chapter that has notes and its undo, an empty chapter with notes that joins the one above, and one that is first in the book, with Cancel, Remove and undo. Files that cannot be read or saved, and notes written between undo and redo, were only tried in tests. The program is 6,135,296 bytes, compared with 6,094,336 bytes after Task 58. Nothing was looked at in Ubuntu or tried on macOS, and no screen reader was used.
 
 ### Task 60: Accept 0.16.0
 

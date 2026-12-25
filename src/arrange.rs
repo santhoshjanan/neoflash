@@ -1,10 +1,11 @@
 // Changing which chapters a book has, from the page and the chapter list.
 // Enter and Backspace follow reference/neo at d01b351, app/typing.js (MIT, Hugh Howey).
 use super::*;
-use chapters::{Arranged, Change, ListEdit, Obstacle};
+use chapters::{Arranged, ListEdit, Obstacle};
 use history::{Caret, Step};
 use iced::widget::scrollable;
 use markup::{Chapter, Enter, Place};
+use notes::Page;
 use progress::Change as Counted;
 use text_editor::{Action, Cursor, Edit, Position};
 
@@ -14,11 +15,17 @@ fn caret((line, column): Place) -> Cursor {
         selection: None,
     }
 }
+// Where the notes of a chapter that joins another one go. They are read before the step.
+pub fn join_into(above: Option<&str>) -> Vec<(Page, String, String)> {
+    let page = above.map(|id| (Page::Chapter(id.into()), String::new(), String::new()));
+    page.into_iter().collect()
+}
 impl Obstacle {
     pub fn reason(self) -> Option<String> {
         let reason = match self {
             Self::Title => "Clear the title first",
-            Self::Notes => "This chapter has notes and cannot be joined yet",
+            Self::Notes => "This chapter has Outline lines or flags and cannot be joined yet.",
+            Self::Page => "This chapter has notes. Remove it in the chapter list.",
             Self::Words => "This entry is not empty",
             Self::Last => return None,
         };
@@ -73,13 +80,14 @@ impl App {
             let mut step = step;
             let made = self.ready_to_arrange()
                 && self.history.can(back)
-                && if step.darlings.is_empty() {
-                    self.apply_step(&step)
-                } else {
+                && self.settle_notes(&mut step, true)
+                && if step.moves_words() {
                     self.move_chapter(&mut step, false)
+                } else {
+                    self.carry_out(&step)
                 };
             if made {
-                self.history.moved(back);
+                self.history.made(back, step);
             }
             return;
         }
@@ -125,6 +133,7 @@ impl App {
         };
         let gain = self.count_edit();
         let step = Step {
+            notes: Vec::new(),
             darlings: Vec::new(),
             darlings_back: Vec::new(),
             credit: gain.day.into_iter().collect(),
@@ -155,7 +164,7 @@ impl App {
     // The page is saved, and the list is as it is on disk now. A changed order
     // ends the undo history, because its steps would no longer fit.
     pub fn ready_to_arrange(&mut self) -> bool {
-        if self.dirty && !self.save_book() {
+        if self.dirty && !self.save_book() || self.notes_unsaved() && !self.save_notes() {
             return false;
         }
         let Some(open) = &mut self.book else {
@@ -183,13 +192,25 @@ impl App {
         to: Caret,
         merge: bool,
     ) -> bool {
+        self.make_joining(chapters, edit, None, (from, to), merge)
+    }
+    // The same for a chapter whose notes go to the page of another one.
+    fn make_joining(
+        &mut self,
+        chapters: Vec<(String, Option<Chapter>, Option<Chapter>)>,
+        edit: ListEdit,
+        into: Option<&str>,
+        (from, to): (Caret, Caret),
+        merge: bool,
+    ) -> bool {
         // Nothing goes back to a book without any chapter.
         let first = self
             .book
             .as_ref()
             .is_some_and(|o| o.book.entries.is_empty());
         let back = self.book.as_ref().and_then(|o| o.book.inverse(&edit));
-        let step = Step {
+        let mut step = Step {
+            notes: join_into(into),
             chapters,
             edits: vec![edit],
             back: back.into_iter().collect(),
@@ -201,7 +222,7 @@ impl App {
             sprint: None,
             unit: self.unit,
         };
-        let done = self.apply_step(&step);
+        let done = self.settle_notes(&mut step, false) && self.carry_out(&step);
         if done && first {
             self.history.clear();
         } else if done && merge {
@@ -234,28 +255,6 @@ impl App {
         };
         let from = self.here();
         self.make_step(vec![(new, None, Some(page))], edit, from, to, false)
-    }
-    pub fn apply_step(&mut self, step: &Step) -> bool {
-        self.keep_morning();
-        let Some(open) = &mut self.book else {
-            return false;
-        };
-        let files = step.chapters.iter();
-        let files = files.filter_map(|(id, _, after)| Some((id.clone(), after.as_ref()?.html())));
-        let change = Change {
-            files: files.collect(),
-            edits: step.edits.clone(),
-        };
-        match open.book.arrange(&change) {
-            Ok(done) => {
-                self.arranged(step, done);
-                true
-            }
-            Err(error) => {
-                self.refused = Some(format!("Not changed · {error}"));
-                false
-            }
-        }
     }
     // Shows the book after a change.
     pub fn arranged(&mut self, step: &Step, done: Arranged) {
@@ -397,7 +396,19 @@ impl App {
             let book = &self.book.as_ref()?.book;
             let above = book.above(&id);
             if empty {
-                self.remove_entry(&id);
+                // Its notes go up with it. Without a chapter above, that is asked first.
+                let noted = book.may_remove(&id) == Err(Obstacle::Page);
+                let into = above.filter(|above| self.story(&id) && self.story(above));
+                match into {
+                    Some(above) if noted => self.take_out(&id, Some(&above)),
+                    None if noted => {
+                        self.ask_remove(&id);
+                        if let Some(Ask::Remove { page, .. }) = &mut self.ask {
+                            *page = true;
+                        }
+                    }
+                    _ => self.remove_entry(&id),
+                }
             } else if let Some(above) = above.filter(|above| !book.is_contents(above)) {
                 if book.may_remove(&above).is_ok() {
                     self.remove_entry(&above);
@@ -433,7 +444,7 @@ impl App {
             (id.into(), lower, None),
         ];
         let edit = ListEdit::Remove { id: id.into() };
-        self.make_step(chapters, edit, from, to, false);
+        self.make_joining(chapters, edit, Some(above), (from, to), false);
     }
     // Takes an empty entry out of the list. The caret goes to the end of the
     // entry above, or to the start of the next one.
@@ -445,11 +456,17 @@ impl App {
             self.refused = obstacle.reason();
             return;
         }
-        let (from, to) = self.way_out(id);
+        self.take_out(id, None);
+    }
+    fn take_out(&mut self, id: &str, into: Option<&str>) {
+        let way = self.way_out(id);
+        let Some(open) = &self.book else {
+            return;
+        };
         let chapter = open.book.file_of(id).and_then(Chapter::parse);
         let chapters = chapter.map(|chapter| (id.to_owned(), Some(chapter), None));
         let edit = ListEdit::Remove { id: id.into() };
-        self.make_step(chapters.into_iter().collect(), edit, from, to, false);
+        self.make_joining(chapters.into_iter().collect(), edit, into, way, false);
     }
     // Where the caret is before an entry goes, and after it.
     pub fn way_out(&self, id: &str) -> (Caret, Caret) {
@@ -647,6 +664,7 @@ impl App {
             cursor: None,
         };
         let mut step = Step {
+            notes: Vec::new(),
             chapters: Vec::new(),
             back: open.book.inverse(&edit).into_iter().collect(),
             edits: vec![edit],

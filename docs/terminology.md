@@ -47,7 +47,7 @@ Approved with the N3 plan on 24 December 2026: “(other version)” after a cha
 
 Approved with 0.7.0 on 24 December 2026: “Saved · Both versions kept”, “Text file saved without formatting”, “This chapter’s file is read-only.”, “The book’s chapter list is read-only.”, “Reading only · This book has no chapters yet.”, Empty, “Scripts cannot be changed yet.”, “The list of chapters is damaged.”, “This chapter could not be read.”, “This chapter cannot be changed yet.” and “Built from your chapters.”
 
-Approved with the N3 Part 2 plan on 24 December 2026: “Add after 1 · The Ferry”, “Add at the start”, Title, “Clear the title first”, “This chapter has notes and cannot be joined yet”, “This entry is not empty” and “Not changed · ” with the reason.
+Approved with the N3 Part 2 plan on 24 December 2026: “Add after 1 · The Ferry”, “Add at the start”, Title, “Clear the title first”, “This chapter has notes and cannot be joined yet” (replaced in 0.16.0), “This entry is not empty” and “Not changed · ” with the reason.
 
 Approved with the N3 Part 3 plan on 24 December 2026: Exit, Cut, Copy, Paste, Select all, Chapters, Minimize, Maximize or restore, Keyboard shortcuts, About NeoFlash, Done, Larger and Smaller.
 
@@ -81,7 +81,7 @@ Added in 0.14.0 with the approved N6 plan: Snapshots…, Earlier version, Today,
 
 Added in 0.15.0 with the approved N6 plan: Darlings in View, Remove, “Remove this chapter?”, “Its words go to Darlings.”, “Its Outline lines go to Darlings.”, “Its notes go to Darlings.”, “Chapter removed. Its words are in Darlings. Ctrl+Z brings it back.” and “This chapter has flags from NEO and cannot be removed yet.” Added while building and not yet approved: “Remove this page?”, “Deleted Chapter 2”, “Outline for Chapter 2” and “Notes for Chapter 2” in the list, “Move a chapter in the list, or remove it”, and the other messages listed under Tasks 53 and 54 of the [plan](superpowers/plans/2026-12-24-neo-preservation.md#task-53-the-darlings-page-restore-and-delete-forever).
 
-For 0.16.0, the labels of Notes are approved in the [plan](superpowers/plans/2026-12-24-neo-preservation.md#build-3--notes-0160). Added while building Task 58 and not yet approved: “The chapter you’re writing” in the Notes list. “Notes list” is also an item in View.
+For 0.16.0, the labels of Notes are approved in the [plan](superpowers/plans/2026-12-24-neo-preservation.md#build-3--notes-0160). Added while building Task 58 and not yet approved: “The chapter you’re writing” in the Notes list. “Notes list” is also an item in View. Added while building Task 59 and not yet approved: “This chapter has notes. Remove it in the chapter list.” in the Outline, “Other notes, Outline summaries and Darlings stay as they are.” in the restore question, “Not changed · Chapter 1: These notes cannot be read.” with the name of the chapter, and “The chapter is back. Its notes are still on the other page too, because that page could not be saved.”
 
 ## Compatibility rule
 

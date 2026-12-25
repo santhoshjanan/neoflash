@@ -259,6 +259,16 @@ impl App {
     }
     // Makes one change to the outline, undone as one step.
     fn outline_step(&mut self, pages: Pages, edits: Vec<ListEdit>, merge: bool) -> bool {
+        self.outline_joining(pages, edits, None, merge)
+    }
+    // The same for a chapter whose notes go to the page of another one.
+    fn outline_joining(
+        &mut self,
+        pages: Pages,
+        edits: Vec<ListEdit>,
+        into: Option<&str>,
+        merge: bool,
+    ) -> bool {
         let Some(open) = &self.book else {
             return false;
         };
@@ -278,7 +288,8 @@ impl App {
         } else {
             here.clone()
         };
-        let step = Step {
+        let mut step = Step {
+            notes: arrange::join_into(into),
             chapters: pages,
             edits,
             back,
@@ -290,7 +301,7 @@ impl App {
             sprint: None,
             unit: self.unit,
         };
-        let done = self.apply_step(&step);
+        let done = self.settle_notes(&mut step, false) && self.carry_out(&step);
         if done {
             self.steps += 1;
             if merge {
@@ -437,7 +448,7 @@ impl App {
                 list,
             },
         ];
-        let done = self.outline_step(pages, edits, false);
+        let done = self.outline_joining(pages, edits, Some(&above), false);
         done.then_some((above, Some(new)))
     }
     // Shift+Tab: a section becomes a chapter. The sections after it go along,

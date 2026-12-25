@@ -1,5 +1,5 @@
 // One undo history for a book: typing, and changes to its chapters.
-use crate::{chapters::ListEdit, darlings, markup::Chapter, progress::Unit};
+use crate::{chapters::ListEdit, darlings, markup::Chapter, notes::Page, progress::Unit};
 use iced::widget::text_editor::Cursor;
 
 const STEPS: usize = 1_000;
@@ -20,6 +20,9 @@ pub struct Step {
     // What goes into Darlings or comes out of it, and the way back.
     pub darlings: Vec<darlings::Edit>,
     pub darlings_back: Vec<darlings::Edit>,
+    // Pages of notes that get those of another chapter, before and after. One that is the
+    // same on both sides came back with its chapter, or has nothing to get.
+    pub notes: Vec<(Page, String, String)>,
     pub from: Caret,
     pub to: Caret,
     // What the step earned, for each writing day.
@@ -38,6 +41,7 @@ impl Step {
             back: self.edits,
             darlings: self.darlings_back,
             darlings_back: self.darlings,
+            notes: self.notes.into_iter().map(|(p, a, b)| (p, b, a)).collect(),
             from: self.to,
             to: self.from,
             credit: self.credit.into_iter().map(|(day, n)| (day, -n)).collect(),
@@ -57,7 +61,8 @@ impl Step {
             };
             one(a, b) + one(b, a)
         };
-        self.chapters.iter().map(sides).sum()
+        let notes = self.notes.iter().map(|(_, a, b)| a.len() + b.len());
+        self.chapters.iter().map(sides).chain(notes).sum()
     }
 }
 #[derive(Default)]
@@ -83,7 +88,8 @@ impl History {
         let same = |last: &Step| {
             let ids = |s: &Step| s.chapters.iter().map(|c| c.0.clone()).collect::<Vec<_>>();
             let same = last.unit == step.unit && last.edits.len() == step.edits.len();
-            let moves = !last.darlings.is_empty() || !step.darlings.is_empty();
+            let own = |s: &Step| s.darlings.is_empty() && s.notes.is_empty();
+            let moves = !own(last) || !own(&step);
             same && !moves && ids(last) == ids(&step)
         };
         let last = self.done.pop_if(|(last, _)| same(last));
@@ -119,7 +125,18 @@ impl History {
             self.undone.last().map(|(step, _)| step.clone())
         }
     }
-    // The step that next gave was applied.
+    // The step that next gave was applied, with the notes that go along now.
+    pub fn made(&mut self, back: bool, step: Step) {
+        let weight = step.weight();
+        if back {
+            self.done.pop();
+            self.undone.push((step.turned(), weight));
+        } else {
+            self.undone.pop();
+            self.done.push((step, weight));
+        }
+    }
+    // The same for one that is as it was.
     pub fn moved(&mut self, back: bool) {
         if back {
             self.undone.extend(self.done.pop());

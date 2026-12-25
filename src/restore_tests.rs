@@ -1,5 +1,7 @@
 use super::*;
 use crate::{
+    aside::tests::{darlings, read_only},
+    chapters::fault,
     neo::tests::{listing, put},
     shelf::tests::{Desk, read, type_in},
     studio::tests::drawn,
@@ -324,6 +326,98 @@ fn notes_summaries_and_darlings_stay() {
     for name in names {
         let file = dir.join("book-salt").join(name);
         assert_eq!(fs::read_to_string(file).unwrap(), "[]");
+    }
+}
+const NOTE: &str = "<p>Ask <i>Appu</i></p>";
+
+#[test]
+fn a_restore_loses_no_notes() {
+    let desk = Desk::new();
+    let (mut app, dir) = with_changes(&desk);
+    let book = dir.join("book-salt");
+    put(&book, "notes-n1.html", NOTE);
+    // It returns with its page, and is not new to the notes.
+    put(&book, "notes-c2.html", "<p>Old</p>");
+    look(&mut app);
+    act(&mut app, Act::Show(0));
+    act(&mut app, Act::Restore(true));
+    let shown = drawn(&app).join("\n");
+    for words in [
+        "Its notes go to Darlings: 2 · New",
+        "Other notes, Outline summaries and Darlings stay as they are.",
+    ] {
+        assert!(shown.contains(words), "{words}\n{shown}");
+    }
+    act(&mut app, Act::Sure);
+    assert!(done(&app), "{:?}", app.ask);
+    for _ in 0..2 {
+        assert!(!order(&dir).contains(&"n1".into()));
+        let all = darlings(&book);
+        assert_eq!((all.len(), all[0].html()), (1, Some(NOTE)));
+        assert_eq!(all[0].label(), "notes for Chapter 2");
+        app.travel(true);
+        assert_eq!(app.said, None, "Ctrl+Z would undo something else now");
+        assert!(order(&dir).contains(&"n1".into()) && darlings(&book).is_empty());
+        assert_eq!(
+            fs::read_to_string(book.join("notes-n1.html")).unwrap(),
+            NOTE
+        );
+        app.travel(false);
+    }
+    // Darlings that cannot be saved stop it.
+    app.travel(true);
+    put(&book, "darlings.json", "[]");
+    let before = whole(&dir);
+    look(&mut app);
+    act(&mut app, Act::Show(0));
+    act(&mut app, Act::Restore(true));
+    read_only(&book.join("darlings.json"), true);
+    act(&mut app, Act::Sure);
+    read_only(&book.join("darlings.json"), false);
+    let why = "Darlings could not be saved. Nothing was changed.";
+    assert!(
+        matches!(&app.ask, Some(Ask::Restore { failed: Some(f), .. }) if f == why),
+        "{:?}",
+        app.ask
+    );
+    assert_eq!(whole(&dir), before);
+    // Notes that cannot be read stop it too.
+    fs::write(book.join("notes-n1.html"), b"\xff").unwrap();
+    act(&mut app, Act::Sure);
+    let why = "Nothing was changed. 2 · New: These notes cannot be read.";
+    assert!(
+        matches!(&app.ask, Some(Ask::Restore { failed: Some(f), .. }) if f == why),
+        "{:?}",
+        app.ask
+    );
+    assert_eq!(whole(&dir), before);
+}
+#[test]
+fn a_restore_stopped_at_any_write_leaves_the_notes_somewhere() {
+    for times in [1, usize::MAX] {
+        let mut stops = 0;
+        loop {
+            let desk = Desk::new();
+            let (mut app, dir) = with_changes(&desk);
+            let book = dir.join("book-salt");
+            put(&book, "notes-n1.html", NOTE);
+            look(&mut app);
+            act(&mut app, Act::Show(0));
+            act(&mut app, Act::Restore(true));
+            fault::stop_for(stops, times);
+            act(&mut app, Act::Sure);
+            let stopped = fault::clear();
+            let there = order(&dir).contains(&"n1".into());
+            let kept = darlings(&book).len();
+            assert!(there || kept == 1, "nowhere: {times} {stops}");
+            assert!(!there || times > 1 || kept == 0, "twice: {times} {stops}");
+            if !stopped {
+                assert!(!there);
+                break;
+            }
+            stops += 1;
+        }
+        assert!(stops >= 12, "{stops}");
     }
 }
 #[test]

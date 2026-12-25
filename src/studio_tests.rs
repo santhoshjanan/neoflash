@@ -772,7 +772,7 @@ fn backspace_at_the_start_joins_without_losing_notes() {
     backspace(&mut app);
     assert_eq!(
         app.page_status(),
-        "This chapter has notes and cannot be joined yet"
+        "This chapter has Outline lines or flags and cannot be joined yet."
     );
     assert!(listing(&dir) == before && ids(&app).len() == 5);
     fs::remove_file(dir.join("book-salt/stickies.json")).unwrap();

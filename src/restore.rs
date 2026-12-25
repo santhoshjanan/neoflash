@@ -3,6 +3,7 @@ use super::*;
 use chapters::ListEdit;
 use history::{Caret, Step};
 use markup::Chapter;
+use notes::Page;
 use serde_json::{Map, Value};
 use snapshots::{Kind, Version};
 use versions::{Act, when};
@@ -185,14 +186,31 @@ impl App {
             return;
         };
         let chapter = past.chapters.get(past.open).map(|old| old.id.clone());
+        let chapter = chapter.filter(|_| !whole);
         self.ask = Some(Ask::Restore {
             name: when(shown.at, past.since),
-            chapter: chapter.filter(|_| !whole),
+            noted: self.noted(chapter.as_deref()),
+            chapter,
             failed: None,
         });
         self.focus = Some(0);
     }
-    pub fn restore_lines(&self, name: &str, chapter: Option<&str>) -> Vec<String> {
+    // The chapters that would leave and have notes, or some that cannot be read.
+    fn noted(&self, chapter: Option<&str>) -> Vec<String> {
+        let plan = self.past.as_ref().and_then(|past| past.plan(chapter));
+        let mut leaving = plan.map(|plan| plan.leaving).unwrap_or_default();
+        leaving.retain(|id| {
+            let page = self.book.as_ref().map(|open| open.book.notes_page(id));
+            !matches!(page, None | Some(Ok(None)))
+        });
+        leaving
+    }
+    pub fn restore_lines(
+        &self,
+        name: &str,
+        chapter: Option<&str>,
+        noted: &[String],
+    ) -> Vec<String> {
         let (Some(past), Some(open)) = (&self.past, &self.book) else {
             return Vec::new();
         };
@@ -217,10 +235,18 @@ impl App {
             past.now(),
             &plan.leaving,
         );
+        add("Its notes go to Darlings", past.now(), noted);
         if plan.changing.len() + plan.returning.len() + plan.leaving.len() == 0 {
             lines.push("The chapters go back to their old order.".into());
         }
-        lines.push("Notes, Outline summaries and Darlings stay as they are.".into());
+        let notes = if noted.is_empty() {
+            "Notes"
+        } else {
+            "Other notes"
+        };
+        lines.push(format!(
+            "{notes}, Outline summaries and Darlings stay as they are."
+        ));
         lines.push("A snapshot of the book as it is now is taken first.".into());
         lines
     }
@@ -239,6 +265,7 @@ impl App {
                 self.refused = None;
                 self.ask = Some(Ask::Restore {
                     name,
+                    noted: self.noted(chapter.as_deref()),
                     chapter,
                     failed: Some(why),
                 });
@@ -298,7 +325,14 @@ impl App {
             cursor: None,
         };
         let empty = now.order.is_empty();
-        let step = Step {
+        // A chapter that returns has its notes, which are nothing new to undo.
+        let known = |id: &String| {
+            let page = Page::Chapter(id.clone());
+            let html = open.book.notes(&page).ok()?;
+            Some((page, html.clone(), html))
+        };
+        let mut step = Step {
+            notes: plan.returning.iter().filter_map(known).collect(),
             chapters,
             edits: plan.edits,
             back: plan.back,
@@ -310,7 +344,7 @@ impl App {
             sprint: None,
             unit: self.unit,
         };
-        if !self.apply_step(&step) {
+        if !self.settle_notes(&mut step, false) || !self.carry_out(&step) {
             let why = self.refused.take().unwrap_or_default();
             return Err(why.replacen("Not changed ·", "Nothing was changed.", 1));
         }

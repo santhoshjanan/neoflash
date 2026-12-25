@@ -102,7 +102,10 @@ pub struct Arranged {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Obstacle {
     Title,
+    // Outline lines or flags.
     Notes,
+    // A page of notes, which goes along when the chapter joins another one.
+    Page,
     Words,
     Last,
 }
@@ -874,7 +877,7 @@ impl Book {
             Err(Obstacle::Title)
         } else if !self.file_of(id).is_some_and(empty) {
             Err(Obstacle::Words)
-        } else if self.has_marks(id) {
+        } else if self.has_flags(id) {
             Err(Obstacle::Notes)
         } else {
             Ok(())
@@ -889,7 +892,11 @@ impl Book {
             let title = self.may_join(id).err().filter(|o| *o == Obstacle::Title);
             Err(title.unwrap_or(Obstacle::Words))
         } else {
-            self.may_join(id)
+            self.may_join(id)?;
+            match self.notes_page(id) {
+                Ok(None) => Ok(()),
+                _ => Err(Obstacle::Page),
+            }
         }
     }
     // Whether this chapter's words may go to the one above without losing anything.
@@ -902,20 +909,15 @@ impl Book {
             Ok(())
         }
     }
-    // Notes that NEO keeps outside the chapter. What cannot be read counts as a note.
+    // Flags, and what the Outline says. What cannot be read counts as something.
     fn has_notes(&self, id: &str) -> bool {
         let fresh = list(&self.dir).map(|(_, list)| list);
         let meta = fresh.as_ref().unwrap_or(&self.meta);
         let card = &meta["chapterNotes"][id];
         let sections = &meta["sectionNotes"][id];
-        self.has_marks(id)
+        self.has_flags(id)
             || neo::trimmed(card).is_some()
             || sections.as_array().is_some_and(|all| !all.is_empty())
-    }
-    // The same without the outline: a notes page and flags. Darlings that came from here
-    // find a new place by asking.
-    fn has_marks(&self, id: &str) -> bool {
-        self.has_flags(id) || !matches!(self.notes_page(id), Ok(None))
     }
     fn beside(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
         let path = self.dir.join(name);

@@ -75,6 +75,8 @@ pub enum Ask {
     Restore {
         name: String,
         chapter: Option<String>,
+        // The chapters that leave and have notes.
+        noted: Vec<String>,
         failed: Option<String>,
     },
     // Whether to take a chapter with writing out of the book.
@@ -83,6 +85,8 @@ pub enum Ask {
         story: bool,
         // Its name and length, and what goes to Darlings.
         lines: Vec<String>,
+        // Asked from the page, where the keys go back to.
+        page: bool,
     },
     // Whether to delete this Darling.
     Forever {
@@ -287,9 +291,11 @@ impl App {
         }
         if let Some(Ask::Options { back, .. } | Ask::Goals { back, .. }) = asked {
             self.focus = back;
-        } else if let Some(Ask::Remove { id, .. }) = asked {
+        } else if let Some(Ask::Remove { id, page, .. }) = asked {
             self.focus = None;
-            self.focus_entry(&id);
+            if !page {
+                self.focus_entry(&id);
+            }
         } else if self.screen != Screen::Shelf {
             self.focus = None;
         } else if let Some(Ask::Missing(id, _)) = asked {
@@ -1347,9 +1353,10 @@ impl App {
             Some(Ask::Restore {
                 name,
                 chapter,
+                noted,
                 failed,
             }) => {
-                let lines = self.restore_lines(name, chapter.as_deref()).into_iter();
+                let lines = self.restore_lines(name, chapter.as_deref(), noted).into_iter();
                 let mut lines: Vec<_> = lines.map(|words| line(words).into()).collect();
                 if let Some(failed) = failed {
                     lines.insert(0, line(failed.clone()).color(look.ring).into());

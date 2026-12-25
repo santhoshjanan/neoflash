@@ -47,6 +47,7 @@ impl App {
             }),
         };
         let mut step = Step {
+            notes: Vec::new(),
             chapters: vec![(from.id.clone(), Some(before), Some(rest))],
             edits: Vec::new(),
             back: Vec::new(),

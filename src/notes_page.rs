@@ -440,6 +440,7 @@ impl App {
             let (from, to) = (at(from), at(desk.editor.content.cursor()));
             let after = desk.editor.chapter().cloned();
             desk.history.add(Step {
+                notes: Vec::new(),
                 chapters: vec![(id, Some(before), after)],
                 edits: Vec::new(),
                 back: Vec::new(),
