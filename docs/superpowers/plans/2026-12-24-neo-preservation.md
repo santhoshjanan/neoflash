@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Build 1 is being built task by task.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Build 1 is built as 0.14.0. The steps of Build 2 are written and wait for approval.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -20,7 +20,7 @@
 | 2. Darlings | 0.15.0 | Move to Darlings, Restore, Delete forever, and removing a chapter that has writing |
 | 3. Notes | 0.16.0 | The book's notes, a page for each chapter, and the switch in Options |
 
-A version number here marks a build. Neither is released until the writer asks. Build 1 has its full steps below. The steps of Builds 2 and 3 are written when each starts, as for N4 and N5, and are shown to the writer first.
+A version number here marks a build. Neither is released until the writer asks. Builds 1 and 2 have their full steps below. The steps of a build are written when it starts, as for N4 and N5, and are shown to the writer first.
 
 ## Choices for the writer (all approved as recommended)
 
@@ -228,13 +228,157 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 
 ## Build 2 · Darlings (0.15.0)
 
-Tasks 51 to 54, with steps to be written when it starts: `darlings.json` in NEO's shape (`id`, `html`, `text`, `chapterId`, `chapterLabel`, `anchorPrefix`, `anchorSuffix`, `date`); Move to Darlings (Ctrl+Shift+D and Edit), saved there before it leaves the page; the page of Darlings with Restore, "Where should this go?" and Delete forever; and removing a chapter that has writing.
+**Status** Steps written on 24 December 2026, after Build 1. **Not approved yet.** Nothing of it is built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
 
-Already approved: only one exact match of the wording around a passage is a certain place. Everything else asks. A selection across chapters is refused. Dragging has no tab to drop on under choice 2, so the keyboard and the menu are the ways in.
+**What the writer gets** Select a passage and press Ctrl+Shift+D. It leaves the page and waits in Darlings, which opens from View. From there it goes back to its old place, or to a place the writer chooses. A chapter that has writing can be removed from the list, and its words wait in Darlings too.
+
+**Already approved with T3 and N6** A passage is safe in Darlings before it leaves the page. Only one exact match of the wording around it is a certain place, and everything else asks. Delete forever asks first. Undo works for all of it. Dragging to a tab is left out, because there are no tabs.
+
+### Choices for the writer
+
+1. **A list on the left and the chosen Darling on a page. Recommended.** It is the same screen as Snapshots, with the same keys, and a whole removed chapter has room. The mockup shows every Darling in full, one below the other, which is long to go through by keys.
+2. **"Where should this go?" shows the passage in the page itself. Recommended.** Choose a chapter on the left. The passage stands in it, underlined and shaded, and Up and Down move it from paragraph to paragraph. Enter is Place here, and Escape is Cancel. The mockup has two drop-down lists and a small preview.
+3. **The Outline lines and notes page of a removed chapter become Darlings of their own. Recommended.** NEO does this with the notes page, and drops the Outline lines. The question says what goes along. The alternative keeps refusing to remove a chapter that has them.
+4. **A removed chapter comes back as a chapter only with Ctrl+Z or from Snapshots. Recommended.** From Darlings, its words go into a chapter that exists, as in NEO. The alternative adds "As a new chapter" to the places.
+
+New labels: **Darlings** in View, "Remove this chapter?", "Its words go to Darlings.", "Its Outline lines go to Darlings.", "Its notes go to Darlings.", **Remove**, "Chapter removed. Its words are in Darlings. Ctrl+Z brings it back.", "This chapter has flags from NEO and cannot be removed yet.", and "Darlings cannot be read." The others are the walkthrough's or NEO's own words: Move to Darlings, Restore, Delete forever, "Delete this Darling forever?", Where should this go?, Place here, "Moved to Darlings. Ctrl+Z brings it back.", "Select a passage first, then press Ctrl+Shift+D.", "Darlings could not be saved, so the passage stayed on your page.", "The chapter could not be saved, so the passage stayed in Darlings.", "Deleted. Ctrl+Z brings it back." and "From 2 · The Storm · Dec 24 · 14 words".
+
+### Constraints for this build
+
+The [global constraints](#global-constraints) hold, with these.
+
+- `darlings.json` keeps NEO's shape: a list, newest first, of `id`, `html`, `text`, `chapterId`, `chapterLabel`, `anchorPrefix`, `anchorSuffix` and `date`. Fields and entries that NeoFlash does not know stay as they are, in their order.
+- NeoFlash adds one field, `neoflash`, which NEO keeps and ignores: `{"joins": [bool, bool], "gap": n, "taken": {"2026-12-24": n}}`. `joins` says whether the first and last lines were parts of a paragraph. `gap` counts the empty paragraphs between the words before and the cut. `taken` is what the move took from a day. Without the field, NEO's own rules for Restore apply.
+- The file is read again before every change, and only the one entry is added or taken out. Another program's Darlings are never lost.
+- Adding to Darlings comes before the book is written, and taking out comes after. After a crash the words may be in both places, never in neither.
+- Compare size with 5,758,976 bytes, and memory with 28 MB. Add `darlings` to the 95% list in `check.ps1`.
+
+### Review focus
+
+1. A passage from the middle of one paragraph to the middle of another, with italics and Malayalam, must return character for character, also after closing and opening the book.
+2. NEO counts 60 UTF-16 units, so it can cut an emoji in half and write half of it. `serde_json` refuses such a file. It has to be read all the same, without the half.
+3. The wording before and after appears twice. NEO takes the first. NeoFlash has to ask.
+4. Undo a move after NEO changed `darlings.json` or the chapter. No version may be lost.
+5. A restored Darling must not count as new words, and must give back what the move took on the same day.
+
+### Task 51: The file, and a passage out and in
+
+**Files** Create `src/darlings.rs`, `src/darlings_tests.rs`. Extend `src/markup.rs`, `src/markup_tests.rs`, `src/main.rs` (`mod darlings`), `check.ps1`.
+
+**Consumes** `chapters::{write, id}`, `import::is_here`, `markup::Chapter`.
+
+**Produces**
+
+- `pub struct Passage { pub html: String, pub text: String, pub joins: [bool; 2], pub gap: usize }` in `markup.rs`
+- `Chapter::cut(&self, a: Place, b: Place) -> Result<(Chapter, Passage, Place), Protected>`: the rest, the passage, and where it was
+- `Chapter::put(&self, at: Place, passage: &Passage) -> Result<(Chapter, Place, Place), Protected>`: with the start and end of what came in
+- `Chapter::around(&self, at: Place) -> (String, String)`: NEO's prefix and suffix, at most 60 UTF-16 units, never half a character
+- `Chapter::finds(&self, words: &str) -> Vec<usize>` and `Chapter::spot(&self, offset: usize, gap: usize) -> Place`, both counted in NEO's plain text, which has no mark between paragraphs
+- `pub struct Darling(Value)` with `id()`, `html()`, `text()`, `chapter() -> Option<&str>`, `label()`, `date()`, and `Darling::new(passage: &Passage, chapter: Option<&str>, label: &str, around: Option<(String, String)>, at: i64) -> Self`
+- `pub enum Edit { Add { at: usize, darling: Darling }, Drop { id: String } }`
+- `pub fn list(book: &Path) -> io::Result<Vec<Darling>>` and `pub fn change(book: &Path, edits: &[Edit]) -> io::Result<Vec<Edit>>`, which answers with the edits that undo it
+- `pub enum Home { Sure(Place), Unsure { why: &'static str, at: Vec<Place> } }` and `pub fn home(chapter: Option<&Chapter>, darling: &Darling) -> Home`
+
+**Rules**
+
+- Whole paragraphs keep their exact source, also with footnotes and marks that NeoFlash does not know. Part of such a paragraph is refused, as when typing.
+- A whole paragraph takes its line along. The last paragraph of a chapter leaves an empty one.
+- `home`: exactly one match of prefix and suffix together is `Sure`. With both empty, an empty chapter is `Sure` at its start. The reasons are the walkthrough's: "Its chapter is no longer in the book.", "Its chapter has new writing.", "The wording around it appears more than once." and "The wording around it has changed."
+- No file is an empty list. A file that is not a list is an error, and is never written over.
+
+- [ ] Failing tests:
+  - `a_passage_returns_character_for_character`: for every pair of places in a chapter with English, Malayalam, italics, a section break, empty paragraphs, a gray line and a footnote, `put` after `cut` gives the same `html()`, or `cut` is refused.
+  - `half_an_emoji_at_the_edge_is_left_out`: `"anchorPrefix":"\ude00 left"` is read as " left", and the other entries are unchanged after a write.
+  - `only_one_exact_match_is_certain`, with each of the four reasons.
+  - `what_neo_wrote_keeps_its_fields_and_order`, `a_list_that_cannot_be_read_is_not_written_over`.
+  - `another_programs_darling_survives_a_change`: one is added to the file between `list` and `change`.
+- [ ] Implement.
+- [ ] Break three rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+
+### Task 52: Move to Darlings
+
+**Files** Extend `src/darlings.rs`, `src/history.rs`, `src/arrange.rs`, `src/menu.rs`, `src/main.rs`, `src/today.rs`.
+
+**Produces** `Step { …, darlings: Vec<darlings::Edit>, darlings_back: Vec<darlings::Edit> }`, which `turned` swaps, and `Msg::Darling(darlings::Act)` with `Act::Move`.
+
+**Rules**
+
+- Ctrl+Shift+D, or Edit → Move to Darlings, on Windows and in the bar on Linux. Without a selection that has words: "Select a passage first, then press Ctrl+Shift+D." In a text file and in a book for reading only, the menu line is off.
+- The page is saved first. Then one step: the passage goes into `darlings.json`, then the chapter is written without it. If the first fails, nothing changes and the message says so. If the second fails, the passage is taken out of Darlings again.
+- The caret stays where the passage was. "Moved to Darlings. Ctrl+Z brings it back." is said.
+- Undo writes the chapter first, then takes the passage out of Darlings. Redo does it all again with the same `id`.
+- Moving counts as deleting. What it takes from today is noted in `taken`, and undo gives it back, as now.
+
+- [ ] Failing tests:
+  - `a_passage_is_in_darlings_before_it_leaves_the_page`: stop at every write in turn, as a failure and as a crash. The words are always in the chapter or in Darlings.
+  - `undo_and_redo_move_it_back_and_forth`: both files, character for character.
+  - `darlings_that_cannot_be_saved_leave_the_page_alone`.
+  - `undo_after_neo_changed_the_list_keeps_both`.
+  - `nothing_selected_says_what_to_do`, also for a gray line, a title and the title page.
+  - `today_goes_down_and_comes_back`, also during a sprint.
+- [ ] Implement. Try it by keys in the built program with a passage of two half paragraphs.
+- [ ] Run the checks on both systems, tick, commit.
+
+### Task 53: The Darlings page, Restore and Delete forever
+
+**Files** Create `src/darlings_view.rs`. Extend `src/darlings.rs`, `src/main.rs` (`Screen::Darlings`), `src/shelf.rs` (`Ask::Forever { id: String }`), `src/menu.rs`.
+
+**Consumes** The layout and the drawn page of `src/versions_view.rs`. Move what both screens need into functions there, and do not copy it.
+
+**Rules**
+
+- View → Darlings opens the newest. Each row has the first words, then "From 2 · The Storm · Dec 24 · 14 words", or characters if those are counted. Empty, the page says "When a passage you love no longer fits, select it and press Ctrl+Shift+D. It leaves the page and waits here."
+- Up and Down choose, Tab goes to Restore, Delete forever and Close, and Escape returns to the caret that was left. Ctrl+C copies the whole Darling. The Delete key is Delete forever, which asks, with Cancel in focus.
+- Restore puts a passage with a certain place straight back, opens its chapter and selects it. "Restored to 2 · The Storm. Ctrl+Z undoes it." is said.
+- Otherwise "Where should this go?" opens with the reason below it, as in choice 2. It starts at the first matching wording, or at the end of its old chapter, or of the last chapter. Chapters that cannot be written are not offered.
+- The chapter is saved with the passage before Darlings lets it go. If that fails, the passage stays in Darlings and the message says so.
+- Restored words are not new. They give back what `taken` has for the writing day that is still going, and nothing for an earlier day.
+- A book for reading only shows its Darlings, without Restore and Delete forever.
+
+- [ ] Failing tests:
+  - `a_certain_place_is_used_without_asking`, `an_uncertain_place_asks_and_shows_the_passage_there`, `cancel_leaves_it_in_darlings`.
+  - `a_passage_lands_once`: stop at every write in turn. It is never in neither place.
+  - `delete_forever_asks_and_undo_returns_it_to_its_row`.
+  - `a_darling_from_neo_goes_where_neo_would_put_it`: whole paragraphs after the paragraph of the cut, words at the cut.
+  - `restored_words_give_back_only_what_moving_took`: on the same day, and on the next.
+  - `keys_reach_everything_and_escape_returns_to_the_caret`, `looking_writes_nothing`.
+  - `a_list_that_cannot_be_read_says_so`.
+- [ ] Implement. Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night, with Malayalam, and with a Darling of 20,000 words.
+- [ ] Run the checks on both systems, tick, commit.
+
+### Task 54: Remove a chapter that has writing
+
+**Files** Extend `src/chapters.rs` (`may_remove`, `has_marks`), `src/arrange.rs`, `src/shelf.rs` (`Ask::Remove { id: String }`), `src/darlings.rs`.
+
+**Rules**
+
+- Delete or Backspace on an entry in the chapter list, as now. An empty entry goes without a question, as now. One with words, a title, Outline lines or notes asks "Remove this chapter?", names it with its number of words, and says what goes to Darlings. Cancel has the focus.
+- Its words become a Darling with NEO's label, "deleted Chapter 2" or the name of the page, and no `chapterId`. Outline lines become one labelled "outline for Chapter 2", and the notes page "notes for Chapter 2". They are saved there before the list changes.
+- As NEO does, `text` holds the first 2,000 characters and `html` all of it. The number of words is counted from `html`.
+- One Ctrl+Z puts the chapter back in its place with its title, kind, words and Outline lines, and takes the Darlings out. The chapter's own files are never deleted, by approved choice 5.
+- The last chapter stays. A chapter with flags from NEO, or one that is damaged, stays with the reason.
+- Darlings that came from a chapter no longer stop it from being joined or removed. Their place is gone afterwards, so Restore asks.
+- Removing words takes from today what deleting them by hand would.
+
+- [ ] Failing tests:
+  - `a_chapter_with_writing_asks_and_goes_to_darlings`, `cancel_keeps_the_chapter`, `an_empty_one_still_goes_without_asking`.
+  - `outline_lines_and_notes_go_along`, `one_undo_brings_all_of_it_back`: every file, character for character.
+  - `a_removal_stopped_at_any_write_loses_nothing`.
+  - `the_last_a_damaged_and_a_flagged_chapter_stay`.
+  - `darlings_from_a_chapter_do_not_stop_a_join`.
+- [ ] Implement. Try it by keys.
+- [ ] Run the checks on both systems, tick, commit.
+
+### Task 55: Accept and record 0.15.0
+
+- [ ] Extend `tools/check-neo-copy.js` with `--darlings <library> <book> <new folder>`. NEO's own `mergeSidecar` keeps what NeoFlash wrote, with its field. NEO's `findDarlingPosition` finds the same place for every Darling that NeoFlash calls certain, and NeoFlash reads one that NEO wrote.
+- [ ] Set the version to 0.15.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [ ] By keys in the real program, with a made-up book: move part of a paragraph and two whole ones, close, open, restore each, undo, change the wording and restore again, delete one forever and undo, remove a chapter, undo. Close `darlings.json` to writing and try a move.
+- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
 
 ## Build 3 · Notes (0.16.0)
 
-Tasks 55 to 57, with steps to be written when it starts: `notes.html` and `notes-<chapter id>.html`, each with its own caret, undo and recovery; the list of pages with the chapter's summary above its notes; and **Chapter notes pages** in Options, off at first as in NEO. A page that has notes always stays within reach. When another program changed a page, both versions are kept, as NEO's `.bak` does. A chapter with notes can then be joined, and its notes go along.
+Tasks 56 to 58, with steps to be written when it starts: `notes.html` and `notes-<chapter id>.html`, each with its own caret, undo and recovery; the list of pages with the chapter's summary above its notes; and **Chapter notes pages** in Options, off at first as in NEO. A page that has notes always stays within reach. When another program changed a page, both versions are kept, as NEO's `.bak` does. A chapter with notes can then be joined, and its notes go along.
 
 ## Not in N6
 
