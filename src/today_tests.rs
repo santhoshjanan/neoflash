@@ -3,6 +3,7 @@ use crate::{
     neo::tests::put,
     shelf::tests::{Desk, desk_relaunch, imported, read, type_in},
 };
+use progress::Unit;
 use std::{cell::Cell, fs};
 use text_editor::{Action, Cursor, Edit, Motion, Position};
 
@@ -388,7 +389,7 @@ fn a_failed_tally_keeps_the_chapter_saved_and_is_tried_again() {
     // Leaving is enough. Nothing more has to be typed.
     let _ = app.update(Msg::Shelf);
     assert_eq!(
-        Day::read(&stored(&dir)["dailyCounts"][DAY])
+        Day::read(&stored(&dir)["dailyCounts"][DAY], Unit::Words)
             .unwrap()
             .credit(),
         3
@@ -403,7 +404,7 @@ fn two_days_are_kept_when_midnight_comes_between_saves() {
     type_in(&mut app, " c");
     save(&mut app);
     let days = stored(&dir)["dailyCounts"].clone();
-    let credit = |name: &str| Day::read(&days[name]).unwrap().credit();
+    let credit = |name: &str| Day::read(&days[name], Unit::Words).unwrap().credit();
     assert_eq!((credit(DAY), credit("2024-10-05")), (2, 1));
 }
 #[test]
@@ -443,4 +444,58 @@ fn a_recovered_draft_counts_today() {
             .count(),
         7
     );
+}
+#[test]
+fn days_of_an_imported_library_in_characters_are_read_as_such() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = begin(&desk);
+    let _ = app.update(Msg::Shelf);
+    let file = dir.join("library.json");
+    let mut all: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    all["countUnit"] = "chars".into();
+    fs::write(&file, all.to_string()).unwrap();
+    change_list(&dir, |all| {
+        all["dailyCounts"] = serde_json::json!({
+            "2024-10-02": {"start": 5, "end": 9},
+            "2024-10-03": {"start": 1, "end": 3, "unit": "words"},
+            DAY: {"start": 0, "end": app.words_in(Unit::Characters)}
+        });
+    });
+    read(&mut app, id, "book-salt");
+    let days = app.book.as_ref().unwrap().tally.days().clone();
+    let units: Vec<_> = days.values().map(|day| day.unit).collect();
+    // Today is in words again, only here, until something is written.
+    assert_eq!(units, [Unit::Characters, Unit::Words, Unit::Words]);
+    assert_eq!(app.today(), app.words());
+    let before = stored(&dir);
+    go(&mut app, "c9");
+    go(&mut app, "c3");
+    assert_eq!(stored(&dir), before);
+    end(&mut app);
+    type_in(&mut app, " a");
+    save(&mut app);
+    let total = app.words();
+    let mut after = before;
+    after["wordCount"] = total.into();
+    after["dailyCounts"][DAY] = serde_json::json!({"start": 0, "end": total, "unit": "words"});
+    assert_eq!(stored(&dir), after);
+    // The copy's own setting is never changed.
+    let kept: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(kept, all);
+}
+#[test]
+fn a_day_in_another_unit_never_wins() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = begin(&desk);
+    type_in(&mut app, " a b c");
+    save(&mut app);
+    change_list(&dir, |all| {
+        all["dailyCounts"][DAY] = serde_json::json!({"start": 0, "end": 900, "unit": "chars"});
+    });
+    type_in(&mut app, " d");
+    save(&mut app);
+    let end = app.words() as i64;
+    assert_eq!(app.today(), 4);
+    let day = serde_json::json!({"start": end - 4, "end": end});
+    assert_eq!(stored(&dir)["dailyCounts"][DAY], day);
 }

@@ -59,7 +59,14 @@ pub enum Ask {
         // As shown, saved or not.
         architect: bool,
         failed: Option<String>,
+        // What could not be saved as the thing to count.
+        count: Option<progress::Unit>,
         // Where the focus was.
+        back: Option<usize>,
+    },
+    // Whether to count something else, asked from Options.
+    Count {
+        to: progress::Unit,
         back: Option<usize>,
     },
     Goals {
@@ -248,6 +255,9 @@ impl App {
     }
     pub fn stay(&mut self) {
         let asked = self.ask.take();
+        if let Some(Ask::Count { to, back }) = asked {
+            return self.keep_count(to, back);
+        }
         if let Some(Ask::Goals { typed, .. }) = &asked {
             self.note_wrong_goals(typed);
         }
@@ -559,6 +569,10 @@ impl App {
                 skipped,
                 failed,
             }) => self.setup_choices(*looks, *skipped, failed.is_some()),
+            Some(Ask::Count { to, .. }) => vec![
+                own("Cancel", Msg::Stay),
+                (format!("Count {}", to.name(2)), Msg::CountSure),
+            ],
             Some(Ask::Goals { .. }) => self.goal_choices(),
             Some(Ask::Outline { .. }) => vec![own("Close", Msg::Outline(outline::Act::Close))],
             Some(Ask::Typography) => {
@@ -1251,12 +1265,18 @@ impl App {
             ),
             Some(Ask::Typography) => ("Typography", self.font_choices(look)),
             Some(Ask::Options { failed, .. }) => {
-                let mut lines = vec![line("New books open to".into()).into()];
-                if let Some(why) = failed {
-                    lines.push(line(format!("Options not saved · {why}")).into());
-                }
-                ("Options", lines)
+                ("Options", self.options_view(failed.as_deref(), look))
             }
+            Some(Ask::Count { to, .. }) => (
+                match to {
+                    progress::Unit::Words => "Count words instead?",
+                    progress::Unit::Characters => "Count characters instead?",
+                },
+                self.count_lines(*to)
+                    .into_iter()
+                    .map(|words| line(words).into())
+                    .collect(),
+            ),
             Some(Ask::Setup { looks, failed, .. }) => (
                 if *looks {
                     "Make the page yours"
@@ -1356,6 +1376,8 @@ impl App {
         let choices = self.choices();
         let first = match self.ask {
             _ if fonts => choices.len() - 1,
+            // Only Retry and Done.
+            Some(Ask::Options { .. }) => 4,
             // Skip and Continue, or Back and Start writing.
             Some(Ask::Setup { .. }) => choices.len() - 2,
             Some(Ask::Goals { .. }) => choices.len() - 1 - usize::from(self.goals_failed.is_some()),

@@ -105,6 +105,7 @@ impl App {
         let step = Step {
             credit: gain.day.into_iter().collect(),
             sprint: gain.sprint,
+            unit: self.unit,
             from: at(from),
             to: at(self.editor.content.cursor()),
             chapters: vec![(id, Some(before), self.editor.chapter().cloned())],
@@ -172,6 +173,7 @@ impl App {
             to,
             credit: Vec::new(),
             sprint: None,
+            unit: self.unit,
         };
         let done = self.apply_step(&step);
         if done && first {
@@ -610,6 +612,7 @@ impl App {
             to: here,
             credit: Vec::new(),
             sprint: None,
+            unit: self.unit,
         };
         if self.apply_step(&step) {
             step.to = moved;

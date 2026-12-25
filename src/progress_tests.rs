@@ -25,12 +25,17 @@ fn after(total: usize, changes: &[(usize, Change)], unit: Unit) -> (i64, Day) {
 fn typing_after_a_cut_counts_in_full() {
     use Change::Typed;
     let changes = [(105, Typed), (96, Typed), (98, Typed)];
-    let day = Day { start: 96, end: 98 };
+    let day = Day {
+        start: 96,
+        end: 98,
+        unit: Unit::Words,
+    };
     assert_eq!(after(100, &changes, Unit::Words), (2, day));
     let more = [&changes[..], &[(101, Typed)]].concat();
     let day = Day {
         start: 96,
         end: 101,
+        unit: Unit::Words,
     };
     assert_eq!(after(100, &more, Unit::Words), (5, day));
 }
@@ -64,7 +69,8 @@ fn what_returns_gives_back_only_what_it_took() {
             -5,
             Day {
                 start: 100,
-                end: 100
+                end: 100,
+                unit: Unit::Words,
             }
         )
     );
@@ -75,6 +81,7 @@ fn words_from_elsewhere_move_the_start() {
     let day = Day {
         start: 310,
         end: 312,
+        unit: Unit::Words,
     };
     assert_eq!(after(10, &changes, Unit::Words), (2, day));
     // The story also changed while nobody was looking.
@@ -85,7 +92,8 @@ fn words_from_elsewhere_move_the_start() {
             1,
             Day {
                 start: 498,
-                end: 501
+                end: 501,
+                unit: Unit::Words,
             }
         )
     );
@@ -95,32 +103,34 @@ fn a_corrupt_day_counts_as_none() {
     use serde_json::json;
     let good = json!({"start": 100, "end": 139});
     assert_eq!(
-        Day::read(&good),
+        Day::read(&good, Unit::Words),
         Some(Day {
             start: 100,
-            end: 139
+            end: 139,
+            unit: Unit::Words,
         })
     );
     assert_eq!(
         Day {
             start: 100,
-            end: 139
+            end: 139,
+            unit: Unit::Words,
         }
-        .write(),
+        .write(Unit::Words),
         good
     );
     let less = json!({"start": -3, "end": -5});
-    assert_eq!(Day::read(&less).unwrap().credit(), 0);
+    assert_eq!(Day::read(&less, Unit::Words).unwrap().credit(), 0);
     for bad in [
         json!(null),
         json!(5),
         json!({"start": 1}),
         json!({"start": "1", "end": 2}),
     ] {
-        assert_eq!(Day::read(&bad), None, "{bad}");
+        assert_eq!(Day::read(&bad, Unit::Words), None, "{bad}");
     }
     let vast = json!({"start": i64::MIN, "end": i64::MAX});
-    assert!(Day::read(&vast).is_none_or(|day| day.credit() >= 0));
+    assert!(Day::read(&vast, Unit::Words).is_none_or(|day| day.credit() >= 0));
 }
 
 // The numbers in these tests are what NEO's own wordsOf and countChars give.
@@ -184,8 +194,55 @@ fn a_chapter_and_a_text_file_count_the_same() {
     let text = "A well-known end — start.";
     let chapter = crate::markup::Chapter::parse(&format!("<p>{text}</p>")).unwrap();
     let mut file = crate::editor::Editor::new(text);
-    assert_eq!((chapter.words(), file.words), (4, 4));
+    assert_eq!((chapter.count(Unit::Words), file.words), (4, 4));
     let more = iced::widget::text_editor::Edit::Paste("so-so ".to_owned().into());
     file.apply(iced::widget::text_editor::Action::Edit(more));
     assert_eq!(file.words, 5);
+}
+#[test]
+fn a_credit_keeps_its_share_in_another_unit() {
+    assert_eq!(convert(39, 39, 180), 180);
+    assert_eq!(convert(10, 40, 200), 50);
+    assert_eq!(convert(50, 200, 40), 10);
+    assert_eq!(convert(5, 0, 0), 0);
+    // Rounded, and never too large to work out.
+    assert_eq!(convert(1, 2, 3), 2);
+    assert!(convert(1 << 53, 1, 1_000_000) > 0);
+}
+#[test]
+fn a_day_notes_its_unit_where_it_is_not_the_plain_one() {
+    use serde_json::json;
+    let day = |unit| Day {
+        start: 1,
+        end: 5,
+        unit,
+    };
+    let bare = json!({"start": 1, "end": 5});
+    let chars = json!({"start": 1, "end": 5, "unit": "chars"});
+    let words = json!({"start": 1, "end": 5, "unit": "words"});
+    use Unit::{Characters, Words};
+    for (unit, plain, stored) in [
+        (Words, Words, &bare),
+        (Characters, Words, &chars),
+        (Characters, Characters, &bare),
+        (Words, Characters, &words),
+    ] {
+        assert_eq!(day(unit).write(plain), *stored);
+        assert_eq!(Day::read(stored, plain), Some(day(unit)));
+    }
+    // A note that says nothing known is none.
+    let odd = json!({"start": 1, "end": 5, "unit": 7});
+    assert_eq!(Day::read(&odd, Characters), Some(day(Characters)));
+}
+const MALAYALAM: usize = 20;
+#[test]
+fn a_malayalam_line_counts_characters_without_vowel_signs() {
+    // The number that NEO's own countChars gives for this line.
+    let line = "മഴ പെയ്യുന്ന ഒരു രാത്രിയായിരുന്നു അത്.";
+    assert_eq!((words(line), characters(line)), (5, MALAYALAM));
+    let mut file = crate::editor::Editor::new(line);
+    file.set_unit(Unit::Characters);
+    assert_eq!(file.words, MALAYALAM);
+    let chapter = crate::markup::Chapter::parse(&format!("<p>{line}</p>")).unwrap();
+    assert_eq!(chapter.count(Unit::Characters), MALAYALAM);
 }

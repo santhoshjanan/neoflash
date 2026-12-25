@@ -1,6 +1,6 @@
 // One NEO chapter as lines of text with their styles, and back to NEO's file format.
 // A paragraph that was not edited keeps its exact source. NEO's rules are at d01b351.
-use crate::progress::{Unit, count};
+use crate::progress::{self, Unit};
 use crate::{document::canonical, neo};
 use std::{ops::Range, rc::Rc};
 use unicode_segmentation::UnicodeSegmentation;
@@ -968,8 +968,8 @@ impl Chapter {
         let written: Vec<_> = written.map(|p| p.text.as_str()).collect();
         written.join("\n")
     }
-    pub fn words(&self) -> usize {
-        count(&self.counted(), Unit::Words)
+    pub fn count(&self, unit: Unit) -> usize {
+        progress::count(&self.counted(), unit)
     }
 }
 #[path = "ghosts.rs"]

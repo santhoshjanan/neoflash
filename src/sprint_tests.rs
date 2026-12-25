@@ -292,6 +292,7 @@ fn a_long_title_does_not_push_the_rest_away() {
     let sprint = Sprint {
         id: 1,
         target: 50,
+        unit: Unit::Words,
         written: 1,
         started: Instant::now(),
     };

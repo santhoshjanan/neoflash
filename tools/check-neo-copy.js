@@ -9,6 +9,8 @@
 // own names and numbers for it are printed, for NeoFlash to compare with its own.
 // With --created <library>, a library that NeoFlash made is read instead: NEO must list
 // every book on a shelf, read every chapter as it is on disk, and repair nothing.
+// With --days <library> <book>, NEO's own code opens a book, writes today's count, takes in
+// its own list as another device's, and must leave every note on the days before.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -136,15 +138,47 @@ async function created(library) {
   }
 }
 
+// A part of NEO's window code.
+function from(file, start, end) {
+  const code = fs.readFileSync(path.join(root, 'app', file), 'utf8');
+  const at = code.indexOf(start);
+  const to = code.indexOf(end, at);
+  if (at < 0 || to < 0) throw new Error(`NEO's ${file} has changed`);
+  return code.slice(at, to);
+}
+
+async function days(library, book) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const before = hashes(library);
+    const dir = path.join(temp, 'library');
+    fs.cpSync(library, dir, { recursive: true, preserveTimestamps: true });
+    const call = loadNeo(dir, path.join(temp, 'data'));
+    const meta = await call('book:readMeta', book);
+    const was = JSON.parse(JSON.stringify(meta.dailyCounts || {}));
+    const code = from('saving.js', '// ---- daily words rules', '// ---- end of daily words rules');
+    const context = vm.createContext({ meta });
+    // A day that no library has yet, so that nothing noted is written again.
+    const today = '2999-01-01';
+    vm.runInContext(`${code}
+      meta.dailyCounts = mergeDayCounts(meta.dailyCounts, JSON.parse(JSON.stringify(meta.dailyCounts || {})));
+      const first = nextDayCount(undefined, 100);
+      meta.dailyCounts['${today}'] = nextDayCount(first, 139, 100);`, context);
+    await call('book:writeMeta', book, JSON.parse(JSON.stringify(meta)), [...meta.chapterOrder]);
+    const now = JSON.parse(fs.readFileSync(path.join(dir, book, 'book.json'), 'utf8')).dailyCounts;
+    if (JSON.stringify(now[today]) !== '{"start":100,"end":139}') throw new Error('NEO did not write today');
+    delete now[today];
+    if (JSON.stringify(now) !== JSON.stringify(was)) throw new Error('NEO changed the days before');
+    const all = Object.values(was);
+    console.log(`Kept by NEO: ${all.length} days, ${all.filter((day) => day && day.unit).length} with a note of their unit`);
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // NEO's names for chapters live in its window, so only those functions are loaded.
 function neoNames(meta) {
-  const from = (file, start, end) => {
-    const code = fs.readFileSync(path.join(root, 'app', file), 'utf8');
-    const at = code.indexOf(start);
-    const to = code.indexOf(end, at);
-    if (at < 0 || to < 0) throw new Error(`NEO's ${file} has changed`);
-    return code.slice(at, to);
-  };
   const other = { copyright: 'Copyright', dedication: 'Dedication', epigraph: 'Epigraph', prologue: 'Prologue', part: 'Part', epilogue: 'Epilogue', acknowledgments: 'Acknowledgments', about: 'About the Author' };
   const context = vm.createContext({
     book: meta,
@@ -185,6 +219,7 @@ function listFile(dir, book, keys = LIST) {
 async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
   if (original === '--created' && copy) return created(copy);
+  if (original === '--days' && copy && rest.length === 1) return days(copy, rest[0]);
   if (!original || !copy) throw new Error('Usage: node tools/check-neo-copy.js <original> <copy> [--changed <book>/<chapter>]... [--arranged <book>]...');
   const { changed, arranged } = named(rest);
   const before = [hashes(original), hashes(copy)];

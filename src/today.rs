@@ -54,6 +54,10 @@ impl Tally {
         let credit = credit.filter(|(id, _)| Some(*id) == now);
         credit.map_or(0, |(_, credit)| credit)
     }
+    #[cfg(test)]
+    pub fn remembers_a_cut(&self) -> bool {
+        self.cut.is_some()
+    }
     pub fn days(&self) -> &BTreeMap<i64, Day> {
         &self.days
     }
@@ -83,12 +87,84 @@ impl App {
             .book
             .as_ref()
             .and_then(|open| open.tally.days.get(&day));
-        day.map_or(0, |day| day.credit() as usize)
+        day.map_or(0, |day| {
+            let credit = if day.unit == self.unit {
+                day.credit()
+            } else {
+                progress::convert(day.credit(), self.words_in(day.unit), self.words())
+            };
+            credit as usize
+        })
+    }
+    // Today keeps its share of the story when it was noted in the other unit. That
+    // is written with the next change of the day.
+    pub fn fit_today(&mut self) {
+        let (day, unit) = (self.writing_day(), self.unit);
+        let other = |open: &OpenBook| {
+            let known = open.tally.days.get(&day);
+            known.is_some_and(|known| known.unit != unit)
+        };
+        if !self.book.as_ref().is_some_and(other) {
+            return;
+        }
+        let (credit, end) = (self.today() as i64, self.words() as i64);
+        let start = end - credit;
+        if let Some(open) = &mut self.book {
+            open.tally.days.insert(day, Day { start, end, unit });
+        }
+    }
+    // Counts everything again in another unit. Nothing is written here.
+    pub fn recount(&mut self, unit: Unit) {
+        if unit == self.unit {
+            return;
+        }
+        self.unit = unit;
+        self.sprint_target = self.usual_goals()[0];
+        self.editor.set_unit(unit);
+        if let Some(open) = &mut self.book {
+            open.book.set_unit(unit);
+            for editor in open.visited.values_mut() {
+                editor.set_unit(unit);
+            }
+            // These hold numbers in the old unit.
+            (open.tally.cut, open.tally.edit, open.tally.sprint) = (None, None, None);
+        }
+        let total = self.words();
+        if let Some(open) = &mut self.book {
+            open.tally.total = total;
+        }
+        self.fit_today();
+    }
+    // The writer asked for the other unit, so today is saved in it.
+    pub fn keep_recount(&mut self) {
+        let day = self.writing_day();
+        let Some(open) = &mut self.book else {
+            return;
+        };
+        if open.tally.days.contains_key(&day) {
+            open.tally.unsaved.insert(day);
+        }
+        // The day never says more than the chapters do.
+        if self.dirty {
+            self.save_book();
+        } else {
+            self.keep_days();
+        }
+    }
+    // Whether the book has words on days that are over, in today's unit.
+    pub fn has_past(&self) -> bool {
+        let (today, unit) = (self.writing_day(), self.unit);
+        let open = self.book.as_ref();
+        let mut past = open
+            .into_iter()
+            .flat_map(|open| open.tally.days.range(..today));
+        past.any(|(_, day)| day.unit == unit && day.credit() > 0)
     }
     // Brings the day up to the story's count now, and tells what that earned.
     // Every place where the count can change calls this, so there is only ever
     // one kind of change to tell.
     pub fn count(&mut self, change: Change) -> Gain {
+        self.fit_today();
         let (after, day) = (self.words(), self.writing_day());
         let Some(open) = &mut self.book else {
             return Gain::default();
@@ -99,13 +175,13 @@ impl App {
         if before == after || change == Change::Elsewhere && known.is_none() {
             return Gain::default();
         }
-        let (now, gained) = progress::turn(known, before, after, change, Unit::Words);
+        let (now, gained) = progress::turn(known, before, after, change, self.unit);
         tally.days.insert(day, now);
         if change != Change::Elsewhere {
             tally.unsaved.insert(day);
         }
         let sprint = tally.sprint.as_mut();
-        let sprint = sprint.and_then(|sprint| sprint.count(before, after, change, Unit::Words));
+        let sprint = sprint.and_then(|sprint| sprint.count(before, after, change));
         self.finish_sprint();
         Gain {
             day: (gained != 0).then_some((day, gained)),
@@ -144,7 +220,7 @@ impl App {
                         day: if cut.day == day { cut.lost } else { 0 },
                         sprint: open.tally.in_sprint(cut.sprint),
                     },
-                    None => Change::Pasted(progress::count(text, Unit::Words)),
+                    None => Change::Pasted(progress::count(text, self.unit)),
                 })
             }
             _ => None,
@@ -189,9 +265,16 @@ impl App {
     pub fn count_step(&mut self, step: &history::Step, back: bool) {
         let day = self.writing_day();
         let earned = step.credit.iter().find(|(earned, _)| *earned == day);
+        let earned = earned.map_or(0, |(_, credit)| *credit);
         let open = self.book.as_ref();
+        // Its number says nothing in another unit, so its length now is taken.
+        let changed = open.map_or(0, |open| self.words() as i64 - open.tally.total as i64);
         self.count(Change::Returned {
-            day: earned.map_or(0, |(_, credit)| *credit),
+            day: if step.unit == self.unit || earned == 0 {
+                earned
+            } else {
+                changed
+            },
             sprint: open.map_or(0, |open| open.tally.in_sprint(step.sprint)),
         });
         if let Some(open) = self.book.as_mut().filter(|_| back) {

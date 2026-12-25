@@ -3,7 +3,7 @@ use super::*;
 use chapters::{Book, Entry, Reason, Saved};
 use iced::widget::{column, mouse_area, scrollable, text::Wrapping, text_input};
 use markup::Chapter;
-use progress::Change;
+use progress::{Change, Unit};
 use std::collections::BTreeMap;
 
 const ROW: f32 = 52.;
@@ -87,6 +87,26 @@ impl App {
             None => open.book.words(),
         }
     }
+    // The same in any unit, counted now.
+    pub fn words_in(&self, unit: Unit) -> usize {
+        let Some(open) = &self.book else {
+            return self.editor.count(unit);
+        };
+        let current = open.book.entries.iter().find(|e| e.id == open.current);
+        let page = current.filter(|e| e.story);
+        let page = page.map_or(0, |_| self.editor.count(unit));
+        open.book.count_without(&open.current, unit) + page
+    }
+    // A book, counted as the writer wants.
+    fn open_folder(&self, dir: &Path, folder: &str) -> io::Result<Book> {
+        let mut book = Book::open(dir, folder)?;
+        let own = self.own_home.as_ref().map(|home| home.join(own::FOLDER));
+        if own.is_some_and(|own| own == dir) {
+            book = book.own();
+        }
+        book.set_unit(self.unit);
+        Ok(book)
+    }
     pub fn modified(&self) -> bool {
         let html = self.editor.chapter().map(Chapter::html);
         match (&self.book, html) {
@@ -124,7 +144,8 @@ impl App {
         }
     }
     // Puts other text on the page, drawn from its first line.
-    pub fn turn(&mut self, editor: Editor) -> Editor {
+    pub fn turn(&mut self, mut editor: Editor) -> Editor {
+        editor.set_unit(self.unit);
         self.pages += 1;
         self.front = None;
         self.refused = None;
@@ -170,7 +191,7 @@ impl App {
         }
     }
     pub fn read_copied(&mut self, owner: BookId, dir: &Path, folder: &str) -> io::Result<()> {
-        let book = Book::open(dir, folder)?;
+        let book = self.open_folder(dir, folder)?;
         self.leave_sprint();
         // Coming back to the same book keeps its place and its undo history.
         let same = |open: &OpenBook| open.owner == owner && open.folder == folder;
@@ -310,7 +331,7 @@ impl App {
         };
         let owner = self.library.copies().find(|(_, known)| *known == dir);
         let owner = owner.map(|(owner, _)| owner);
-        let book = Book::open(&dir, &folder).ok();
+        let book = self.open_folder(&dir, &folder).ok();
         let found = owner
             .zip(book)
             .filter(|(_, book)| book.entries.iter().any(|e| e.id == id))

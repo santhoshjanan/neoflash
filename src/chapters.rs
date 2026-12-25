@@ -113,6 +113,9 @@ pub struct Book {
     waiting: Vec<(String, String)>,
     // The writing days as this program last read or wrote them.
     known_days: Value,
+    // What is counted, and what a day without a note of it was counted in.
+    unit: Unit,
+    plain: Unit,
 }
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -218,6 +221,9 @@ impl Book {
             files: BTreeMap::new(),
             waiting: Vec::new(),
             known_days: Value::Null,
+            unit: Unit::Words,
+            plain: neo::json(copy, "library.json")
+                .map_or(Unit::Words, |library| Unit::read(&library["countUnit"])),
         };
         book.known_days = book.meta["dailyCounts"].clone();
         book.refresh();
@@ -263,7 +269,7 @@ impl Book {
         let text = self.files.get(id).map(|html| counted(html));
         let text = text.unwrap_or_default();
         for entry in self.entries.iter_mut().filter(|e| e.id == id) {
-            entry.words = count(&text, Unit::Words);
+            entry.words = count(&text, self.unit);
             let first = text.split('\n').find(|line| !line.trim().is_empty());
             let first = first.unwrap_or_default().trim().graphemes(true);
             entry.opening = first.take(80).collect();
@@ -315,6 +321,26 @@ impl Book {
         self.meta = meta;
         self.refresh();
         Ok(())
+    }
+    pub fn set_unit(&mut self, unit: Unit) {
+        if unit != self.unit {
+            self.unit = unit;
+            for entry in &mut self.entries {
+                let html = self.files.get(&entry.id);
+                entry.words = html.map_or(0, |html| count(&counted(html), unit));
+            }
+        }
+    }
+    // The story's count in any unit, without one chapter.
+    pub fn count_without(&self, id: &str, unit: Unit) -> usize {
+        let story = self.entries.iter().filter(|e| e.story && e.id != id);
+        let files = story.filter_map(|e| self.file_of(&e.id));
+        files.map(|html| count(&counted(html), unit)).sum()
+    }
+    // NeoFlash notes each day's unit in its own library, whatever is counted there.
+    pub fn own(mut self) -> Self {
+        self.plain = Unit::Words;
+        self
     }
     // The words of the story, without its other pages.
     pub fn words(&self) -> usize {
@@ -634,7 +660,7 @@ impl Book {
     // How much was written on each day. A damaged entry counts as none.
     pub fn days(&self) -> BTreeMap<i64, Day> {
         let all = self.meta["dailyCounts"].as_object().into_iter().flatten();
-        all.filter_map(|(name, day)| Some((clock::day(name)?, Day::read(day)?)))
+        all.filter_map(|(name, day)| Some((clock::day(name)?, Day::read(day, self.plain)?)))
             .collect()
     }
     // Writes one day and the story's count, and nothing else, to a fresh copy of
@@ -648,7 +674,8 @@ impl Book {
         let theirs = &meta["dailyCounts"][&name];
         let mut kept = ours;
         if *theirs != self.known_days[&name]
-            && let Some(theirs) = Day::read(theirs)
+            && let Some(theirs) = Day::read(theirs, self.plain)
+            && theirs.unit == ours.unit
             && theirs.credit() > ours.credit()
         {
             kept.start = ours.end - theirs.credit();
@@ -656,7 +683,7 @@ impl Book {
         if !meta["dailyCounts"].is_object() {
             meta["dailyCounts"] = serde_json::json!({});
         }
-        meta["dailyCounts"][&name] = kept.write();
+        meta["dailyCounts"][&name] = kept.write(self.plain);
         meta["wordCount"] = total.into();
         if meta != before {
             self.write_list(&old, &meta, &mut |_| Ok(()))?;

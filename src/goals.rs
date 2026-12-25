@@ -2,6 +2,7 @@
 // Follows reference/neo at d01b351, app/spellcheck.js openStats (MIT, Hugh Howey).
 use super::*;
 use iced::widget::{column, text_input};
+use progress::Unit;
 use shelf::{Look, marked, plain};
 
 const FIELDS: [&str; 2] = ["goal-daily", "goal-book"];
@@ -60,9 +61,10 @@ impl App {
         let number = |key: &str, most| seed[key].as_u64().filter(|n| *n <= most).unwrap_or(0);
         self.daily_goal = number("dailyGoal", 99_999_999);
         self.day_ends = number("dayEndsAt", 23) as u8;
+        self.recount(Unit::read(&seed["countUnit"]));
     }
     // The book that Goals is about. On the Bookshelf there is none.
-    fn goal_book(&self) -> Option<&OpenBook> {
+    pub fn goal_book(&self) -> Option<&OpenBook> {
         self.book.as_ref().filter(|_| self.screen == Screen::Page)
     }
     pub fn ask_goals(&mut self) {
@@ -70,6 +72,7 @@ impl App {
             return;
         }
         self.load_goals();
+        self.fit_today();
         self.refused = None;
         let shown = |goal: u64| match goal {
             0 => String::new(),
@@ -177,6 +180,7 @@ impl App {
     pub fn move_day_end(&mut self, later: bool) {
         self.day_ends = (self.day_ends + if later { 1 } else { 23 }) % 24;
         self.goals_unsaved = true;
+        self.fit_today();
         self.save_goals();
     }
     pub fn save_goals(&mut self) {
@@ -273,6 +277,16 @@ impl App {
             .into()
     }
 
+    // What the empty fields suggest for a day and for a book.
+    pub fn usual_goals(&self) -> [u64; 2] {
+        match self.unit {
+            Unit::Words => [500, 80_000],
+            Unit::Characters => [2_000, 100_000],
+        }
+    }
+    pub fn hints(&self) -> [String; 2] {
+        self.usual_goals().map(figure)
+    }
     pub fn goals_title(&self) -> String {
         self.goal_book().map_or("Goals".into(), |open| {
             format!("{} — progress", open.book.title)
@@ -299,7 +313,13 @@ impl App {
             };
             all.push(
                 row![
-                    big(figure(total as u64), "total words"),
+                    big(
+                        figure(total as u64),
+                        match self.unit {
+                            Unit::Words => "total words",
+                            Unit::Characters => "total characters",
+                        },
+                    ),
                     big(figure(self.today() as u64), "today"),
                     big(percent(total, open.goal()), "of book goal"),
                 ]
@@ -322,9 +342,9 @@ impl App {
                 .size(16)
                 .padding([5, 8])
         };
-        let hints = ["500", "80,000"];
+        let hints = self.hints();
         for (at, words) in typed.iter().enumerate().take(self.goal_fields()) {
-            let field = entry(at, FIELDS[at], hints[at]).width(130);
+            let field = entry(at, FIELDS[at], &hints[at]).width(130);
             let wrong = target(words).is_none();
             let note = wrong.then(|| text("Enter a whole number, or leave it blank.").size(13));
             all.push(marked(
@@ -343,8 +363,8 @@ impl App {
             let now = now.spacing(12).align_y(iced::Center);
             all.push(line("Sprint", now.into()).into());
         } else if self.has_chart() {
-            let field = entry(2, SPRINT, "500").width(90);
-            let new = row![field, text("words").size(15), step(at + 1)];
+            let field = entry(2, SPRINT, &hints[0]).width(90);
+            let new = row![field, text(self.unit.name(2)).size(15), step(at + 1)];
             let new = new.spacing(10).align_y(iced::Center);
             let least = format!("Choose a target of at least {}.", sprint::LEAST);
             let note = small.then(|| text(least).size(13));

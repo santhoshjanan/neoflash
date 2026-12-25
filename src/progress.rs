@@ -4,14 +4,47 @@ use crate::marks::BOUNDS;
 use serde_json::{Value, json};
 use unicode_segmentation::UnicodeSegmentation;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Unit {
+    #[default]
     Words,
-    #[cfg_attr(not(test), expect(dead_code, reason = "Options offers it in Task 43"))]
     Characters,
 }
+impl Unit {
+    // As NEO stores it. Anything else is words.
+    pub fn read(value: &Value) -> Self {
+        if value == "chars" {
+            Self::Characters
+        } else {
+            Self::Words
+        }
+    }
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Words => "words",
+            Self::Characters => "chars",
+        }
+    }
+    // The name for this many of them.
+    pub fn name(self, number: u64) -> &'static str {
+        match (self, number) {
+            (Self::Words, 1) => "word",
+            (Self::Words, _) => "words",
+            (Self::Characters, 1) => "character",
+            (Self::Characters, _) => "characters",
+        }
+    }
+    // A paste of this size was written at another time or place.
+    fn large(self) -> usize {
+        match self {
+            Self::Words => 100,
+            Self::Characters => 400,
+        }
+    }
+}
 fn is_mark(c: char) -> bool {
-    BOUNDS.partition_point(|bound| *bound <= u32::from(c)) % 2 == 1
+    // Most letters come before the first mark, and need no search.
+    c >= '\u{300}' && BOUNDS.partition_point(|bound| *bound <= u32::from(c)) % 2 == 1
 }
 // Space as JavaScript has it.
 fn is_space(c: char) -> bool {
@@ -43,6 +76,7 @@ pub fn count(text: &str, unit: Unit) -> usize {
 pub struct Day {
     pub start: i64,
     pub end: i64,
+    pub unit: Unit,
 }
 // What changed the story's count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,17 +91,26 @@ pub enum Change {
 }
 impl Day {
     // None for anything that NEO would not have written.
-    pub fn read(value: &Value) -> Option<Self> {
+    // A day without a note of its unit is in the plain one.
+    pub fn read(value: &Value, plain: Unit) -> Option<Self> {
         // The largest whole number that JavaScript keeps.
         const MOST: i64 = 1 << 53;
         let number = |key: &str| value[key].as_i64().filter(|n| (-MOST..=MOST).contains(n));
         Some(Self {
             start: number("start")?,
             end: number("end")?,
+            unit: match value["unit"].as_str() {
+                Some("words" | "chars") => Unit::read(&value["unit"]),
+                _ => plain,
+            },
         })
     }
-    pub fn write(self) -> Value {
-        json!({ "start": self.start, "end": self.end })
+    pub fn write(self, plain: Unit) -> Value {
+        let mut day = json!({ "start": self.start, "end": self.end });
+        if self.unit != plain {
+            day["unit"] = self.unit.key().into();
+        }
+        day
     }
     pub fn credit(self) -> i64 {
         (self.end - self.start).max(0)
@@ -75,12 +118,8 @@ impl Day {
 }
 // What a change earned today, before any floor.
 pub fn earned(before: usize, after: usize, change: Change, unit: Unit) -> i64 {
-    let large = match unit {
-        Unit::Words => 100,
-        Unit::Characters => 400,
-    };
     match change {
-        Change::Pasted(size) if size >= large => 0,
+        Change::Pasted(size) if size >= unit.large() => 0,
         Change::Typed | Change::Pasted(_) => after as i64 - before as i64,
         Change::Returned { day, .. } => day,
         Change::Elsewhere => 0,
@@ -99,7 +138,16 @@ pub fn turn(
     let end = after as i64;
     let credit = (had + earned(before, after, change, unit)).max(0);
     let start = end - credit;
-    (Day { start, end }, credit - had)
+    (Day { start, end, unit }, credit - had)
+}
+// The same share of a story after it was counted again in another unit.
+pub fn convert(credit: i64, from: usize, to: usize) -> i64 {
+    if from == 0 {
+        return 0;
+    }
+    let (from, to) = (from as i128, to as i128);
+    let share = (2 * i128::from(credit) * to + from) / (2 * from);
+    share.try_into().unwrap_or(i64::MAX)
 }
 #[cfg(test)]
 #[path = "progress_tests.rs"]

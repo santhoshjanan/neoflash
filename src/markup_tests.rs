@@ -736,7 +736,7 @@ fn typing_on_a_gray_line_makes_it_prose() {
 }
 #[test]
 fn ghost_lines_are_not_counted() {
-    assert_eq!(read(&format!("<p>one two</p>{NOTE}")).words(), 2);
+    assert_eq!(read(&format!("<p>one two</p>{NOTE}")).count(Unit::Words), 2);
     assert!(read(NOTE).is_empty());
 }
 #[test]

@@ -16,6 +16,7 @@ fn typed(id: &str, before: &str, after: &str) -> Step {
         to: at(id),
         credit: Vec::new(),
         sprint: None,
+        unit: Unit::Words,
     }
 }
 fn title(old: &str, new: &str) -> Step {
@@ -117,4 +118,14 @@ fn steps_that_merge_add_up_what_they_earned_in_a_sprint() {
     assert_eq!(merged(Some((1, 2)), Some((2, 3))), Some((2, -3)));
     assert_eq!(merged(Some((1, 2)), None), Some((1, -2)));
     assert_eq!(merged(None, Some((2, 3))), Some((2, -3)));
+}
+#[test]
+fn steps_in_different_units_stay_apart() {
+    let mut all = History::default();
+    all.add(typed("a", "", "one"));
+    all.merge(Step {
+        unit: Unit::Characters,
+        ..typed("a", "one", "one two")
+    });
+    assert_eq!(all.next(true).unwrap().chapters[0].2, Some(page("one")));
 }

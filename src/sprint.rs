@@ -14,22 +14,17 @@ const TITLE: usize = 28;
 pub struct Sprint {
     pub id: u32,
     pub target: u64,
+    pub unit: Unit,
     pub written: i64,
     pub started: Instant,
 }
 impl Sprint {
     // The same rules as for a day, with a floor of its own.
-    pub fn count(
-        &mut self,
-        before: usize,
-        after: usize,
-        change: Change,
-        unit: Unit,
-    ) -> Option<(u32, i64)> {
+    pub fn count(&mut self, before: usize, after: usize, change: Change) -> Option<(u32, i64)> {
         let had = self.written;
         let more = match change {
             Change::Returned { sprint, .. } => sprint,
-            _ => progress::earned(before, after, change, unit),
+            _ => progress::earned(before, after, change, self.unit),
         };
         self.written = (had + more).max(0);
         (self.written != had).then_some((self.id, self.written - had))
@@ -39,7 +34,11 @@ impl Sprint {
     }
     fn result(&self, now: Instant) -> String {
         let spent = now.saturating_duration_since(self.started);
-        format!("{} in {}.", chart::words(self.written as u64), time(spent))
+        format!(
+            "{} in {}.",
+            chart::amount(self.written as u64, self.unit),
+            time(spent)
+        )
     }
     fn left(&self, title: &str, now: Instant) -> String {
         let mut letters = title.graphemes(true);
@@ -65,7 +64,8 @@ impl App {
     pub fn sprint_line(&self, sprint: &Sprint) -> String {
         let spent = (self.instant)().saturating_duration_since(sprint.started);
         let (written, target) = (figure(sprint.written as u64), figure(sprint.target));
-        format!("{written} / {target} words · {}", time(spent))
+        let unit = sprint.unit.name(2);
+        format!("{written} / {target} {unit} · {}", time(spent))
     }
     // A target that is too small is said, and the window stays open.
     pub fn start_sprint(&mut self) {
@@ -82,6 +82,7 @@ impl App {
             open.tally.sprint = Some(Sprint {
                 id: self.sprints,
                 target,
+                unit: self.unit,
                 written: 0,
                 started: (self.instant)(),
             });

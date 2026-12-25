@@ -7,7 +7,7 @@ use iced::{
     Length::{self, FillPortion},
     widget::{column, mouse_area, stack},
 };
-use progress::Day;
+use progress::{Day, Unit};
 use shelf::{Look, marked};
 use std::collections::BTreeMap;
 
@@ -25,23 +25,32 @@ pub struct Row {
     pub day: i64,
     pub wrote: u64,
     pub total: u64,
+    pub unit: Unit,
 }
 // The last row is today. A day without writing has the total of the day before.
-pub fn history(days: &BTreeMap<i64, Day>, today: i64, total: usize) -> Vec<Row> {
+pub fn history(days: &BTreeMap<i64, Day>, today: i64, total: usize, unit: Unit) -> Vec<Row> {
     let first = today - LAST as i64;
     let known = days.range(first..=today).next();
-    let mut now = known.map_or(total as i64, |(_, day)| day.start);
+    let other = |(_, day): &(&i64, &Day)| day.unit != unit;
+    let last = days.range(first..today).rfind(other).map(|(day, _)| *day);
+    let mut now = known.map_or((total as i64, unit), |(_, day)| (day.start, day.unit));
     let row = |day| {
         let entry = days.get(&day);
+        // Numbers in another unit do not go on after its last day.
+        if last.is_some_and(|last| last + 1 == day) {
+            let next = days.range(day..=today).next();
+            now = next.map_or((total as i64, unit), |(_, day)| (day.start, unit));
+        }
         now = match entry {
-            _ if day == today => total as i64,
-            Some(entry) => entry.end,
+            _ if day == today => (total as i64, unit),
+            Some(entry) => (entry.end, entry.unit),
             None => now,
         };
         Row {
             day,
             wrote: entry.map_or(0, |entry| entry.credit() as u64),
-            total: now.max(0) as u64,
+            total: now.0.max(0) as u64,
+            unit: now.1,
         }
     };
     (first..=today).map(row).collect()
@@ -77,9 +86,13 @@ pub fn name(day: i64, today: i64) -> String {
     let (_, month, day) = clock::date(day);
     format!("{} {day}", MONTHS[month as usize - 1])
 }
-pub fn words(number: u64) -> String {
-    let word = if number == 1 { "word" } else { "words" };
-    format!("{} {word}", figure(number))
+pub fn amount(number: u64, unit: Unit) -> String {
+    format!("{} {}", figure(number), unit.name(number))
+}
+// The first day that is counted as today is. The chart begins there.
+pub fn start(rows: &[Row]) -> usize {
+    let other = rows.iter().rposition(|row| row.unit != rows[LAST].unit);
+    other.map_or(0, |at| at + 1)
 }
 pub fn sentence(row: &Row, today: i64) -> String {
     // The first day that is counted was a Thursday.
@@ -87,8 +100,16 @@ pub fn sentence(row: &Row, today: i64) -> String {
     // `name` says Today for today, so it is asked about another day.
     let date = name(row.day, row.day + 1);
     let end = if row.day == today { ", today" } else { "" };
-    let (wrote, total) = (words(row.wrote), figure(row.total));
+    let (wrote, total) = (amount(row.wrote, row.unit), figure(row.total));
     format!("{wrote} · {total} total · {week}, {date}{end}")
+}
+// Why some days are not in the chart.
+pub fn left_out(rows: &[Row], today: i64) -> Option<String> {
+    let last = &rows[start(rows).checked_sub(1)?];
+    let (day, unit) = (name(last.day, today), last.unit.name(2));
+    Some(format!(
+        "Days up to {day} were counted in {unit}. The chart leaves them out. The table has them."
+    ))
 }
 // How high a number stands. Any writing at all can be seen.
 fn height(number: u64, most: u64, room: f32) -> f32 {
@@ -158,23 +179,29 @@ impl App {
     pub fn history(&self) -> Vec<Row> {
         let days = self.book.as_ref().map(|open| open.tally.days());
         let none = BTreeMap::new();
-        history(days.unwrap_or(&none), self.writing_day(), self.words())
+        history(
+            days.unwrap_or(&none),
+            self.writing_day(),
+            self.words(),
+            self.unit,
+        )
     }
     // Moves by day where the keyboard is on the chart, or on an open table.
     pub fn chart_key(&mut self, key: keyboard::key::Named) -> bool {
         use keyboard::key::Named::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, End, Home};
         let has = self.has_chart();
+        let first = if has { start(&self.history()) } else { 0 };
         let Some(Ask::Goals { day, table, .. }) = self.ask.as_mut().filter(|_| has) else {
             return false;
         };
         let chart = self.focus == Some(0);
         let rows = *table && self.focus == Some(1);
         *day = match key {
-            ArrowLeft if chart => day.saturating_sub(1),
-            ArrowRight if chart => (*day + 1).min(LAST),
-            ArrowDown if chart || rows => day.saturating_sub(1),
-            ArrowUp if chart || rows => (*day + 1).min(LAST),
-            Home if chart => 0,
+            ArrowLeft | ArrowDown if chart => day.saturating_sub(1).max(first),
+            ArrowRight | ArrowUp if chart => (*day + 1).clamp(first, LAST),
+            ArrowDown if rows => day.saturating_sub(1),
+            ArrowUp if rows => (*day + 1).min(LAST),
+            Home if chart => first,
             End if chart => LAST,
             _ => return false,
         };
@@ -199,9 +226,14 @@ impl App {
         look: Look,
     ) -> Element<'a, Msg> {
         let today = rows[LAST].day;
-        let most = |number: fn(&Row) -> u64| rows.iter().map(number).max().unwrap_or(0);
+        // The days that are left out keep their place, and stay empty.
+        let first = start(rows);
+        let most = |number: fn(&Row) -> u64| rows[first..].iter().map(number).max().unwrap_or(0);
         // The chosen day is marked in both charts.
         let column = |at: usize, inside: Element<'a, Msg>| {
+            if at < first {
+                return space().width(Fill).into();
+            }
             let ground = (at == chosen).then_some(look.hover);
             let day = container(inside)
                 .width(Fill)
@@ -227,7 +259,7 @@ impl App {
         let (room, scale) = (60., top(goals[1].max(most(|row| row.total))));
         let foot = |at: usize| (height(rows[at].total, scale, room) - LINE).max(0.);
         let steps = (0..rows.len()).map(|at| {
-            let (from, to) = (foot(at.saturating_sub(1)), foot(at));
+            let (from, to) = (foot(at.saturating_sub(1).max(first)), foot(at));
             let rise = (from - to).abs() + LINE;
             let level = above(to, block(Fill, LINE, look.text));
             let rise = above(from.min(to), block(LINE.into(), rise, look.text));
@@ -241,13 +273,14 @@ impl App {
             space().width(Fill),
             text("Today").size(12)
         ];
+        let left_out = left_out(rows, today).map(|why| text(why).size(12));
         let said = text(sentence(&rows[chosen], today)).size(15);
         let ring = if self.focus == Some(0) {
             look.ring
         } else {
             Color::TRANSPARENT
         };
-        let whole = container(column![each, total, ends, said].spacing(6))
+        let whole = container(column![each, total, ends, left_out, said].spacing(6))
             .padding(8)
             .style(move |_| container::Style {
                 border: iced::border::color(ring).width(2).rounded(5),
@@ -278,7 +311,11 @@ impl App {
         let goals = (!goals.is_empty()).then(|| text(goals.join(" · ")).size(13));
         let days = rows.iter().enumerate().rev().map(|(at, row)| {
             let on = at == chosen;
-            let cells = [name(row.day, today), words(row.wrote), figure(row.total)];
+            let cells = [
+                name(row.day, today),
+                amount(row.wrote, row.unit),
+                figure(row.total),
+            ];
             let ground = if on { look.hover } else { Color::TRANSPARENT };
             let line = container(line(cells)).style(move |_| container::background(ground));
             marked(line, on && self.focus == Some(1))

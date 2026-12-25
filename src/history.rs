@@ -1,5 +1,5 @@
 // One undo history for a book: typing, and changes to its chapters.
-use crate::{chapters::ListEdit, markup::Chapter};
+use crate::{chapters::ListEdit, markup::Chapter, progress::Unit};
 use iced::widget::text_editor::Cursor;
 
 const STEPS: usize = 1_000;
@@ -23,6 +23,8 @@ pub struct Step {
     pub credit: Vec<(i64, i64)>,
     // The sprint it was made in, and what it earned there.
     pub sprint: Option<(u32, i64)>,
+    // What was counted then.
+    pub unit: Unit,
 }
 impl Step {
     pub fn turned(self) -> Self {
@@ -35,6 +37,7 @@ impl Step {
             to: self.from,
             credit: self.credit.into_iter().map(|(day, n)| (day, -n)).collect(),
             sprint: self.sprint.map(|(id, n)| (id, -n)),
+            unit: self.unit,
         }
     }
     // The memory that this step needs and its neighbours do not share.
@@ -70,7 +73,8 @@ impl History {
     pub fn merge(&mut self, step: Step) {
         let same = |last: &Step| {
             let ids = |s: &Step| s.chapters.iter().map(|c| c.0.clone()).collect::<Vec<_>>();
-            ids(last) == ids(&step) && last.edits.len() == step.edits.len()
+            let same = last.unit == step.unit && last.edits.len() == step.edits.len();
+            same && ids(last) == ids(&step)
         };
         let last = self.done.pop_if(|(last, _)| same(last));
         let Some((mut last, _)) = last else {

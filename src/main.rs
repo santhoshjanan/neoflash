@@ -193,6 +193,9 @@ enum Msg {
     GoalTable,
     // Whether new books open to the outline.
     WritingStyle(bool),
+    // What to count from now on, and the answer that it is sure.
+    Count(progress::Unit),
+    CountSure,
     Outline(outline::Act),
     // Paper or Night.
     Night(bool),
@@ -245,6 +248,8 @@ struct App {
     sprints: u32,
     // The target that is offered first, which is the last one.
     sprint_target: u64,
+    // What is counted everywhere: words or characters.
+    unit: progress::Unit,
     // What is said for a few seconds in place of the counter, until when, and
     // whether the timer that ends it is asleep.
     said: Option<String>,
@@ -330,6 +335,7 @@ impl Default for App {
             instant: Instant::now,
             sprints: 0,
             sprint_target: 500,
+            unit: Default::default(),
             said: None,
             said_until: None,
             saying: false,
@@ -447,7 +453,7 @@ impl App {
             let dir = recovery::directory();
             dir.as_ref()
                 .map_err(|error| io::Error::other(error.to_string()))
-                .and_then(|dir| Self::resume(dir))
+                .and_then(|dir| Self::resume_in(dir, import::home().ok()))
                 .unwrap_or_else(|error| {
                     MessageDialog::new()
                         .set_title("Recovery unavailable")
@@ -469,9 +475,19 @@ impl App {
         let ready = app.settle();
         (app, ready)
     }
+    #[cfg(test)]
     fn resume(dir: &Path) -> io::Result<Self> {
+        Self::resume_in(dir, None)
+    }
+    // With the folder of the writer's own library, if it is known.
+    fn resume_in(dir: &Path, home: Option<PathBuf>) -> io::Result<Self> {
         let store = Recovery::acquire(dir)?;
-        let mut app = Self::default();
+        let mut app = Self {
+            own_home: home,
+            ..Self::default()
+        };
+        // What to count is known before the last book opens.
+        app.load_goals();
         if let Ok(data) = std::fs::read_to_string(dir.join("typography.cfg")) {
             (app.font, app.indic, app.size, app.indic_size) = typography::decode(&data);
         }
@@ -963,6 +979,8 @@ impl App {
                 return Task::none();
             }
             Msg::WritingStyle(architect) => self.set_writing_style(architect),
+            Msg::Count(unit) => self.ask_count(unit),
+            Msg::CountSure => self.change_count(),
             Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
@@ -1233,12 +1251,9 @@ impl App {
                 }),
                 counter,
                 text("·").color(shade(colours.soft)),
-                text(format!(
-                    "{words} {}",
-                    if words == 1 { "word" } else { "words" }
-                ))
-                .size(14)
-                .color(colours.ink),
+                text(format!("{words} {}", self.unit.name(words as u64)))
+                    .size(14)
+                    .color(colours.ink),
                 (!in_book).then(|| text("UTF-8").size(12).color(shade(colours.soft)))
             ]
             .spacing(12)

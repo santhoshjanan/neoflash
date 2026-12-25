@@ -1,19 +1,27 @@
 use super::*;
+use Unit::{Characters, Words};
 
 const TODAY: i64 = 20_000;
 
 fn rows(days: &[(i64, i64, i64)], total: usize) -> Vec<(u64, u64)> {
-    let days = days
-        .iter()
-        .map(|&(day, start, end)| (day, Day { start, end }));
-    let all = history(&days.collect(), TODAY, total);
+    let days = days.iter().map(|&(day, start, end)| {
+        (
+            day,
+            Day {
+                start,
+                end,
+                unit: Words,
+            },
+        )
+    });
+    let all = history(&days.collect(), TODAY, total, Words);
     assert_eq!(all.len(), 30);
     all.iter().map(|row| (row.wrote, row.total)).collect()
 }
 
 #[test]
 fn thirty_days_end_today() {
-    let all = history(&BTreeMap::new(), TODAY, 0);
+    let all = history(&BTreeMap::new(), TODAY, 0, Words);
     let days: Vec<_> = all.iter().map(|row| row.day).collect();
     assert_eq!(days, (19_971..=20_000).collect::<Vec<_>>());
     assert_eq!(name(days[0], TODAY), "Sep 5");
@@ -77,7 +85,17 @@ fn scales_and_short_numbers_are_round() {
 }
 #[test]
 fn a_day_is_said_in_words() {
-    let say = |day, wrote, total| sentence(&Row { day, wrote, total }, TODAY);
+    let say = |day, wrote, total| {
+        sentence(
+            &Row {
+                day,
+                wrote,
+                total,
+                unit: Words,
+            },
+            TODAY,
+        )
+    };
     assert_eq!(
         say(TODAY, 39, 1_240),
         "39 words · 1,240 total · Fri, Oct 4, today"
@@ -94,4 +112,58 @@ fn a_height_stays_inside_the_plot() {
     assert_eq!(height(50, 50, 70.), 70.);
     // A single word can still be seen.
     assert_eq!(height(1, 100_000, 70.), 2.);
+}
+#[test]
+fn the_chart_leaves_out_days_in_the_other_unit() {
+    let day = |unit, start, end| Day { start, end, unit };
+    let days = [
+        (TODAY - 5, day(Words, 100, 140)),
+        (TODAY - 3, day(Characters, 700, 900)),
+        (TODAY, day(Characters, 900, 1_000)),
+    ];
+    let all = history(&days.into(), TODAY, 1_000, Characters);
+    assert_eq!(start(&all), 25);
+    let seen: Vec<_> = all[23..]
+        .iter()
+        .map(|r| (r.wrote, r.total, r.unit))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (0, 100, Words),
+            (40, 140, Words),
+            (0, 700, Characters),
+            (200, 900, Characters),
+            (0, 900, Characters),
+            (0, 900, Characters),
+            (100, 1_000, Characters),
+        ]
+    );
+    let told = left_out(&all, TODAY).unwrap();
+    assert_eq!(
+        told,
+        "Days up to Sep 29 were counted in words. The chart leaves them out. The table has them."
+    );
+    assert_eq!(
+        sentence(&all[24], TODAY),
+        "40 words · 140 total · Sun, Sep 29"
+    );
+    assert_eq!(
+        sentence(&all[26], TODAY),
+        "200 characters · 900 total · Tue, Oct 1"
+    );
+    // Between two units, a day without writing goes with the one before it.
+    let mixed = [
+        (TODAY - 5, day(Characters, 0, 10)),
+        (TODAY - 2, day(Words, 5, 9)),
+    ];
+    let all = history(&mixed.into(), TODAY, 60, Characters);
+    assert_eq!((all[26].total, all[26].unit), (10, Characters));
+    assert_eq!(
+        (start(&all), all[28].total, all[28].unit),
+        (28, 60, Characters)
+    );
+    // With one unit nothing is left out.
+    let all = history(&BTreeMap::new(), TODAY, 60, Characters);
+    assert_eq!((start(&all), left_out(&all, TODAY)), (0, None));
 }

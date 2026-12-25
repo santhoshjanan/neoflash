@@ -334,7 +334,7 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
 - Every label follows the unit: "words" or "characters" in the footer, the figures, the chart's line, the table and the sprint. Hints are 500 and 80,000, or 2,000 and 100,000. Large pastes are 100 words or 400 characters.
 - The chart starts after the last day in the other unit, and says "Days up to Dec 20 were counted in words. The chart leaves them out. The table has them." The table names the unit of each day.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `changing_count_asks_first`: each line appears only when it applies. With nothing to lose it changes at once.
   - `cancel_keeps_words`: Cancel and Escape write nothing.
   - `today_is_recounted_without_credit`: `convert(39, 39, 180)` is 180, `convert(10, 40, 200)` is 50, back again is 10, and `convert(5, 0, 0)` is 0. In the app, today changes and typing goes on from there.
@@ -345,10 +345,22 @@ New labels: **Written over the last 30 days** (names the chart), **Hide the tabl
   - `a_count_that_cannot_be_saved_keeps_words_and_offers_retry`
   - `a_malayalam_line_counts_characters_without_vowel_signs`, as NEO does
   - `every_label_follows_the_unit`
-- [ ] Watch them fail, then build. Remove the `expect(dead_code)` from `Unit::Characters`.
-- [ ] Extend `tools/check-neo-copy.js`: NEO's own code opens a book with noted days, writes today, and the notes on past days are still there. Run it on a made-up library.
-- [ ] Time typing in a chapter of 20,000 words in both units, against 1.4 ms a key now.
-- [ ] Run the checks on both systems, tick, update the handoff notes, commit.
+- [x] Watch them fail, then build. Remove the `expect(dead_code)` from `Unit::Characters`.
+- [x] Extend `tools/check-neo-copy.js`: NEO's own code opens a book with noted days, writes today, and the notes on past days are still there. Run it on a made-up library.
+- [x] Time typing in a chapter of 20,000 words in both units, against 1.4 ms a key now.
+- [x] Run the checks on both systems, tick, update the handoff notes, commit.
+
+**Result, 2026-12-24.** Windows passes 422 tests and Ubuntu 415, with Clippy clean on both. Line coverage is 93.28%, and 97.21% in `options.rs`. The Windows program is 5,378,560 bytes, 26,624 more than after Task 42. No library was added.
+
+- Tried by posted keys on Windows. At 1050 × 780 in Paper: Options, the question, Escape, the change, typing on, the chart with its note, and the table with both units. At 780 × 480 in Night: the question and Options. It was not looked at on Ubuntu.
+- NEO's own code took in the changed library with `node tools/check-neo-copy.js --days <library> <book>`, wrote a day of its own, and kept all 21 noted days, one of them with its unit.
+- Typing in a chapter of about 21,000 English and Malayalam words takes 1.7 ms a key in words and 1.5 ms in characters. The 1.4 ms before was measured on other text, and 0.12.0 was not timed on this one. Characters first took 3.5 ms; letters below U+0300 now skip the search for marks.
+- The unit is read before the last book opens. A test found that it was first read after it.
+- The left-out days keep their empty place in the chart, so a first day in the new unit is a bar of the usual width.
+- On the Bookshelf or in a text file, the question speaks only of the daily goal. The book left open is recounted too.
+- After a change, the Sprint field offers 500 words or 2,000 characters. The smallest sprint is 50 in both.
+- A change of Count in another NeoFlash window is taken over when Goals or Options opens. A sprint that is running here then ends without a word.
+- An undone step from before the change counts by its length now. Undo and redo of such a step can therefore leave today a little higher or lower than the converted number.
 
 ### Task 44: Goal bars on the Bookshelf
 

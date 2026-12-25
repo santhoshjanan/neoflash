@@ -17,6 +17,8 @@ struct Snapshot {
 pub struct Editor {
     pub content: Content,
     pub words: usize,
+    // What is counted.
+    unit: Unit,
     // Where bold and italic words are, for each line on the page.
     pub styles: Rc<Vec<Vec<Shown>>>,
     // None for a text file. Otherwise the page always shows this chapter's words.
@@ -42,9 +44,21 @@ impl Editor {
         .with(chapter)
     }
     fn with(mut self, chapter: Chapter) -> Self {
-        self.words = chapter.words();
+        self.words = chapter.count(self.unit);
         self.chapter = Some(chapter);
         self
+    }
+    pub fn set_unit(&mut self, unit: Unit) {
+        if unit != self.unit {
+            self.unit = unit;
+            self.words = self.count(unit);
+        }
+    }
+    pub fn count(&self, unit: Unit) -> usize {
+        match &self.chapter {
+            Some(chapter) => chapter.count(unit),
+            None => count(&self.text(), unit),
+        }
     }
     pub fn chapter(&self) -> Option<&Chapter> {
         self.chapter.as_ref()
@@ -68,7 +82,7 @@ impl Editor {
     fn restore(&mut self, s: Snapshot) {
         self.content = Content::with_text(&s.text);
         self.content.move_to(s.cursor);
-        self.words = count(&s.text, Unit::Words);
+        self.words = count(&s.text, self.unit);
         self.next = None;
         self.show(s.chapter);
     }
@@ -76,7 +90,7 @@ impl Editor {
         let styles = chapter.as_ref().map(Chapter::all_styles);
         self.styles = Rc::new(styles.unwrap_or_default());
         if let Some(chapter) = &chapter {
-            self.words = chapter.words();
+            self.words = chapter.count(self.unit);
         }
         self.chapter = chapter;
     }
@@ -156,7 +170,7 @@ impl Editor {
             if self.text() != new {
                 self.content = Content::with_text(&new);
             }
-            self.words = count(&new, Unit::Words);
+            self.words = count(&new, self.unit);
         }
         self.content.move_to(cursor);
         self.next = None;
@@ -295,10 +309,7 @@ impl Editor {
         true
     }
     fn remember(&mut self, before: Snapshot) {
-        self.words = match &self.chapter {
-            Some(chapter) => chapter.words(),
-            None => count(&self.text(), Unit::Words),
-        };
+        self.words = self.count(self.unit);
         self.future.clear();
         self.past.push(before);
         while self.past.len() > 1
