@@ -6,6 +6,7 @@ use crate::{
     import,
     markup::Chapter,
     neo,
+    notes::{self, Kept, Page},
     progress::{Day, Unit, count},
     recovery::replace,
     snapshots::{self, Kind, Taken, Version},
@@ -154,7 +155,8 @@ fn writable(path: &Path) -> io::Result<()> {
     if fs::metadata(path).is_ok_and(|data| data.permissions().readonly()) {
         // Short enough to be read in full beside "Not saved".
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        return Err(io::Error::other(if name.ends_with(".html") {
+        let chapter = path.parent().is_some_and(|dir| dir.ends_with("chapters"));
+        return Err(io::Error::other(if chapter && name.ends_with(".html") {
             "This chapter’s file is read-only.".into()
         } else if name == "book.json" {
             "The book’s chapter list is read-only.".into()
@@ -918,12 +920,22 @@ impl Book {
             data => data.map(Some),
         }
     }
+    // A page of notes as it is now. One that was never written on is empty.
+    pub fn notes(&self, page: &Page) -> io::Result<String> {
+        notes::read(&self.dir, page)
+    }
+    // Saves a page that held `expected` when it was last read or written here.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the page comes with Task 57"))]
+    pub fn keep_notes(&self, page: &Page, html: &str, expected: &str) -> io::Result<Kept> {
+        if let Some(reason) = self.closed {
+            return Err(io::Error::other(reason.to_string()));
+        }
+        self.ready()?;
+        notes::write(&self.dir, page, html, expected, &mut |_| Ok(()))
+    }
     // The notes page of a chapter, when there is something on it.
     pub fn notes_page(&self, id: &str) -> io::Result<Option<String>> {
-        let Some(data) = self.beside(&format!("notes-{id}.html"))? else {
-            return Ok(None);
-        };
-        let html = String::from_utf8(data).map_err(io::Error::other)?;
+        let html = self.notes(&Page::Chapter(id.into()))?;
         let empty = |html: &str| Chapter::parse(html).is_some_and(|page| page.is_empty());
         Ok(Some(html).filter(|html| html.contains("<img") || !empty(html)))
     }

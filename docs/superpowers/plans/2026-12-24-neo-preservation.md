@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are written and wait for approval.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Task 56 is built.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -430,7 +430,7 @@ The [global constraints](#global-constraints) hold, with these.
 
 ## Build 3 · Notes (0.16.0)
 
-**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". They wait for approval, with the three choices below. Nothing is built.
+**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Task 56 is built.
 
 **What the writer gets** View, then Notes, opens a page beside the story for anything worth remembering. The book has one page. With **Chapter notes pages** on in Options, each chapter has one too. Each page keeps its own caret and undo, and notes never count as story words.
 
@@ -483,15 +483,27 @@ The [global constraints](#global-constraints) hold, with these.
 - `keep_notes` reads the file again first. If it holds `expected` or `html`, or has no words and no picture, nothing is kept beside. A name that already holds the same words is used again.
 - The kept version is written before the page. Any failure leaves the page as it was.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `words_outside_a_paragraph_can_be_changed`: `Ask Appu<p>Tide</p>` is written back exactly when untouched. With "!" after "Appu" it is `<p>Ask Appu!</p><p>Tide</p>`. `Chapter::parse` of the same still protects the line.
   - `what_is_not_known_stays`: a page with an `<img>`, a `<ul>` and a link, with one other paragraph changed.
   - `both_versions_are_kept_as_in_neo`: `.bak`, then `.bak2` for other words, and no third file on a retry.
   - `a_page_that_cannot_be_read_is_not_an_empty_one`: bytes that are not UTF-8, and a file that is only in the cloud.
   - `a_failed_write_changes_nothing`: fail at every write in turn.
   - `a_page_outside_the_book_is_refused`: a chapter called `../x`.
-- [ ] Implement.
-- [ ] Break three rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Break three rules on purpose and see the tests fail. Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. Nothing on the screen changes yet.
+
+- `keep_notes` takes no watcher. The tests of the whole program stop inside `chapters::write`, and those of `notes::write` give their own.
+- Loose words may also have the other styles and marks that a paragraph may have. Spaces around them stay where they are.
+- When the paragraph between two loose lines goes, both get a `<p>`. Otherwise NEO would show them as one line.
+- A page that iCloud has replaced with a stand-in is an error, and not an empty page. So is a page of a book whose folder is gone.
+- A blank page that has no file still gets none.
+- Flags and gray lines on another program's page count as words when it is decided what to keep beside.
+- A read-only page is named: "notes.html is read-only."
+
+**Checked** 587 tests pass on Windows, with 93.88% of lines, and 577 in Ubuntu. Of 13 rules broken on purpose, 11 were caught at once. One needed a stronger test. One showed that a change was not needed, and it was taken out.
 
 ### Task 57: Write on the book's page
 

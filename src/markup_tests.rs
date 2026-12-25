@@ -779,3 +779,96 @@ fn gray_lines_take_the_places_neo_gives_them() {
     assert!(!alone.has_written("a"));
     assert!(read("<p data-sec-id=\"a\">mine</p>").has_written("a"));
 }
+fn page(html: &str) -> Chapter {
+    Chapter::of_notes(html).unwrap()
+}
+#[test]
+fn words_outside_a_paragraph_can_be_changed() {
+    let html = "Ask <b>Appu</b><p>Tide</p>";
+    let mut notes = page(html);
+    assert_eq!(
+        (notes.html(), notes.text()),
+        (html.into(), "Ask Appu\nTide".into())
+    );
+    notes.replace((0, 8), (0, 8), "!").unwrap();
+    assert_eq!(notes.html(), "<p>Ask <b>Appu!</b></p><p>Tide</p>");
+    // The line stays as it is while another one changes.
+    let mut notes = page(html);
+    notes.replace((1, 4), (1, 4), "s").unwrap();
+    assert_eq!(notes.html(), "Ask <b>Appu</b><p>Tides</p>");
+    notes.toggle((0, 0), (0, 3), Style::Italic).unwrap();
+    assert_eq!(notes.html(), "<p><i>Ask</i> <b>Appu</b></p><p>Tides</p>");
+    // A chapter is read as before.
+    let mut chapter = read(html);
+    assert_eq!(chapter.replace((0, 8), (0, 8), "!"), Err(Protected));
+}
+#[test]
+fn a_page_that_neo_emptied_is_empty() {
+    for html in ["", "<br>", "<p><br></p>"] {
+        let mut notes = page(html);
+        assert!(notes.is_empty(), "{html}");
+        assert_eq!((notes.html(), notes.text()), (html.into(), String::new()));
+        notes.replace((0, 0), (0, 0), "മഴ").unwrap();
+        assert_eq!(notes.html(), "<p>മഴ</p>");
+    }
+}
+#[test]
+fn loose_lines_never_run_together() {
+    // The paragraph between them goes.
+    let mut notes = page("One<p>x</p>Two");
+    notes.replace((0, 3), (1, 1), "").unwrap();
+    assert_eq!(notes.text(), "One\nTwo");
+    assert_eq!(page(&notes.html()).text(), "One\nTwo");
+    let mut notes = page("One<p>x</p><ul><li>Two</li></ul>");
+    notes.replace((0, 3), (1, 1), "").unwrap();
+    assert_eq!(notes.html(), "<p>One</p><ul><li>Two</li></ul>");
+}
+#[test]
+fn what_is_not_known_on_a_page_stays() {
+    let odd = "<ul><li>Salt</li></ul><p><img src=\"a.png\"></p><p><a href=\"x\">y</a></p>";
+    let mut notes = page(&format!("Ask{odd}<p>Tide</p>"));
+    let last = notes.text().matches('\n').count();
+    notes.replace((last, 4), (last, 4), "s").unwrap();
+    assert_eq!(notes.html(), format!("Ask{odd}<p>Tides</p>"));
+    assert_eq!(notes.replace((0, 0), (0, 0), "x"), Err(Protected));
+    // Spaces and comments around loose words are not words.
+    let html = "\n  Ask\n  <p>Tide</p><!-- a -->\n";
+    let mut notes = page(html);
+    assert_eq!(
+        (notes.html(), notes.text()),
+        (html.into(), "Ask\nTide".into())
+    );
+    notes.replace((0, 3), (0, 3), "!").unwrap();
+    assert_eq!(notes.html(), "\n  <p>Ask!</p>\n  <p>Tide</p><!-- a -->\n");
+}
+#[test]
+fn a_changed_page_reads_the_same_again() {
+    let pages = [
+        "One<p>two</p>മഴ <i>x</i><p>four</p>",
+        "<br><p>two</p>three<br>four",
+        "One<ul><li>Two</li></ul><p>x</p>Three<p><br></p>",
+    ];
+    let mut changed = 0;
+    for html in pages {
+        let whole = page(html);
+        let text = whole.text();
+        let mut places = Vec::new();
+        for (line, words) in text.split('\n').enumerate() {
+            let all = words.char_indices().map(|(i, _)| i).chain([words.len()]);
+            places.extend(all.map(|column| (line, column)));
+        }
+        for (i, from) in places.iter().enumerate() {
+            for to in &places[i..] {
+                for new in ["", "a", "\n", "a\nb"] {
+                    let mut notes = whole.clone();
+                    if notes.replace(*from, *to, new).is_ok() {
+                        let again = page(&notes.html());
+                        assert_eq!(again.text(), notes.text(), "{html} {from:?} {to:?} {new:?}");
+                        changed += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(changed > 1_000, "{changed}");
+}

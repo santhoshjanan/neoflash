@@ -976,3 +976,39 @@ fn a_restore_stopped_at_any_write_loses_nothing() {
     }
     assert!(stops > 8, "{stops}");
 }
+#[test]
+fn notes_are_only_written_in_a_book_that_may_be_written() {
+    let (_root, copy) = working_copy();
+    let page = Page::Chapter("c1".into());
+    let book = salt(&copy);
+    assert_eq!(book.notes(&page).unwrap(), "");
+    let before = listing(&copy);
+    let save = |book: &Book| book.keep_notes(&page, "<p>Tide</p>", "");
+    assert_eq!(save(&book).unwrap(), Kept::Done);
+    assert_eq!(
+        changed(&before, &listing(&copy)),
+        ["book-salt/notes-c1.html"]
+    );
+    assert_eq!(book.notes(&page).unwrap(), "<p>Tide</p>");
+    assert_eq!(book.notes_page("c1").unwrap().unwrap(), "<p>Tide</p>");
+    // What NEO leaves on a page that was emptied is no note.
+    for empty in ["<br>", "<p><br></p>"] {
+        put(&copy, "book-salt/notes-c1.html", empty);
+        assert_eq!(book.notes_page("c1").unwrap(), None, "{empty}");
+    }
+    let list = fs::read_to_string(copy.join("book-salt/book.json")).unwrap();
+    let script = list.replacen('{', r#"{"format":"screenplay","#, 1);
+    for data in [&script[..], "{"] {
+        put(&copy, "book-salt/book.json", data);
+        let before = listing(&copy);
+        assert!(save(&salt(&copy)).is_err(), "{data}");
+        assert!(before == listing(&copy));
+    }
+    put(&copy, "book-salt/book.json", &list);
+    // The mark goes while the book is open.
+    let open = salt(&copy);
+    fs::remove_file(copy.join(import::MARK)).unwrap();
+    let before = listing(&copy);
+    assert!(save(&open).is_err() && save(&salt(&copy)).is_err());
+    assert!(before == listing(&copy));
+}

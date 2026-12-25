@@ -21,6 +21,7 @@ mod menu;
 mod menu_bar;
 mod native_menu;
 mod neo;
+mod notes;
 mod options;
 mod outline;
 mod outline_view;

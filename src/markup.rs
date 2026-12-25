@@ -260,6 +260,21 @@ impl Para {
             source: None,
         }
     }
+    // Words outside any paragraph, as a paragraph of their own. They get its tags once
+    // they are changed. None when there is more to them than words and their styles.
+    fn loose(source: &str) -> Option<Self> {
+        let pieces = read_pieces(source)?;
+        Some(Self {
+            source: Some(source.into()),
+            ..Self::new("<p>", pieces)
+        })
+    }
+    // Whether its source has no tags of its own around it.
+    fn is_bare(&self) -> bool {
+        let source = self.source.as_deref().unwrap_or("<p>");
+        let (tag, ..) = token(source);
+        name(tag.unwrap_or_default()) != (false, "p".into())
+    }
     fn stray(source: String) -> Self {
         Self {
             kind: Kind::Stray,
@@ -451,6 +466,15 @@ impl Para {
 impl Chapter {
     // None means that the file can only be read.
     pub fn parse(html: &str) -> Option<Self> {
+        Self::read(html, false)
+    }
+    // The same for a page of notes. There NEO can leave words outside any paragraph, and
+    // they are the writer's like all others.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the page comes with Task 57"))]
+    pub fn of_notes(html: &str) -> Option<Self> {
+        Self::read(html, true)
+    }
+    fn read(html: &str, notes: bool) -> Option<Self> {
         let mut paras = Vec::new();
         let (mut before, mut gap) = (String::new(), String::new());
         let mut rest = html;
@@ -460,9 +484,20 @@ impl Chapter {
             let starts = name == "p" && !close;
             if starts || rest.is_empty() {
                 // Words between paragraphs are shown, and everything else is only kept.
-                let gap = std::mem::take(&mut gap);
+                let mut gap = std::mem::take(&mut gap);
                 let words = neo::plain_text(&gap);
-                if words.chars().any(|c| !c.is_whitespace() && c != '\u{feff}') {
+                let inner = gap.trim_matches(|c: char| c.is_ascii_whitespace());
+                if let Some(mut loose) = Some(inner)
+                    .filter(|inner| notes && !inner.is_empty())
+                    .and_then(Para::loose)
+                {
+                    let start = inner.as_ptr() as usize - gap.as_ptr() as usize;
+                    let end = start + inner.len();
+                    before += &gap[..start];
+                    loose.before = std::mem::take(&mut before);
+                    paras.push(Rc::new(loose));
+                    before = gap.split_off(end);
+                } else if words.chars().any(|c| !c.is_whitespace() && c != '\u{feff}') {
                     let mut stray = Para::stray(gap);
                     stray.before = std::mem::take(&mut before);
                     paras.push(Rc::new(stray));
@@ -615,6 +650,16 @@ impl Chapter {
             for para in &mut self.paras {
                 if para.source.as_deref() == Some("") {
                     Rc::make_mut(para).source = None;
+                }
+            }
+        }
+        // Loose words that now stand beside others would run into them.
+        for i in 1..self.paras.len() {
+            if self.paras[i - 1].is_bare() && self.paras[i].is_bare() {
+                for para in &mut self.paras[i - 1..=i] {
+                    if para.kind == Kind::Prose {
+                        Rc::make_mut(para).source = None;
+                    }
                 }
             }
         }
