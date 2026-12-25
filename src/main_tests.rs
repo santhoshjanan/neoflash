@@ -377,3 +377,21 @@ fn independent_sizes_migrate_and_preserve_a_clean_draft() {
     assert_eq!((app.size, app.indic_size), (18, 32));
     assert_eq!(std::fs::read_to_string(path).unwrap(), "Hello മഴ");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_and_a_letter_types_on_macos() {
+    use keyboard::{
+        Key, Modifiers,
+        key::{Code, Physical},
+    };
+    let typed = binding(text_editor::KeyPress {
+        key: Key::Character("o".into()),
+        modified_key: Key::Character("ø".into()),
+        modifiers: Modifiers::ALT,
+        physical_key: Physical::Code(Code::KeyO),
+        text: Some("ø".into()),
+        status: text_editor::Status::Focused { is_hovered: false },
+    });
+    assert!(matches!(typed, Some(text_editor::Binding::Insert('ø'))));
+}

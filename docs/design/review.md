@@ -720,7 +720,7 @@ A menu bar that NeoFlash draws on Linux, as the writer asked. Built after 0.11.0
 
 **Reported, and not a fault in this build** Setup and the title page were missing on Linux at first. With an empty home folder the same source showed setup. The likely causes are a program built before Task 32, and a library where setup was already marked as done. All these builds call themselves 0.11.0, so the version does not tell them apart.
 
-**Not tried by hand** Other Linux desktops, a Malayalam keyboard on Linux, and a screen reader. macOS has no menu bar yet.
+**Not tried by hand** Other Linux desktops, a Malayalam keyboard on Linux, and a screen reader. macOS had no menu bar yet; it has [one now](#menu-bar-on-macos--24-december-2026).
 
 ## N5 Build 1 native results · 24 December 2026
 
@@ -848,3 +848,19 @@ Snapshots, built as 0.14.0 from Tasks 46 to 50 of the [plan](../superpowers/plan
 - Snapshots cannot be deleted in NeoFlash. NEO still removes its own automatic ones after 30 days when it opens the book.
 - No screen reader was used, and Snapshots was not looked at on Linux.
 - In Ubuntu 5 of 20 repeated runs failed with "Recovery is busy", and none of 40 without the one test that starts a second process. It is a fault of the tests.
+
+## Menu bar on macOS · 24 December 2026
+
+**Reported** The writer found no menus on a Mac. The drawn bar is for Linux, and the native one was compiled for Windows only, so macOS had neither.
+
+**Built** macOS shows the same commands in its own menu bar, through `muda`, which Windows already uses. About, Options and Quit are in the NeoFlash menu. The bar stays in view while typing. The Keyboard shortcuts window names Command and Option.
+
+**Shortcuts** macOS gives a shortcut to the menu before the window sees it. The menu therefore has them only while the page would take them: not while a field, a chapter name or a button has the keyboard, and not while a word is being put together.
+
+**Repaired on the way** Option with F, E, O, V, W or H was kept for menus that a Mac does not have, so those letters, such as ø, could not be typed on the page.
+
+**Automated** On macOS 499 tests pass, and three more run only for measurement or acceptance. Clippy and the format check report nothing.
+
+**In the built program** Its live menu was read with a debugger, in an empty home folder. Setup, the Bookshelf and a new book each offered their own commands. New, Page: Night and Quit were chosen from the menu, and Command+Q as a key closed the program.
+
+**Not checked** `check.ps1` and its coverage, as this Mac has no PowerShell. Windows and Linux were not built again after this change. Not tried by hand: typing, Option letters, a Malayalam keyboard, and Quit from the Dock. Letters sent by the debugger did not reach the page, and did not before this change either.

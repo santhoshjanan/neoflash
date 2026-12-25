@@ -1351,8 +1351,7 @@ impl App {
             ),
             Some(Ask::Shortcuts) => (
                 "Keyboard shortcuts",
-                menu::KEYS
-                    .iter()
+                menu::key_names(cfg!(target_os = "macos"))
                     .map(|(keys, what)| line(format!("{keys} · {what}")).into())
                     .collect(),
             ),

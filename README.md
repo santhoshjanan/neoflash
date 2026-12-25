@@ -55,6 +55,7 @@ These follow NEO, and replace the matching lines of 0.10.0 below.
 - View, then **Title page**, goes back to it. It is also the first line of the chapter list.
 - A book with a single chapter shows no chapter heading. "Chapter 1" appears when you add another.
 - On Linux, NeoFlash draws its own menu bar, because Linux has none that every window can use. It has the same commands and keys as on Windows: Alt and a letter or F10, the arrow keys, Enter and Escape. Windows keeps its native menu bar.
+- On macOS, the commands are in the menu bar at the top of the screen, with Command in place of Ctrl. About, Options and Quit are in the NeoFlash menu. This menu bar stays in view while you type.
 
 ## Outline in 0.11.0
 

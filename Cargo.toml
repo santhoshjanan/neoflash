@@ -16,6 +16,10 @@ serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order
 muda = { version = "0.22", default-features = false }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_System_Time", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# The menu bar is the one macOS draws.
+muda = { version = "0.22", default-features = false }
+
 [target.'cfg(unix)'.dependencies]
 # The local date and hour.
 libc = "0.2"

@@ -1,4 +1,4 @@
-// The commands in each menu, and what Windows is asked to show for them.
+// The commands in each menu, and what Windows or macOS is asked to show for them.
 use super::*;
 use iced::widget::text_editor::{Action, Edit};
 use iced::{clipboard, keyboard};
@@ -45,6 +45,21 @@ pub const KEYS: &[(&str, &str)] = &[
     ("Alt+Up, Alt+Down", "Move a chapter in the list"),
 ];
 
+// The same, as this computer's keyboard names them.
+pub fn key_names(mac: bool) -> impl Iterator<Item = (String, &'static str)> {
+    // macOS has its own keys for the menu bar.
+    KEYS.iter().skip(mac.into()).map(move |(keys, what)| {
+        let keys = if mac {
+            keys.replace("Ctrl+Y", "Ctrl+Shift+Z")
+                .replace("Ctrl", "Cmd")
+                .replace("Alt", "Option")
+        } else {
+            (*keys).to_owned()
+        };
+        (keys, *what)
+    })
+}
+
 #[derive(Clone, Debug)]
 pub struct Item {
     pub label: &'static str,
@@ -61,12 +76,14 @@ fn item(label: &'static str, keys: &'static str, msg: Msg) -> Item {
     }
 }
 
-// The menu bar as Windows is given it.
+// The menu bar as the system is given it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {
     pub night: bool,
     pub hidden: bool,
-    pub menus: Vec<(&'static str, Vec<Row>)>,
+    // Whether macOS may take the shortcuts for the menu.
+    pub takes_keys: bool,
+    pub menus: Menus,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -74,6 +91,31 @@ pub struct Row {
     pub id: &'static str,
     pub text: String,
     pub checked: Option<bool>,
+}
+
+pub type Menus = Vec<(&'static str, Vec<Row>)>;
+// macOS keeps About, Options and Quit in the menu named after the program, which
+// comes back first.
+#[cfg(any(test, target_os = "macos"))]
+pub fn for_mac(mut menus: Menus) -> (Vec<Row>, Menus) {
+    let mut own = Vec::new();
+    for id in ["&About NeoFlash", "O&ptions…", "E&xit"] {
+        for (_, rows) in &mut menus {
+            if let Some(at) = rows.iter().position(|row| row.id == id) {
+                own.push(rows.remove(at));
+            }
+        }
+    }
+    for row in own.iter_mut().filter(|row| row.id == "E&xit") {
+        row.text = "Quit NeoFlash\tCtrl+Q".into();
+    }
+    for row in menus.iter_mut().flat_map(|(_, rows)| rows) {
+        if row.id == "&Redo" {
+            row.text = "&Redo\tCtrl+Shift+Z".into();
+        }
+    }
+    menus.retain(|(_, rows)| !rows.is_empty());
+    (own, menus)
 }
 
 // The letter of the menu that Alt and this key open. AltGr also holds Ctrl, and
@@ -207,6 +249,14 @@ impl App {
         all
     }
 
+    // macOS gives a shortcut to the menu before the window sees it. The menu has them
+    // only where they would mean the same: not in a field, and not in a button list.
+    pub fn menu_takes_keys(&self) -> bool {
+        !self.composing
+            && self.field().is_none()
+            && self.naming.is_none()
+            && (self.screen != Screen::Page || self.ask.is_some() || self.typing())
+    }
     // A menu with nothing to offer is left out.
     pub fn menu_model(&self) -> Model {
         let rows = |menu| {
@@ -223,6 +273,7 @@ impl App {
         Model {
             night: self.prefs.night && self.screen != Screen::Shelf,
             hidden: self.quiet(),
+            takes_keys: !cfg!(target_os = "macos") || self.menu_takes_keys(),
             menus: MENUS
                 .iter()
                 .map(|(menu, title, _)| (*title, rows(*menu)))
@@ -230,7 +281,7 @@ impl App {
                 .collect(),
         }
     }
-    // The menu to send to Windows, if it differs from the one it has.
+    // The menu to send to the system, if it differs from the one it has.
     pub fn menu_changed(&mut self) -> Option<Model> {
         let model = self.menu_model();
         if self.shown_menu.as_ref() == Some(&model) {

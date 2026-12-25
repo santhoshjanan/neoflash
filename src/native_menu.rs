@@ -1,7 +1,9 @@
-// The menu bar that Windows draws. Every function here runs on the window's thread.
+// The menu bar that Windows or macOS draws. Every function here runs on the window's thread.
 use crate::menu::Model;
 use iced::futures::{Stream, channel::mpsc};
-use iced::window::{Window, raw_window_handle::RawWindowHandle};
+use iced::window::Window;
+#[cfg(windows)]
+use iced::window::raw_window_handle::RawWindowHandle;
 
 #[cfg(windows)]
 mod bar {
@@ -94,6 +96,95 @@ mod bar {
     }
 }
 
+#[cfg(target_os = "macos")]
+mod bar {
+    use crate::menu::{Model, Row, for_mac};
+    use muda::{
+        CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
+        accelerator::Accelerator,
+    };
+    use std::cell::RefCell;
+
+    struct Bar {
+        menu: Menu,
+        // Named after the program by macOS, and always first.
+        own: Submenu,
+        parts: Vec<(&'static str, Submenu)>,
+    }
+    thread_local! {
+        static BAR: RefCell<Option<Bar>> = const { RefCell::new(None) };
+    }
+
+    // Ctrl is Command here. The other keys, such as F6, are left to the window.
+    pub fn shortcut(keys: &str) -> Option<Accelerator> {
+        let keys = keys.strip_prefix("Ctrl+")?;
+        format!("Cmd+{keys}").parse().ok()
+    }
+    fn command(row: &Row, takes_keys: bool) -> Box<dyn IsMenuItem> {
+        let (name, keys) = row.text.split_once('\t').unwrap_or((&row.text, ""));
+        let keys = shortcut(keys).filter(|_| takes_keys);
+        match row.checked {
+            Some(on) => Box::new(CheckMenuItem::with_id(row.id, name, true, on, keys)),
+            None => Box::new(MenuItem::with_id(row.id, name, true, keys)),
+        }
+    }
+
+    // It stays in sight while the writer types, as it is not on the window.
+    pub fn show(model: &Model) -> muda::Result<()> {
+        let (own, menus) = for_mac(model.menus.clone());
+        BAR.with_borrow_mut(|held| {
+            let new = held.is_none();
+            let bar = held.get_or_insert_with(|| Bar {
+                menu: Menu::new(),
+                own: Submenu::new("NeoFlash", true),
+                parts: Vec::new(),
+            });
+            if new {
+                bar.menu.append(&bar.own)?;
+            }
+            // The titles stay in place while only their commands change.
+            let same = bar.parts.iter().map(|(title, _)| title);
+            if !same.eq(menus.iter().map(|(title, _)| title)) {
+                for (_, part) in bar.parts.drain(..) {
+                    bar.menu.remove(&part)?;
+                }
+                for (title, _) in &menus {
+                    let part = Submenu::new(title, true);
+                    bar.menu.append(&part)?;
+                    bar.parts.push((title, part));
+                }
+            }
+            for ((_, rows), (_, part)) in menus.iter().zip(&bar.parts) {
+                while part.remove_at(0).is_some() {}
+                for row in rows {
+                    part.append(command(row, model.takes_keys).as_ref())?;
+                }
+            }
+            while bar.own.remove_at(0).is_some() {}
+            for row in &own {
+                if row.id == "E&xit" {
+                    bar.own.append_items(&[
+                        &PredefinedMenuItem::hide(Some("Hide NeoFlash")),
+                        &PredefinedMenuItem::hide_others(None),
+                        &PredefinedMenuItem::show_all(None),
+                        &PredefinedMenuItem::separator(),
+                    ])?;
+                }
+                // Nothing else in this menu may be typed, so Quit always works.
+                bar.own.append(command(row, true).as_ref())?;
+                if row.id != "E&xit" {
+                    bar.own.append(&PredefinedMenuItem::separator())?;
+                }
+            }
+            if new {
+                bar.menu.init_for_nsapp();
+            }
+            Ok(())
+        })
+    }
+}
+
+#[cfg(windows)]
 fn handle(window: &dyn Window) -> Option<isize> {
     match window.window_handle().ok()?.as_raw() {
         RawWindowHandle::Win32(window) => Some(window.hwnd.get()),
@@ -107,19 +198,40 @@ pub fn show(window: &dyn Window, model: &Model) -> Option<f32> {
         // Without a menu, the keyboard shortcuts still work.
         return bar::show(window, model).ok().flatten();
     }
-    #[cfg(not(windows))]
-    let _ = (handle(window), model);
+    #[cfg(target_os = "macos")]
+    // Without a menu, the keyboard shortcuts still work.
+    let _ = (window, bar::show(model));
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = (window, model);
     None
 }
 
 // The commands chosen from the menu.
 pub fn chosen() -> impl Stream<Item = String> {
     let (send, receive) = mpsc::unbounded();
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     muda::MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: muda::MenuEvent| {
         let _ = send.unbounded_send(event.id.0);
     })));
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     drop(send);
     receive
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::bar::shortcut;
+
+    #[test]
+    fn every_shortcut_in_the_menus_is_one_macos_can_take() {
+        for keys in ["N", "O", "S", "Shift+S", ",", "Q", "Z", "Shift+Z"] {
+            assert!(shortcut(&format!("Ctrl+{keys}")).is_some(), "{keys}");
+        }
+        for keys in ["X", "C", "V", "A", "B", "I"] {
+            assert!(shortcut(&format!("Ctrl+{keys}")).is_some(), "{keys}");
+        }
+        for keys in ["", "F6", "Alt+F4"] {
+            assert!(shortcut(keys).is_none(), "{keys}");
+        }
+    }
 }

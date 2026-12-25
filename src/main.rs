@@ -393,8 +393,9 @@ impl Default for App {
     }
 }
 fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
-    // Alt and a menu's letter opens the menu, and types nothing.
-    if menu::opened_by(&key.key, key.modifiers).is_some() {
+    // Alt and a menu's letter opens the menu, and types nothing. On macOS the same
+    // key, Option, types letters such as ø.
+    if !cfg!(target_os = "macos") && menu::opened_by(&key.key, key.modifiers).is_some() {
         return None;
     }
     if key.modifiers.command()

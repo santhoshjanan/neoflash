@@ -408,3 +408,66 @@ fn cut_and_copy_with_nothing_selected_change_nothing() {
     let _ = app.update(Msg::Cut);
     assert_eq!(seen(&app), before);
 }
+
+// macOS puts these three in the menu named after the program.
+#[test]
+fn macos_has_its_own_menu_for_the_program() {
+    let (_desk, mut app) = page(Kind::Text, State::Undone);
+    app.own_home = Some("home".into());
+    let (own, menus) = for_mac(app.menu_model().menus);
+    let ids = |rows: &[Row]| rows.iter().map(|row| row.id).collect::<Vec<_>>();
+    assert_eq!(ids(&own), ["&About NeoFlash", "O&ptions…", "E&xit"]);
+    assert_eq!(own[2].text, "Quit NeoFlash\tCtrl+Q");
+    let titles: Vec<_> = menus.iter().map(|(title, _)| *title).collect();
+    assert_eq!(
+        titles,
+        ["&File", "&Edit", "F&ormat", "&View", "&Window", "&Help"]
+    );
+    for (_, rows) in &menus {
+        assert!(!rows.iter().any(|row| ids(&own).contains(&row.id)));
+    }
+    let redo = menus[1].1.iter().find(|row| row.id == "&Redo").unwrap();
+    assert_eq!(redo.text, "&Redo\tCtrl+Shift+Z");
+    // A question leaves nothing in File, so it is not on the bar.
+    let _ = app.update(Msg::About);
+    let (own, menus) = for_mac(app.menu_model().menus);
+    assert_eq!(ids(&own), ["E&xit"]);
+    assert_eq!(menus.len(), 1);
+    assert_eq!(menus[0].0, "&Window");
+}
+
+// macOS gives a shortcut to the menu before the window sees it, so a field that is
+// being typed in would lose its own Paste to the page.
+#[test]
+fn shortcuts_are_the_menus_only_where_the_page_would_take_them() {
+    let desk = Desk::new();
+    let mut app = desk.launch();
+    assert!(app.menu_takes_keys());
+    let (_desk, mut book) = page(Kind::Book, State::Typed);
+    assert!(book.menu_takes_keys());
+    let _ = book.update(Msg::Composing(true));
+    assert!(!book.menu_takes_keys(), "a word is being put together");
+    let _ = book.update(Msg::Composing(false));
+    let _ = book.update(Msg::Key(Key::Named(Named::F6), Modifiers::empty(), false));
+    assert!(!book.menu_takes_keys(), "the chapter list has the keyboard");
+    let _ = book.update(Msg::TitleEdit);
+    assert!(book.naming.is_some());
+    assert!(!book.menu_takes_keys(), "a chapter is being named");
+    let _ = app.update(Msg::About);
+    assert!(app.menu_takes_keys());
+}
+
+#[test]
+fn shortcuts_are_named_as_on_the_keyboard() {
+    let names = |mac| key_names(mac).map(|(keys, _)| keys).collect::<Vec<_>>();
+    assert_eq!(names(false).len(), KEYS.len());
+    assert_eq!(names(false)[3], "Ctrl+N, Ctrl+O");
+    let mac = names(true);
+    assert_eq!(mac[0], "F6");
+    assert!(mac.contains(&"Cmd+Z, Cmd+Shift+Z".into()));
+    assert!(mac.contains(&"Option+Up, Option+Down".into()));
+    assert!(
+        !mac.iter()
+            .any(|keys| keys.contains("Ctrl") || keys.contains("Alt"))
+    );
+}
