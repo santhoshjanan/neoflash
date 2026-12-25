@@ -39,6 +39,8 @@ pub enum Screen {
     Shelf,
     // Earlier versions of the book on the page.
     Versions,
+    // What was set aside from it.
+    Darlings,
 }
 // A question that waits in front of the current screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +73,10 @@ pub enum Ask {
         name: String,
         chapter: Option<String>,
         failed: Option<String>,
+    },
+    // Whether to delete this Darling.
+    Forever {
+        id: String,
     },
     // Whether to count something else, asked from Options.
     Count {
@@ -584,6 +590,10 @@ impl App {
                 let sure = Msg::Versions(versions::Act::Sure);
                 vec![own("Cancel", Msg::Stay), own(go, sure)]
             }
+            Some(Ask::Forever { .. }) => vec![
+                own("Cancel", Msg::Stay),
+                own("Delete forever", Msg::Darling(darlings::Act::Sure)),
+            ],
             Some(Ask::Count { to, .. }) => vec![
                 own("Cancel", Msg::Stay),
                 (format!("Count {}", to.name(2)), Msg::CountSure),
@@ -630,6 +640,9 @@ impl App {
         let mut add = |label: &str, msg| all.push((label.to_owned(), msg));
         if self.screen == Screen::Versions {
             return self.version_choices();
+        }
+        if self.screen == Screen::Darlings {
+            return self.darling_choices();
         }
         if self.screen == Screen::Shelf {
             add("Open…", Msg::Open);
@@ -716,6 +729,9 @@ impl App {
             return Task::none();
         }
         if let Some(done) = self.versions_key(&key, modifiers, repeat) {
+            return done;
+        }
+        if let Some(done) = self.darlings_key(&key, modifiers, repeat) {
             return done;
         }
         if key == Key::Character(",".into())
@@ -1268,7 +1284,7 @@ impl App {
         let line = |s: String| text(s).size(15).wrapping(Wrapping::WordOrGlyph);
         // A question over the page takes the page's colours.
         let look = match self.screen {
-            Screen::Page | Screen::Versions => Look::of(self.paint()),
+            Screen::Page | Screen::Versions | Screen::Darlings => Look::of(self.paint()),
             Screen::Shelf => Look::SHELF,
         };
         let progress = self.goals_title();
@@ -1320,6 +1336,10 @@ impl App {
                 };
                 (title, lines)
             }
+            Some(Ask::Forever { id }) => (
+                "Delete this Darling forever?",
+                vec![line(self.excerpt(id)).into()],
+            ),
             Some(Ask::Count { to, .. }) => (
                 match to {
                     progress::Unit::Words => "Count words instead?",

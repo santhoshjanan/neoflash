@@ -4,8 +4,9 @@ mod aside;
 mod chapters;
 mod chart;
 mod clock;
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 53"))]
 mod darlings;
+mod darlings_page;
+mod darlings_view;
 use clock::Now;
 mod dialog;
 mod document;
@@ -288,6 +289,8 @@ struct App {
     naming: Option<Naming>,
     // The earlier versions, while they are shown.
     past: Option<versions::Past>,
+    // What was set aside, while it is looked at.
+    aside: Option<darlings_page::Page>,
     // The title page, while it is shown in place of a chapter.
     front: Option<Front>,
     dirty: bool,
@@ -369,6 +372,7 @@ impl Default for App {
             drag: None,
             naming: None,
             past: None,
+            aside: None,
             front: None,
             dirty: false,
             store: None,
@@ -1150,6 +1154,7 @@ impl App {
             Screen::Shelf => self.shelf_view(),
             Screen::Page => self.page_view(),
             Screen::Versions => self.versions_view(),
+            Screen::Darlings => self.darlings_view(),
         }))
     }
     fn page_view(&self) -> Element<'_, Msg> {

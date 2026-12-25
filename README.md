@@ -148,7 +148,7 @@ See [discovery](docs/discovery.md) and [upstream parity](docs/parity.md) for the
 
 ## Thanks to Hugh Howey and NEO
 
-[NEO](https://github.com/hughhowey/neo) is made by Hugh Howey and shared under the [MIT License](https://github.com/hughhowey/neo/blob/d01b3518900133ae846f9881454ce9a62e55ba16/LICENSE), Copyright (c) 2026 Hugh Howey. The bookshelf, the chapter list, the three Enters and the book format that NeoFlash reads and writes all come from NEO 2.0.3. So do features still to be built here, such as Darlings and the Outline.
+[NEO](https://github.com/hughhowey/neo) is made by Hugh Howey and shared under the [MIT License](https://github.com/hughhowey/neo/blob/d01b3518900133ae846f9881454ce9a62e55ba16/LICENSE), Copyright (c) 2026 Hugh Howey. The bookshelf, the chapter list, the three Enters and the book format that NeoFlash reads and writes all come from NEO 2.0.3. So do Darlings and the Outline.
 
 NeoFlash is a separate program, written from scratch in Rust. NEO's source is not included here. A pinned copy is used only for reference and to check that NEO can read what NeoFlash saves, and the loading code in `tools/check-neo-copy.js` follows one of NEO's own tests. NeoFlash is an independent project, not an official version of NEO. Any faults in NeoFlash are its own, not Hugh's.
 

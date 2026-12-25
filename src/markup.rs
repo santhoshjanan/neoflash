@@ -975,7 +975,6 @@ impl Chapter {
 #[path = "ghosts.rs"]
 mod ghosts;
 #[path = "passage.rs"]
-#[cfg_attr(not(test), allow(dead_code, reason = "used from Task 53"))]
 mod passage;
 pub use passage::Passage;
 #[cfg(test)]

@@ -82,7 +82,6 @@ impl App {
             Some(shown) => format!("Your book, {}", when(shown.at, past.since)),
             None => "Snapshots".into(),
         };
-        let title = text(title).font(Font::with_name("Georgia")).size(23);
         let lines: Element<'_, Msg> = if let Some(why) = &past.why {
             text(why).size(14).color(colours.accent).into()
         } else if past.chapters.is_empty() {
@@ -101,10 +100,26 @@ impl App {
             });
             column![soft(note(past)), marks].spacing(3).into()
         };
+        let at = match past.zone {
+            Zone::Button(at) => Some(at),
+            _ => None,
+        };
+        self.old_head(title, lines, self.version_choices(), at)
+    }
+    // The title, what is said below it, and the buttons. One of them may have the keys.
+    pub fn old_head<'a>(
+        &self,
+        title: String,
+        lines: Element<'a, Msg>,
+        choices: Vec<(String, Msg)>,
+        at: Option<usize>,
+    ) -> Element<'a, Msg> {
+        let colours = self.paint();
+        let title = text(title).font(Font::with_name("Georgia")).size(23);
         let look = Look::of(colours);
-        let choices = self.version_choices().into_iter().enumerate();
-        let buttons = choices.map(|(at, (label, msg))| {
-            let focused = past.zone == Zone::Button(at) && self.ask.is_none();
+        let choices = choices.into_iter().enumerate();
+        let buttons = choices.map(|(i, (label, msg))| {
+            let focused = at == Some(i) && self.ask.is_none();
             plain(label, msg, focused, look)
         });
         let said = self.said.as_ref().map(|said| {
@@ -128,13 +143,13 @@ impl App {
     }
     // A row that can be chosen. The one that is shown is shaded, and has a ring
     // while the keys go to its list.
-    fn old_row<'a>(
+    pub fn old_row<'a>(
         &self,
         inside: Element<'a, Msg>,
         height: f32,
         now: bool,
         keys: bool,
-        act: Act,
+        msg: Msg,
     ) -> Element<'a, Msg> {
         let colours = self.paint();
         let ring = now && keys && self.ask.is_none();
@@ -142,7 +157,7 @@ impl App {
             .width(Fill)
             .height(height)
             .padding([6, 10])
-            .on_press(Msg::Versions(act))
+            .on_press(msg)
             .style(move |_, status| button::Style {
                 background: (now || status == button::Status::Hovered).then(|| colours.now.into()),
                 border: iced::border::color(if ring {
@@ -181,7 +196,8 @@ impl App {
             });
             let inside = column![time, soft(why.into()), soft(what)].spacing(1);
             let keys = past.zone == Zone::Snapshots;
-            rows.push(self.old_row(inside.into(), SNAPSHOT, at == past.at, keys, Act::Show(at)));
+            let msg = Msg::Versions(Act::Show(at));
+            rows.push(self.old_row(inside.into(), SNAPSHOT, at == past.at, keys, msg));
         }
         if rows.is_empty() && past.why.is_none() {
             let may = self.book.as_ref().is_some_and(|o| o.book.may_change());
@@ -209,11 +225,12 @@ impl App {
             let fate = if differs { colours.ink } else { colours.soft };
             let inside = column![line(&old.label, 15., ink), line(old.fate.name(), 13., fate)];
             let keys = past.zone == Zone::Chapters;
-            self.old_row(inside.into(), CHAPTER, now, keys, Act::Chapter(at))
+            let msg = Msg::Versions(Act::Chapter(at));
+            self.old_row(inside.into(), CHAPTER, now, keys, msg)
         });
         self.titled("Chapters", "old-chapters", rows.collect())
     }
-    fn titled<'a>(
+    pub fn titled<'a>(
         &self,
         name: &'static str,
         id: &'static str,
@@ -242,10 +259,21 @@ impl App {
             let words: Element<'a, Msg> = if old.contents {
                 quiet("Built from your chapters").into()
             } else {
-                self.old_words(&past.lines)
+                self.old_words(&past.lines, None)
             };
-            column![title, quiet(old.fate.name()), space().height(14), words].spacing(4)
+            let inside = column![title, quiet(old.fate.name()), space().height(14), words];
+            inside.spacing(4).into()
         });
+        self.old_paper(inside, false)
+    }
+    // A page that is only read, with a ring while the keys go to it.
+    pub fn old_paper<'a>(&self, inside: Option<Element<'a, Msg>>, keys: bool) -> Element<'a, Msg> {
+        let colours = self.paint();
+        let (edge, width) = if keys {
+            (colours.ink, 2)
+        } else {
+            (colours.rule, 1)
+        };
         // Rows of a scrollable keep clear of its bar.
         let inside = container(inside).padding(iced::Padding::from([28, 40]));
         let paper = container(scrollable(inside.width(Fill)).id("old").height(Fill))
@@ -255,7 +283,7 @@ impl App {
             .style(move |_| container::Style {
                 text_color: Some(colours.ink),
                 background: Some(colours.page.into()),
-                border: iced::border::color(colours.rule).width(1).rounded(4),
+                border: iced::border::color(edge).width(width).rounded(4),
                 ..Default::default()
             });
         container(paper)
@@ -265,8 +293,9 @@ impl App {
             .style(move |_| container::background(colours.desk))
             .into()
     }
-    // Words that are gone are underlined as well as shaded.
-    fn old_words<'a>(&self, lines: &'a [Line]) -> Element<'a, Msg> {
+    // Words that are marked are underlined as well as shaded. One line may be named, so
+    // that it can be brought into view.
+    pub fn old_words<'a>(&self, lines: &'a [Line], named: Option<usize>) -> Element<'a, Msg> {
         let colours = self.paint();
         let look = typography::Look {
             english: self.font,
@@ -278,28 +307,36 @@ impl App {
         };
         let texts: Vec<_> = lines.iter().map(|line| &line.text[..]).collect();
         let faces = typography::runs(&look, &texts);
-        let every = lines.iter().zip(faces).map(|(line, runs)| {
-            let mut spans = Vec::new();
-            for run in runs {
-                for (range, gone) in cut(run.range, &line.gone) {
-                    spans.push(
-                        span(&line.text[range])
-                            .font(run.face.font)
-                            .size(run.face.size)
-                            .color(if run.gray { colours.soft } else { colours.ink })
-                            .underline(gone)
-                            .background_maybe(gone.then_some(colours.selection)),
-                    );
+        let every = lines
+            .iter()
+            .zip(faces)
+            .enumerate()
+            .map(|(i, (line, runs))| {
+                let mut spans = Vec::new();
+                for run in runs {
+                    for (range, gone) in cut(run.range, &line.gone) {
+                        spans.push(
+                            span(&line.text[range])
+                                .font(run.face.font)
+                                .size(run.face.size)
+                                .color(if run.gray { colours.soft } else { colours.ink })
+                                .underline(gone)
+                                .background_maybe(gone.then_some(colours.selection)),
+                        );
+                    }
                 }
-            }
-            if spans.is_empty() {
-                spans.push(span(" ").size(f32::from(self.size)));
-            }
-            rich_text::<(), Msg, Theme, iced::Renderer>(spans)
-                .line_height(typography::line_height(self.size, self.indic_size))
-                .width(Fill)
-                .into()
-        });
+                if spans.is_empty() {
+                    spans.push(span(" ").size(f32::from(self.size)));
+                }
+                let line = rich_text::<(), Msg, Theme, iced::Renderer>(spans)
+                    .line_height(typography::line_height(self.size, self.indic_size))
+                    .width(Fill);
+                if named == Some(i) {
+                    container(line).id("placed").into()
+                } else {
+                    line.into()
+                }
+            });
         column(every).into()
     }
 }

@@ -143,10 +143,24 @@ impl App {
         let writing = page && self.writing();
         let front = page && self.front.is_some();
         let selected = page && !front && self.editor.content.selection().is_some();
-        // An earlier version is only looked at.
-        if self.screen == Screen::Versions && self.ask.is_none() {
+        // An earlier version is only looked at, and so is a Darling.
+        if matches!(self.screen, Screen::Versions | Screen::Darlings) && self.ask.is_none() {
             match menu {
                 Menu::File => all.push(item("E&xit", "Alt+F4", Msg::Close)),
+                Menu::Edit if self.screen == Screen::Darlings => {
+                    let own = |act| Msg::Darling(act);
+                    if self.may_travel_darlings(true) {
+                        let act = darlings::Act::Travel(true);
+                        all.push(item("&Undo", "Ctrl+Z", own(act)));
+                    }
+                    if self.may_travel_darlings(false) {
+                        let act = darlings::Act::Travel(false);
+                        all.push(item("&Redo", "Ctrl+Y", own(act)));
+                    }
+                    if self.may_copy_darling() {
+                        all.push(item("&Copy", "Ctrl+C", own(darlings::Act::Copy)));
+                    }
+                }
                 Menu::Edit if self.may_copy_version() => {
                     all.push(item("&Copy", "Ctrl+C", Msg::Versions(versions::Act::Copy)));
                 }
@@ -230,6 +244,7 @@ impl App {
                 }
                 if self.book.is_some() {
                     all.push(item("&Snapshots…", "", Msg::Versions(versions::Act::Open)));
+                    all.push(item("&Darlings", "", Msg::Darling(darlings::Act::Open)));
                     all.push(item("&Chapters", "F6", Msg::Chapters));
                     let mut keep = item("Keep chapters &open", "", Msg::KeepChapters);
                     keep.checked = Some(self.prefs.pinned);

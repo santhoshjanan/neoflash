@@ -16,6 +16,25 @@ pub struct Passage {
     // It was at the end of the chapter, and an empty line was left in its place.
     pub line: bool,
 }
+impl Passage {
+    // To be read alone. None when it cannot be written as it is.
+    pub fn paper(&self) -> Option<Chapter> {
+        Chapter::parse(&self.own().html)?.checked()
+    }
+    // As paragraphs of its own, which part no other one.
+    pub fn own(&self) -> Self {
+        let html = if has_paragraph(&self.html) {
+            self.html.clone()
+        } else {
+            format!("<p>{}</p>", self.html)
+        };
+        Self {
+            html,
+            text: self.text.clone(),
+            ..Self::default()
+        }
+    }
+}
 // One line of the page, and where its words are in the plain text.
 struct Line {
     para: usize,
@@ -266,6 +285,33 @@ impl Chapter {
             next.whereis(first + count - 1, end),
         );
         Ok((next, start, end))
+    }
+    // One empty line and nothing else.
+    pub fn is_blank(&self) -> bool {
+        self.paras.len() == 1 && self.paras[0].is_blank()
+    }
+    // Every place above, between and below the paragraphs. An empty line at the end has
+    // none below it.
+    pub fn gaps(&self) -> Vec<Place> {
+        let mut all = vec![(0, 0)];
+        for (i, para) in self.paras.iter().enumerate() {
+            if !para.text.is_empty() {
+                all.push(self.whereis(i, para.text.len()));
+            } else if i + 1 < self.paras.len() {
+                all.push(self.whereis(i + 1, 0));
+            }
+        }
+        all
+    }
+    // The one of them that whole paragraphs go to: below the paragraph of this place.
+    pub fn gap_after(&self, at: Place) -> Place {
+        let (i, byte) = self.locate(at);
+        let end = if byte > 0 {
+            self.paras[i].text.len()
+        } else {
+            0
+        };
+        self.whereis(i, end)
     }
     // Only when the file is read back as the same lines.
     fn whole(self) -> Result<Self, Protected> {

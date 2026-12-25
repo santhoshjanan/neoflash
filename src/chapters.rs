@@ -412,6 +412,9 @@ impl Book {
             Some(_) => None,
         }
     }
+    pub fn may_write(&self, id: &str) -> bool {
+        self.refused(id).is_none()
+    }
     // The chapter to write in, or why not and its text for reading.
     pub fn chapter(&mut self, id: &str) -> Result<Chapter, (Reason, String)> {
         match self.read(id) {

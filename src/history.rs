@@ -45,6 +45,10 @@ impl Step {
             unit: self.unit,
         }
     }
+    // It changes nothing on any page.
+    pub fn only_darlings(&self) -> bool {
+        self.chapters.is_empty() && self.edits.is_empty() && !self.darlings.is_empty()
+    }
     // The memory that this step needs and its neighbours do not share.
     fn weight(&self) -> usize {
         let sides = |(_, a, b): &(String, Option<Chapter>, Option<Chapter>)| {
@@ -122,6 +126,16 @@ impl History {
         } else {
             self.done.extend(self.undone.pop());
         }
+    }
+    // What a sprint loses with the passage that a step has put into Darlings is given
+    // back with it.
+    pub fn sprint_of(&self, id: &str) -> Option<(u32, i64)> {
+        let adds = |step: &&(Step, usize)| {
+            let mut edits = step.0.darlings.iter();
+            edits.any(|e| matches!(e, darlings::Edit::Add { darling, .. } if darling.id() == id))
+        };
+        let step = self.done.iter().rev().find(adds)?;
+        step.0.sprint.map(|(sprint, words)| (sprint, -words))
     }
     pub fn clear(&mut self) {
         *self = Self::default();

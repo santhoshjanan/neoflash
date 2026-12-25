@@ -129,6 +129,7 @@ fn every_menu_command_works_or_is_absent() {
         names(&app, View),
         [
             "Snapshots…",
+            "Darlings",
             "Chapters",
             "Keep chapters open",
             "Page: Paper",

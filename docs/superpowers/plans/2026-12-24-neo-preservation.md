@@ -228,7 +228,7 @@ As in NEO, a day that already has a snapshot of any kind gets no `Day` snapshot.
 
 ## Build 2 · Darlings (0.15.0)
 
-**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Tasks 51 and 52 are built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
+**Status** Steps written on 24 December 2026, after Build 1. **Approved** by the writer on 25 December 2026, with the four recommended choices. Tasks 51 to 53 are built. The plan of N6 as a whole, with choices 2, 5, 6 and 7 above, is approved.
 
 **What the writer gets** Select a passage and press Ctrl+Shift+D. It leaves the page and waits in Darlings, which opens from View. From there it goes back to its old place, or to a place the writer chooses. A chapter that has writing can be removed from the list, and its words wait in Darlings too.
 
@@ -360,7 +360,7 @@ The [global constraints](#global-constraints) hold, with these.
 - Restored words are not new. They give back what `taken` has for the writing day that is still going, and nothing for an earlier day.
 - A book for reading only shows its Darlings, without Restore and Delete forever.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_certain_place_is_used_without_asking`, `an_uncertain_place_asks_and_shows_the_passage_there`, `cancel_leaves_it_in_darlings`.
   - `a_passage_lands_once`: stop at every write in turn. It is never in neither place.
   - `delete_forever_asks_and_undo_returns_it_to_its_row`.
@@ -368,8 +368,21 @@ The [global constraints](#global-constraints) hold, with these.
   - `restored_words_give_back_only_what_moving_took`: on the same day, and on the next.
   - `keys_reach_everything_and_escape_returns_to_the_caret`, `looking_writes_nothing`.
   - `a_list_that_cannot_be_read_says_so`.
-- [ ] Implement. Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night, with Malayalam, and with a Darling of 20,000 words.
-- [ ] Run the checks on both systems, tick, commit.
+- [x] Implement. Look at it by keys on Windows at 1050 × 780 and 780 × 480, in Paper and in Night, with Malayalam, and with a Darling of 20,000 words.
+- [x] Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. View → Darlings shows them, puts them back and deletes them.
+
+- What the page does is in `src/darlings_page.rs`, and how it is drawn in `src/darlings_view.rs`. The head, the rows, the page and its words come from `src/versions_view.rs`, which both screens now use.
+- "Where should this go?" begins with the keys on the page, which has a ring then. Tab goes to the chapters, and then to Place here and Cancel. Enter is Place here from the page and from the chapters.
+- A passage gets a paragraph of its own at every place that is offered, except at a matching wording inside a line. A place where the file would be read back as other lines is passed over.
+- If the chapter changes in another program while the question is open, nothing is written. The question shows the chapter again and says "Its chapter has new writing."
+- Ctrl+Z and Ctrl+Y on the Darlings page only undo and redo a deletion. Typing is never undone while the page is out of sight.
+- `neoflash.unit` notes what `neoflash.taken` counts. A sprint that is still running gets its words back too.
+- Every message about Ctrl+Z on the page goes away when Darlings opens.
+- New messages: "It is back in Darlings.", "This Darling is no longer there.", "Its chapter can only be read here.", "Its place is in a part that cannot be changed yet.", "No chapter can take this passage.", "This Darling holds something that NeoFlash cannot write without losing it.", "Darlings could not be saved. Nothing was changed." and "The book changed in another program, or it cannot be saved."
+
+**Checked** Restoring, and undoing that, were stopped at every step of writing, as an error and as a crash. The passage was always in the chapter or in Darlings. Ten rules were broken on purpose. Six were caught at once, three needed a new test, and one was tried with the text of the code as it is now. All ten are caught. In the built program, by keys, at 1050 × 780 and 780 × 480, in Paper and in Night: a certain place, a passage with Malayalam and bold in another chapter, and deleting, each with its undo, and the chapter was then the same character for character. This found three faults, now repaired: Tab did not go where the page said, nothing showed that the page had the keys, and a message about Ctrl+Z was shown where it was not true. A Darling of 20,000 words opens in 6 ms and moves from place to place in 2 ms. `check.ps1` passes with 556 tests and 93.77% of lines, and Ubuntu with 546. Clippy reports nothing on both. The first run on Ubuntu had the known fault of a test, "Recovery is busy". `neoflash.exe` has 5,934,592 bytes, 175,616 more than 0.14.0. It uses 28 MB, 63 MB while a Darling of 20,000 words is shown, and 31 MB after that. The page on Linux and on a Mac was not looked at.
 
 ### Task 54: Remove a chapter that has writing
 

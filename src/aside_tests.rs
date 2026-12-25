@@ -13,11 +13,11 @@ use std::fs;
 
 const PAGE: &str = "<p>He <i>waited</i> here.</p><p>മഴ പെയ്തു.</p><p class=\"ghost\">A note</p>\
                     <p>Then he left.</p>";
-const REST: &str = "<p>He <i>wa</i> he left.</p>";
+pub const REST: &str = "<p>He <i>wa</i> he left.</p>";
 const SELECT: &str = "Select a passage first, then press Ctrl+Shift+D.";
 
 // The last chapter of the made-up book, "Chapter 1" of its second part.
-fn begin(desk: &Desk) -> (App, PathBuf) {
+pub fn begin(desk: &Desk) -> (App, PathBuf) {
     let (mut app, id, dir) = imported(desk);
     put(&dir, "book-salt/chapters/c3.html", PAGE);
     app.clock = || Now {
@@ -29,36 +29,36 @@ fn begin(desk: &Desk) -> (App, PathBuf) {
     let _ = app.update(Msg::OpenChapter("c3".into()));
     (app, dir.join("book-salt"))
 }
-fn select(app: &mut App, from: (usize, usize), to: (usize, usize)) {
+pub fn select(app: &mut App, from: (usize, usize), to: (usize, usize)) {
     let at = |(line, column)| Position { line, column };
     app.editor.content.move_to(Cursor {
         position: at(to),
         selection: Some(at(from)),
     });
 }
-fn set_aside(app: &mut App) {
+pub fn set_aside(app: &mut App) {
     let _ = app.update(Msg::Darling(Act::Move));
 }
 // From the middle of the italic word to the middle of the last paragraph.
-fn halves(app: &mut App) {
+pub fn halves(app: &mut App) {
     select(app, (0, 5), (3, 4));
 }
-fn file(book: &Path) -> String {
+pub fn file(book: &Path) -> String {
     fs::read_to_string(book.join("chapters/c3.html")).unwrap()
 }
 fn stored(book: &Path) -> String {
     fs::read_to_string(book.join("darlings.json")).unwrap()
 }
-fn darlings(book: &Path) -> Vec<Darling> {
+pub fn darlings(book: &Path) -> Vec<Darling> {
     darlings::list(book).unwrap()
 }
-fn html(app: &App) -> String {
+pub fn html(app: &App) -> String {
     app.editor.chapter().unwrap().html()
 }
-fn said(app: &App) -> &str {
+pub fn said(app: &App) -> &str {
     app.said.as_deref().unwrap_or_default()
 }
-fn read_only(path: &Path, on: bool) {
+pub fn read_only(path: &Path, on: bool) {
     let mut rights = fs::metadata(path).unwrap().permissions();
     #[allow(clippy::permissions_set_readonly_false)]
     rights.set_readonly(on);

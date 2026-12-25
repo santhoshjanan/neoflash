@@ -7,6 +7,7 @@ use crate::{
     chapters::{self, Watch},
     clock, import,
     markup::{Chapter, Passage, Place},
+    progress::Unit,
     snapshots::{from_iso, iso},
 };
 use serde_json::{Value, json};
@@ -28,6 +29,28 @@ pub enum Edit {
 pub enum Act {
     // The selected passage leaves the page.
     Move,
+    Open,
+    Close,
+    Show(usize),
+    // One of the chapters that a passage can go to.
+    Chapter(usize),
+    // To the next part of the window, or back.
+    Turn(bool),
+    // To the next row, place or button, or back.
+    Step(bool),
+    Scroll(bool),
+    Copy,
+    // The button with the ring.
+    Press,
+    Restore,
+    // Here, where the passage is shown.
+    Place,
+    Cancel,
+    // Asks before the chosen one is deleted, and the answer.
+    Forever,
+    Sure,
+    // Undo or redo of a deletion.
+    Travel(bool),
 }
 // Where a passage belongs in a chapter.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,9 +88,17 @@ impl Darling {
             },
         }))
     }
-    // How many words of a writing day went with it.
-    pub fn took(&mut self, day: i64, words: i64) {
+    // How much of a writing day went with it.
+    pub fn took(&mut self, day: i64, words: i64, unit: Unit) {
         self.0["neoflash"]["taken"] = json!({ clock::name(day): words });
+        self.0["neoflash"]["unit"] = unit.key().into();
+    }
+    // The same, for the day that it is given back to.
+    pub fn taken(&self) -> (Vec<(i64, i64)>, Unit) {
+        let known = &self.0["neoflash"];
+        let days = known["taken"].as_object().into_iter().flatten();
+        let days = days.filter_map(|(day, words)| Some((clock::day(day)?, words.as_i64()?)));
+        (days.collect(), Unit::read(&known["unit"]))
     }
     fn words(&self, key: &str) -> Option<&str> {
         self.0[key].as_str()
@@ -173,6 +204,18 @@ pub fn list(book: &Path) -> io::Result<Vec<Darling>> {
 // What is there already is not added again.
 pub fn change(book: &Path, edits: &[Edit], at: Watch<'_>) -> io::Result<Vec<Edit>> {
     let mut all = all(book)?;
+    let undo = make(&mut all, edits);
+    if !undo.is_empty() {
+        let data = serde_json::to_vec_pretty(&all)?;
+        chapters::write(&book.join(LIST), &data, at)?;
+    }
+    Ok(undo)
+}
+// What would undo these changes. Nothing is written.
+pub fn undo(book: &Path, edits: &[Edit]) -> io::Result<Vec<Edit>> {
+    Ok(make(&mut all(book)?, edits))
+}
+fn make(all: &mut Vec<Value>, edits: &[Edit]) -> Vec<Edit> {
     let mut undo = Vec::new();
     for edit in edits {
         let place = |id: &str| all.iter().position(|entry| entry["id"] == id);
@@ -193,12 +236,8 @@ pub fn change(book: &Path, edits: &[Edit], at: Watch<'_>) -> io::Result<Vec<Edit
             }
         }
     }
-    if !undo.is_empty() {
-        let data = serde_json::to_vec_pretty(&all)?;
-        chapters::write(&book.join(LIST), &data, at)?;
-    }
     undo.reverse();
-    Ok(undo)
+    undo
 }
 
 // Only one exact match of the words around it is a certain place. NEO takes the first.

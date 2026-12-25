@@ -7,9 +7,10 @@ use progress::Change;
 
 impl App {
     pub fn darling(&mut self, act: Act) -> Task<Msg> {
-        match act {
-            Act::Move => self.set_aside(),
+        if act != Act::Move {
+            return self.darlings_act(act);
         }
+        self.set_aside();
         self.after_arranging()
     }
     fn set_aside(&mut self) {
@@ -95,7 +96,7 @@ impl App {
             if let (Some((day, gained)), [Edit::Add { darling, .. }]) =
                 (gain.day, &mut step.darlings[..])
             {
-                darling.took(day, -gained);
+                darling.took(day, -gained, self.unit);
             }
         } else {
             self.count_step(step, false);
@@ -144,4 +145,4 @@ impl App {
 }
 #[cfg(test)]
 #[path = "aside_tests.rs"]
-mod tests;
+pub mod tests;

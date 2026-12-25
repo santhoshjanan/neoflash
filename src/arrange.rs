@@ -62,6 +62,9 @@ impl App {
         let Some(step) = self.history.next(back) else {
             return;
         };
+        if step.only_darlings() {
+            return self.travel_darlings(back);
+        }
         // Typing changes one chapter, on the page. All else is written at once.
         if !step.edits.is_empty() || step.chapters.len() > 1 {
             if self.ready_to_arrange() && self.history.can(back) && self.apply_step(&step) {
