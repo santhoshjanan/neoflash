@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Task 56 is built.
+**Status** Written on 24 December 2026, after the writer said "Go ahead with the next set". The writer approved it on the same day, with its seven recommended choices and the new labels: "Approved. Go AFK." Builds 1 and 2 are built as 0.14.0 and 0.15.0. The steps of Build 3 are approved, and Tasks 56 and 57 are built.
 
 **Goal:** A writer can go back to any earlier version of a book, set a passage aside without losing it, and keep notes beside the story.
 
@@ -430,7 +430,7 @@ The [global constraints](#global-constraints) hold, with these.
 
 ## Build 3 · Notes (0.16.0)
 
-**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Task 56 is built.
+**Status** Steps written on 25 December 2026, after the writer said "Write the Notes steps". **Approved** on the same day, with the three recommended choices and the new labels: "Approve, start Task 56". Tasks 56 and 57 are built.
 
 **What the writer gets** View, then Notes, opens a page beside the story for anything worth remembering. The book has one page. With **Chapter notes pages** on in Options, each chapter has one too. Each page keeps its own caret and undo, and notes never count as story words.
 
@@ -529,7 +529,7 @@ The [global constraints](#global-constraints) hold, with these.
 - Move to Darlings, the Outline and the sprint commands are not offered here. A running sprint goes on.
 - The next start opens on the story, unless a draft of notes was recovered.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `notes_never_reach_the_story`: Review Focus 1, with the hash of every chapter, the word count, today and the sprint.
   - `an_interrupted_page_returns_to_notes`: with the caret after a Malayalam word. A draft in `NF1` and `NF2` is still read.
   - `each_page_has_its_own_undo`, `enter_three_times_is_three_paragraphs`.
@@ -537,9 +537,25 @@ The [global constraints](#global-constraints) hold, with these.
   - `an_unsaved_story_keeps_notes_closed`.
   - `a_page_changed_elsewhere_is_taken_or_kept_beside`.
   - `the_menu_offers_only_what_works_in_notes`, `a_text_file_has_no_notes`.
-- [ ] Implement.
-- [ ] Look at it by keys: Alt+V and E, type, undo, Escape, close and open, in Night and Paper, at 780 by 480 and 1050 by 780.
-- [ ] Break three rules on purpose. Run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Look at it by keys: Alt+V and E, type, undo, Escape, close and open, in Night and Paper, at 780 by 480 and 1050 by 780.
+- [x] Break three rules on purpose. Run the checks on both systems, tick, commit.
+
+**Built** on 25 December 2026. View, then Notes (Alt+V, E), opens the book's page. The list and the chapter pages come with Task 58.
+
+- `Msg::Undo` and `Msg::Redo` do in Notes what they do in the story, so there is no `Act::Travel`. `Act::Turn` is there for Task 58 and is only used by tests now. Remove its `expect(dead_code)` then.
+- `App::sheet` is `pen` for reading, and `App::may_write` says whether typing changes the page that is shown. `App::in_notes` handles what is different while notes are shown.
+- Notes opens on the page that was last shown. Task 58 changes this to the page of the chapter being written.
+- New, Open and Bookshelf work from Notes. Notes that cannot be saved are only given up after the same question as in the story, and never for the Bookshelf. Goals, Options and Import are not offered there.
+- The program closes with unsaved notes when the recovery copy holds them, as for a chapter. The next start brings them back.
+- Notes of a book that cannot be found wait on the page of the story. Retry looks for the book again and puts them back.
+- The line below the title says the state, a failure, or the snapshot that was taken. It is one line, so the page does not move while one types. The menu bar hides there as in the story.
+- When another program's version was kept beside the page, that is said until the page is left.
+- F6 goes to Close, and to Retry when something failed. On a page that cannot be read the keys go there at once.
+- Words cut from notes and pasted into the story count as pasted.
+- The message handler now takes its question as `&mut dyn FnMut`. Otherwise it would be in the program twice, which cost 17 KB.
+
+**Checked** 607 tests pass on Windows, with 94.12% of lines, and 597 in Ubuntu. Of 17 rules broken on purpose, 16 were caught at once and one after its test looked in the right place. The program was used by keys on a disposable library, in Night and Paper, at 780 by 480 and 1050 by 780. This included a page that could not be saved, a sudden stop, and a page changed by another program. It is 6,034,944 bytes and uses 28 MB, compared with 5,967,360 bytes and 28 MB for 0.15.0. In Ubuntu only the tests were run, and nothing was tried on macOS. A real Malayalam keyboard still needs a person.
 
 ### Task 58: The list, and a page for each chapter
 

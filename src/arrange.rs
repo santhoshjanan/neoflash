@@ -38,6 +38,9 @@ impl App {
         self.can_travel(false)
     }
     fn can_travel(&self, back: bool) -> bool {
+        if self.screen == Screen::Notes {
+            return self.may_travel_notes(back);
+        }
         if self.front.is_some() && self.ask.is_none() {
             return false;
         }

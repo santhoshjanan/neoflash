@@ -573,6 +573,10 @@ impl Book {
         let order = list(&self.dir).map(|(_, list)| neo::strings(&list["chapterOrder"]));
         order.is_ok_and(|all| all.iter().any(|known| known == id))
     }
+    // Why the whole book can only be read.
+    pub fn closed(&self) -> Option<Reason> {
+        self.closed
+    }
     pub fn may_change(&self) -> bool {
         self.closed.is_none()
     }
@@ -925,7 +929,6 @@ impl Book {
         notes::read(&self.dir, page)
     }
     // Saves a page that held `expected` when it was last read or written here.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the page comes with Task 57"))]
     pub fn keep_notes(&self, page: &Page, html: &str, expected: &str) -> io::Result<Kept> {
         if let Some(reason) = self.closed {
             return Err(io::Error::other(reason.to_string()));

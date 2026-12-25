@@ -1,6 +1,7 @@
 use crate::{
     library::{escape, unescape},
     markup::Chapter,
+    notes::Page,
 };
 use std::{
     fs::{self, File},
@@ -48,6 +49,15 @@ pub enum Draft {
         line: usize,
         column: usize,
     },
+    Notes {
+        copy: PathBuf,
+        folder: String,
+        page: Page,
+        before: String,
+        html: String,
+        line: usize,
+        column: usize,
+    },
 }
 fn numbers(text: &str) -> Option<Vec<usize>> {
     text.split(' ').map(|n| n.parse().ok()).collect()
@@ -67,7 +77,7 @@ fn words(header: &str, text: &str) -> Option<Draft> {
     })
 }
 // A place in the chapter, the length of each part, then the parts.
-fn chapter(header: &str, mut rest: &str) -> Option<Draft> {
+fn page(header: &str, mut rest: &str, notes: bool) -> Option<Draft> {
     let [line, column, ref lengths @ ..] = numbers(header)?[..] else {
         return None;
     };
@@ -80,8 +90,30 @@ fn chapter(header: &str, mut rest: &str) -> Option<Draft> {
     let [copy, folder, id, before, html] = parts[..] else {
         return None;
     };
-    let shown = Chapter::parse(html)?.text();
-    (rest.is_empty() && has_place(&shown, line, column)).then_some(Draft::Chapter {
+    let shown = if notes {
+        Chapter::of_notes(html)?
+    } else {
+        Chapter::parse(html)?
+    };
+    if !rest.is_empty() || !has_place(&shown.text(), line, column) {
+        return None;
+    }
+    if notes {
+        return Some(Draft::Notes {
+            copy: unescape(copy)?,
+            folder: folder.into(),
+            // The book's own page has no chapter to name.
+            page: match id {
+                "" => Page::Book,
+                id => Page::Chapter(id.into()),
+            },
+            before: before.into(),
+            html: html.into(),
+            line,
+            column,
+        });
+    }
+    Some(Draft::Chapter {
         copy: unescape(copy)?,
         folder: folder.into(),
         id: id.into(),
@@ -128,17 +160,22 @@ impl Recovery {
         };
         let (header, text) = data.split_once('\n').ok_or_else(bad)?;
         let draft = if let Some(numbers) = header.strip_prefix("NF2 ") {
-            chapter(numbers, text)
+            page(numbers, text, false)
+        } else if let Some(numbers) = header.strip_prefix("NF3 ") {
+            page(numbers, text, true)
         } else {
             header.strip_prefix("NF1 ").and_then(|n| words(n, text))
         };
         draft.map(Some).ok_or_else(bad)
     }
     pub fn write(&self, draft: &Draft) -> io::Result<()> {
-        self.replace(|file| match draft {
+        let blank = String::new();
+        let (header, copy, parts, line, column) = match draft {
             Draft::Text { text, line, column } => {
-                writeln!(file, "NF1 {line} {column} {}", text.len())?;
-                file.write_all(text.as_bytes())
+                return self.replace(|file| {
+                    writeln!(file, "NF1 {line} {column} {}", text.len())?;
+                    file.write_all(text.as_bytes())
+                });
             }
             Draft::Chapter {
                 copy,
@@ -148,16 +185,32 @@ impl Recovery {
                 html,
                 line,
                 column,
+            } => ("NF2", copy, [folder, id, before, html], line, column),
+            Draft::Notes {
+                copy,
+                folder,
+                page,
+                before,
+                html,
+                line,
+                column,
             } => {
-                let copy = escape(copy);
-                let parts = [&copy, folder, id, before, html];
-                write!(file, "NF2 {line} {column}")?;
-                for part in parts {
-                    write!(file, " {}", part.len())?;
-                }
-                writeln!(file)?;
-                parts.iter().try_for_each(|p| file.write_all(p.as_bytes()))
+                let id = match page {
+                    Page::Book => &blank,
+                    Page::Chapter(id) => id,
+                };
+                ("NF3", copy, [folder, id, before, html], line, column)
             }
+        };
+        let copy = escape(copy);
+        let parts = std::iter::once(&copy).chain(parts);
+        self.replace(|file| {
+            write!(file, "{header} {line} {column}")?;
+            for part in parts.clone() {
+                write!(file, " {}", part.len())?;
+            }
+            writeln!(file)?;
+            parts.clone().try_for_each(|p| file.write_all(p.as_bytes()))
         })
     }
     fn replace(&self, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {

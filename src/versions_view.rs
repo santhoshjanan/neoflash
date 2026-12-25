@@ -122,7 +122,9 @@ impl App {
             let focused = at == Some(i) && self.ask.is_none();
             plain(label, msg, focused, look)
         });
-        let said = self.said.as_ref().map(|said| {
+        // Notes say it below the title, so that the page they are typed on does not move.
+        let said = self.said.as_ref().filter(|_| !self.on_paper());
+        let said = said.map(|said| {
             text(said.clone())
                 .size(14)
                 .color(colours.ink)

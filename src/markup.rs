@@ -470,7 +470,6 @@ impl Chapter {
     }
     // The same for a page of notes. There NEO can leave words outside any paragraph, and
     // they are the writer's like all others.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the page comes with Task 57"))]
     pub fn of_notes(html: &str) -> Option<Self> {
         Self::read(html, true)
     }

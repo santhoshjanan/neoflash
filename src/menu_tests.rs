@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    App, Ask, Msg, Screen,
+    App, Ask, Msg,
     shelf::tests::{Desk, imported, open, press, read},
     typography::{ENGLISH, INDIC, SIZES},
 };
@@ -75,7 +75,7 @@ fn seen(app: &App) -> String {
             app.editor.text(),
             app.editor.chapter().map(|chapter| chapter.html()),
             app.editor.content.selection(),
-            app.screen == Screen::Shelf,
+            app.screen,
             app.ask.is_some(),
             app.dirty,
             // A command that is refused says so.
@@ -130,6 +130,7 @@ fn every_menu_command_works_or_is_absent() {
         [
             "Snapshots…",
             "Darlings",
+            "Notes",
             "Chapters",
             "Keep chapters open",
             "Page: Paper",

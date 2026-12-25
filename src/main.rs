@@ -22,6 +22,7 @@ mod menu_bar;
 mod native_menu;
 mod neo;
 mod notes;
+mod notes_page;
 mod options;
 mod outline;
 mod outline_view;
@@ -103,9 +104,10 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
         })
         .centered()
         .subscription(|app: &App| {
-            let blur = iced::event::listen_with(|event, _, _| {
-                matches!(event, iced::Event::Window(window::Event::Unfocused))
-                    .then_some(Msg::Unfocused)
+            let blur = iced::event::listen_with(|event, _, _| match event {
+                iced::Event::Window(window::Event::Unfocused) => Some(Msg::Unfocused),
+                iced::Event::Window(window::Event::Focused) => Some(Msg::Refocused),
+                _ => None,
             });
             let closing = window::close_requests().map(|_| Msg::Close);
             let opened = window::open_events().map(Msg::Opened);
@@ -213,6 +215,8 @@ enum Msg {
     Versions(versions::Act),
     // Passages set aside in Darlings.
     Darling(darlings::Act),
+    // The notes beside the story.
+    Notes(notes_page::Act),
     // Paper or Night.
     Night(bool),
     // Shows the chapter list and goes to it.
@@ -229,6 +233,8 @@ enum Msg {
     Reveal,
     // Another window has the keyboard now.
     Unfocused,
+    // This window has the keyboard again.
+    Refocused,
     Key(keyboard::Key, keyboard::Modifiers, bool),
 }
 struct App {
@@ -294,6 +300,8 @@ struct App {
     past: Option<versions::Past>,
     // What was set aside, while it is looked at.
     aside: Option<darlings_page::Page>,
+    // The notes of a book, with the page of them that was last shown.
+    notes: Option<notes_page::Desk>,
     // The title page, while it is shown in place of a chapter.
     front: Option<Front>,
     dirty: bool,
@@ -376,6 +384,7 @@ impl Default for App {
             naming: None,
             past: None,
             aside: None,
+            notes: None,
             front: None,
             dirty: false,
             store: None,
@@ -460,7 +469,7 @@ impl App {
     // Whether the controls around the page are out of sight.
     pub fn quiet(&self) -> bool {
         self.hushed
-            && self.screen == Screen::Page
+            && self.on_paper()
             && self.ask.is_none()
             && self.focus.is_none()
             && self.bar.is_none()
@@ -521,10 +530,11 @@ impl App {
         }
         app.load_list(dir);
         app.prefs = theme::read(dir);
+        app.settings_dir = Some(dir.to_owned());
         if let Some(draft) = store.read()? {
             // A blank page of a book that is gone holds nothing to bring back.
             app.dirty = app.recover(draft) && !app.is_blank();
-            if app.dirty {
+            if app.dirty || app.notes_unsaved() {
                 app.notice = Some("Recovered draft");
             } else {
                 // The words are in the book. A copy that stays is checked again next time.
@@ -534,9 +544,8 @@ impl App {
                 app.editor = Editor::default();
             }
         }
-        app.settings_dir = Some(dir.to_owned());
         app.store = Some(store);
-        if !app.dirty {
+        if !app.dirty && !app.notes_unsaved() {
             app.enter_shelf();
             app.return_to_last();
         }
@@ -616,6 +625,10 @@ impl App {
             self.clear_checkpoint();
             return Task::none();
         }
+        self.save_soon()
+    }
+    // After a pause in the typing, and at the latest after ten seconds of it.
+    fn save_soon(&mut self) -> Task<Msg> {
         if self.store.is_none() {
             return Task::none();
         }
@@ -639,6 +652,9 @@ impl App {
         self.save_title();
         self.save_front();
         self.keep_line();
+        if self.notes_unsaved() {
+            return self.flush_notes();
+        }
         if !self.dirty {
             return true;
         }
@@ -731,7 +747,11 @@ impl App {
         let task = self.update_with_confirmation(msg, Self::confirm_discard);
         Task::batch([task, self.quiet_soon(), self.sync_menu()])
     }
-    fn update_with_confirmation(&mut self, msg: Msg, confirm: impl FnMut() -> bool) -> Task<Msg> {
+    fn update_with_confirmation(
+        &mut self,
+        msg: Msg,
+        mut confirm: impl FnMut() -> bool,
+    ) -> Task<Msg> {
         // The place is kept before and after anything that may leave it. Typing
         // and pointer movement wait for the next of those.
         let keeps = !matches!(
@@ -754,13 +774,14 @@ impl App {
                 | Msg::Bar(_)
                 | Msg::ChartDay(_)
                 | Msg::Unsaid
+                | Msg::Refocused
         );
         if keeps {
             self.remember();
         }
-        let task = self.handle(msg, confirm);
+        let task = self.handle(msg, &mut confirm);
         // A question or the Bookshelf ends the quiet until there is typing again.
-        if self.ask.is_some() || self.screen != Screen::Page {
+        if self.ask.is_some() || !self.on_paper() {
             self.stir();
         }
         if keeps {
@@ -768,11 +789,16 @@ impl App {
         }
         task
     }
-    fn handle(&mut self, msg: Msg, mut confirm: impl FnMut() -> bool) -> Task<Msg> {
+    fn handle(&mut self, msg: Msg, confirm: &mut dyn FnMut() -> bool) -> Task<Msg> {
         if matches!(msg, Msg::Close) && self.copying.is_some() {
             self.closing = true;
             self.cancel_import();
             return Task::none();
+        }
+        if self.screen == Screen::Notes
+            && let Some(done) = self.in_notes(&msg, confirm)
+        {
+            return done;
         }
         let waits = match &msg {
             Msg::Edit(action) => !matches!(action, text_editor::Action::Scroll { .. }),
@@ -781,7 +807,7 @@ impl App {
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
-            Msg::Bar(_) | Msg::Unsaid => false,
+            Msg::Bar(_) | Msg::Unsaid | Msg::Refocused => false,
             _ => true,
         };
         if matches!(msg, Msg::Title(_)) {
@@ -1016,6 +1042,8 @@ impl App {
             Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Versions(act) => return self.versions(act),
             Msg::Darling(act) => return self.darling(act),
+            Msg::Notes(act) => return self.notes_act(act),
+            Msg::Refocused => return Task::none(),
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,
@@ -1159,7 +1187,62 @@ impl App {
             Screen::Page => self.page_view(),
             Screen::Versions => self.versions_view(),
             Screen::Darlings => self.darlings_view(),
+            Screen::Notes => self.notes_view(),
         }))
+    }
+    // The words of a page, to type on.
+    fn written<'a>(&'a self, page: &'a Editor, hint: &'static str) -> Element<'a, Msg> {
+        text_editor(&page.content)
+            .id("draft")
+            .on_action(Msg::Edit)
+            .key_binding(binding)
+            .height(Fill)
+            .font(Font::with_name(self.font))
+            .size(f32::from(self.size))
+            .line_height(typography::line_height(self.size, self.indic_size))
+            .padding(0)
+            .placeholder(hint)
+            .style(draft_style)
+            .highlight_with::<typography::Page>(
+                typography::Look {
+                    english: self.font,
+                    size: self.size,
+                    indic: self.indic,
+                    indic_size: self.indic_size,
+                    styles: page.styles.clone(),
+                    page: self.pages,
+                },
+                typography::format,
+            )
+            .into()
+    }
+    // The paper on the desk. In a book there is something beside it.
+    fn paper<'a>(&self, sheet: Element<'a, Msg>, in_book: bool) -> Element<'a, Msg> {
+        let colours = self.paint();
+        let paper = container(sheet)
+            .width(Fill)
+            .max_width(810)
+            .padding(if in_book { [36, 40] } else { [54, 64] })
+            .style(move |_| container::Style {
+                background: Some(colours.page.into()),
+                border: iced::border::color(colours.rule).width(1).rounded(4),
+                ..Default::default()
+            });
+        container(paper)
+            .padding(if in_book { [12, 14] } else { [12, 30] })
+            .center_x(Fill)
+            .height(Fill)
+            .style(move |_| container::background(colours.desk))
+            .into()
+    }
+    // The room of a menu bar that is hidden, so that nothing moves.
+    fn strip(&self) -> Element<'_, Msg> {
+        let desk = self.paint().desk;
+        let height = if self.quiet() { self.menu_height } else { 0. };
+        container(space().height(height))
+            .width(Fill)
+            .style(move |_| container::background(desk))
+            .into()
     }
     fn page_view(&self) -> Element<'_, Msg> {
         let name = self.page_name();
@@ -1203,42 +1286,14 @@ impl App {
                     style
                 })
         };
-        let draft = text_editor(&self.editor.content)
-            .id("draft")
-            .on_action(Msg::Edit)
-            .key_binding(binding)
-            .height(Fill)
-            .font(Font::with_name(self.font))
-            .size(f32::from(self.size))
-            .line_height(typography::line_height(self.size, self.indic_size))
-            .padding(0)
-            .placeholder(if writing { "Begin writing…" } else { "" })
-            .style(draft_style)
-            .highlight_with::<typography::Page>(
-                typography::Look {
-                    english: self.font,
-                    size: self.size,
-                    indic: self.indic,
-                    indic_size: self.indic_size,
-                    styles: self.editor.styles.clone(),
-                    page: self.pages,
-                },
-                typography::format,
-            );
+        let hint = if writing { "Begin writing…" } else { "" };
+        let draft = self.written(&self.editor, hint);
         // The chapter list needs its width from the margins in a small window.
         let sheet: Element<'_, Msg> = match &self.front {
             Some(front) => self.front_view(front),
             None => column![self.heading(), draft].into(),
         };
-        let paper = container(sheet)
-            .width(Fill)
-            .max_width(810)
-            .padding(if in_book { [36, 40] } else { [54, 64] })
-            .style(move |_| container::Style {
-                background: Some(colours.page.into()),
-                border: iced::border::color(colours.rule).width(1).rounded(4),
-                ..Default::default()
-            });
+        let desk = self.paper(sheet, in_book);
         let words = self.words();
         let said = !in_book && self.said.is_some();
         let counter = in_book.then(|| {
@@ -1286,11 +1341,6 @@ impl App {
             .spacing(12)
             .align_y(iced::Center)
             .padding([6, 24]);
-        let desk = container(paper)
-            .padding(if in_book { [12, 14] } else { [12, 30] })
-            .center_x(Fill)
-            .height(Fill)
-            .style(move |_| container::background(colours.desk));
         // Hidden controls leave their room empty, so nothing moves.
         let list = self.list_shown().then(|| {
             if quiet {
@@ -1304,9 +1354,6 @@ impl App {
             }
         });
         let list = list.flatten();
-        let strip = container(space().height(if quiet { self.menu_height } else { 0. }))
-            .width(Fill)
-            .style(move |_| container::background(colours.desk));
         let (beside, over) = if self.prefs.pinned {
             (list, None)
         } else {
@@ -1321,7 +1368,7 @@ impl App {
             None => space().into(),
         };
         column![
-            strip,
+            self.strip(),
             stack![row![beside, desk], edge].height(Fill),
             container(bottom).style(move |_| container::background(colours.bar))
         ]

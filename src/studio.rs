@@ -67,8 +67,19 @@ pub struct Lost {
     folder: String,
     id: String,
     before: String,
+    // Set when it is a page of notes and no chapter.
+    page: Option<notes::Page>,
 }
 impl Lost {
+    pub fn notes(dir: PathBuf, folder: String, page: notes::Page, before: String) -> Self {
+        Self {
+            dir,
+            folder,
+            id: page.file(),
+            before,
+            page: Some(page),
+        }
+    }
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -100,7 +111,7 @@ impl App {
         open.book.count_without(&open.current, unit) + page
     }
     // A book, counted as the writer wants.
-    fn open_folder(&self, dir: &Path, folder: &str) -> io::Result<Book> {
+    pub fn open_folder(&self, dir: &Path, folder: &str) -> io::Result<Book> {
         let mut book = Book::open(dir, folder)?;
         let own = self.own_home.as_ref().map(|home| home.join(own::FOLDER));
         if own.is_some_and(|own| own == dir) {
@@ -127,6 +138,19 @@ impl App {
         let place = self.editor.content.cursor().position;
         let (line, column) = (place.line, place.column);
         let chapter = self.editor.chapter().map(Chapter::html);
+        if let (None, Some(lost), Some(html)) = (&self.book, &self.lost, &chapter)
+            && let Some(page) = &lost.page
+        {
+            return Draft::Notes {
+                copy: lost.dir.clone(),
+                folder: lost.folder.clone(),
+                page: page.clone(),
+                before: lost.before.clone(),
+                html: html.clone(),
+                line,
+                column,
+            };
+        }
         let origin = match (&self.book, &self.lost) {
             (Some(open), _) => Some((&open.dir, &open.folder, &open.current, &open.saved)),
             (None, Some(lost)) => Some((&lost.dir, &lost.folder, &lost.id, &lost.before)),
@@ -327,6 +351,9 @@ impl App {
     }
     // Puts an unsaved chapter back on the page. False when its book already has it.
     pub fn recover(&mut self, draft: Draft) -> bool {
+        if matches!(draft, Draft::Notes { .. }) {
+            return self.recover_notes(draft);
+        }
         let Draft::Chapter {
             copy: dir,
             folder,
@@ -379,6 +406,7 @@ impl App {
                     folder,
                     id,
                     before,
+                    page: None,
                 });
             }
         }
@@ -395,7 +423,7 @@ impl App {
         let draft = self.draft();
         self.dirty = self.recover(draft);
         self.count(Change::Typed);
-        if !self.dirty {
+        if !self.dirty && !self.notes_unsaved() {
             self.clear_checkpoint();
         }
     }
@@ -770,7 +798,7 @@ impl App {
         })
     }
 }
-fn at(mut editor: Editor, line: usize, column: usize) -> Editor {
+pub fn at(mut editor: Editor, line: usize, column: usize) -> Editor {
     let mut cursor = editor.content.cursor();
     cursor.position = text_editor::Position { line, column };
     editor.content.move_to(cursor);

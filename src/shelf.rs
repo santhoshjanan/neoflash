@@ -41,6 +41,7 @@ pub enum Screen {
     Versions,
     // What was set aside from it.
     Darlings,
+    Notes,
 }
 // A question that waits in front of the current screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -657,6 +658,9 @@ impl App {
         if self.screen == Screen::Darlings {
             return self.darling_choices();
         }
+        if self.screen == Screen::Notes {
+            return self.notes_choices();
+        }
         if self.screen == Screen::Shelf {
             add("Open…", Msg::Open);
             if self.settings_dir.is_some() {
@@ -745,6 +749,9 @@ impl App {
             return done;
         }
         if let Some(done) = self.darlings_key(&key, modifiers, repeat) {
+            return done;
+        }
+        if let Some(done) = self.notes_key(&key, modifiers, repeat) {
             return done;
         }
         if key == Key::Character(",".into())
@@ -951,7 +958,7 @@ impl App {
         })
     }
     pub fn typing(&self) -> bool {
-        self.screen == Screen::Page
+        self.on_paper()
             && self.focus.is_none()
             && self.ask.is_none()
             && self.opened().is_none()
@@ -979,7 +986,7 @@ impl App {
             iced::Subscription::none()
         };
         let edge = self.drag.as_ref().is_some_and(|d| d.moving && d.edge != 0);
-        let drawn = if self.reveal > 0 && self.screen == Screen::Page {
+        let drawn = if self.reveal > 0 && self.on_paper() {
             window::frames().map(|_| Msg::Reveal)
         } else {
             iced::Subscription::none()
@@ -1008,10 +1015,10 @@ impl App {
                 }) => Some(Msg::Key(key, modifiers, false)),
                 _ => None,
             })
-        } else if self.screen == Screen::Page
+        } else if self.on_paper()
             && self.ask.is_none()
             && self.focus.is_none()
-            && self.front.is_none()
+            && (self.front.is_none() || self.screen == Screen::Notes)
         {
             event::listen_with(|event, _, _| match event {
                 Keyboard(KeyPressed {
@@ -1297,7 +1304,9 @@ impl App {
         let line = |s: String| text(s).size(15).wrapping(Wrapping::WordOrGlyph);
         // A question over the page takes the page's colours.
         let look = match self.screen {
-            Screen::Page | Screen::Versions | Screen::Darlings => Look::of(self.paint()),
+            Screen::Page | Screen::Versions | Screen::Darlings | Screen::Notes => {
+                Look::of(self.paint())
+            }
             Screen::Shelf => Look::SHELF,
         };
         let progress = self.goals_title();

@@ -8,12 +8,10 @@ use std::{fs, io, path::Path};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Page {
-    #[cfg_attr(not(test), expect(dead_code, reason = "the page comes with Task 57"))]
     Book,
     // By the chapter's ID.
     Chapter(String),
 }
-#[cfg_attr(not(test), expect(dead_code, reason = "the page comes with Task 57"))]
 #[derive(Debug, PartialEq, Eq)]
 pub enum Kept {
     Done,
@@ -88,7 +86,6 @@ fn keep_beside(book: &Path, page: &Page, html: &str, at: Watch<'_>) -> io::Resul
 }
 // `expected` is what the page held when it was last read or written here. If another
 // program wrote it since, its version is safe beside the page before the page changes.
-#[cfg_attr(not(test), expect(dead_code, reason = "the page comes with Task 57"))]
 pub fn write(
     book: &Path,
     page: &Page,

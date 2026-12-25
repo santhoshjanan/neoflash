@@ -114,13 +114,42 @@ fn a_cut_or_changed_chapter_draft_is_refused_and_kept() {
     wrong.push(change("NF2 1 3", "NF2 1 4"));
     wrong.push(change("NF2 1 3", "NF2 9 0"));
     wrong.push(change("NF2 1 3", "NF2 1 3 7"));
-    wrong.push(change("NF2 1 3", "NF3 1 3"));
+    wrong.push(change("NF2 1 3", "NF4 1 3"));
     wrong.push(change("<i>", "<p>"));
     wrong.push(change("0025", "00zz"));
     for bytes in wrong {
         fs::write(&store.path, &bytes).unwrap();
         assert!(store.read().is_err(), "{}", String::from_utf8_lossy(&bytes));
         assert_eq!(fs::read(&store.path).unwrap(), bytes);
+    }
+}
+#[test]
+fn a_draft_of_notes_returns_exactly_and_a_cut_one_is_refused() {
+    let dir = tempdir().unwrap();
+    let store = Recovery::acquire(dir.path()).unwrap();
+    // NEO can leave words outside any paragraph, and the caret may be in them.
+    for (page, html) in [
+        (Page::Book, "മഴ Appu<p>Tide</p>"),
+        (Page::Chapter("ch-1".into()), "<p>മഴ</p>"),
+        (Page::Book, "മഴ"),
+    ] {
+        let draft = Draft::Notes {
+            copy: dir.path().join("100% പുസ്തകം"),
+            folder: "book-മഴ".into(),
+            page,
+            before: "Old\r\n".into(),
+            html: html.into(),
+            line: 0,
+            column: 6,
+        };
+        store.write(&draft).unwrap();
+        assert_eq!(store.read().unwrap(), Some(draft));
+    }
+    let whole = fs::read(&store.path).unwrap();
+    assert!(whole.starts_with(b"NF3 0 6 "));
+    for end in 0..whole.len() {
+        fs::write(&store.path, &whole[..end]).unwrap();
+        assert!(store.read().is_err());
     }
 }
 #[test]

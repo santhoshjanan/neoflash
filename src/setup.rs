@@ -37,7 +37,8 @@ impl App {
     // Asks once, when NeoFlash opens for the first time. A recovered draft comes
     // first, and so does a folder that is not a NeoFlash library.
     pub fn welcome(&mut self) {
-        let (Some(home), Some(_), false) = (&self.own_home, &self.store, self.dirty) else {
+        let unsaved = self.dirty || self.notes_unsaved();
+        let (Some(home), Some(_), false) = (&self.own_home, &self.store, unsaved) else {
             return;
         };
         let dir = home.join(own::FOLDER);

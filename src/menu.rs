@@ -142,10 +142,12 @@ impl App {
     // Only what can be done now is listed.
     pub fn items(&self, menu: Menu) -> Vec<Item> {
         let mut all = Vec::new();
-        let page = self.screen == Screen::Page;
-        let writing = page && self.writing();
-        let front = page && self.front.is_some();
-        let selected = page && !front && self.editor.content.selection().is_some();
+        let page = self.on_paper();
+        // What belongs to the story is left out there.
+        let notes = self.screen == Screen::Notes;
+        let writing = page && self.may_write();
+        let front = page && !notes && self.front.is_some();
+        let selected = page && !front && self.sheet().content.selection().is_some();
         // An earlier version is only looked at, and so is a Darling.
         if matches!(self.screen, Screen::Versions | Screen::Darlings) && self.ask.is_none() {
             match menu {
@@ -191,7 +193,7 @@ impl App {
                     };
                     all.push(item(label, "Ctrl+S", Msg::Save));
                 }
-                if writing && (self.book.is_none() || self.failed.is_some()) {
+                if writing && !notes && (self.book.is_none() || self.failed.is_some()) {
                     all.push(item("Save &as…", "Ctrl+Shift+S", Msg::SaveAs));
                 }
                 if page {
@@ -199,10 +201,10 @@ impl App {
                 } else if self.settings_dir.is_some() {
                     all.push(item("&Import…", "", Msg::Import));
                 }
-                if self.own_home.is_some() || page && self.book.is_some() {
+                if !notes && (self.own_home.is_some() || page && self.book.is_some()) {
                     all.push(item("&Goals…", "Ctrl+,", Msg::Goals));
                 }
-                if self.own_home.is_some() {
+                if !notes && self.own_home.is_some() {
                     all.push(item("O&ptions…", "", Msg::Options));
                 }
                 all.push(item("E&xit", "Alt+F4", Msg::Close));
@@ -223,11 +225,11 @@ impl App {
                 if writing {
                     all.push(item("&Paste", "Ctrl+V", Msg::Paste));
                 }
-                if writing && selected && self.book.is_some() {
+                if writing && selected && !notes && self.book.is_some() {
                     let msg = Msg::Darling(darlings::Act::Move);
                     all.push(item("Move to &Darlings", "Ctrl+Shift+D", msg));
                 }
-                if !front && !self.editor.content.is_empty() {
+                if !front && !self.sheet().content.is_empty() {
                     all.push(item("Select &all", "Ctrl+A", Msg::SelectAll));
                 }
             }
@@ -245,9 +247,10 @@ impl App {
                 if self.may_front() {
                     all.push(item("&Title page", "", Msg::TitlePage));
                 }
-                if self.book.is_some() {
+                if !notes && self.book.is_some() {
                     all.push(item("&Snapshots…", "", Msg::Versions(versions::Act::Open)));
                     all.push(item("&Darlings", "", Msg::Darling(darlings::Act::Open)));
+                    all.push(item("Not&es", "", Msg::Notes(notes_page::Act::Open)));
                     all.push(item("&Chapters", "F6", Msg::Chapters));
                     let mut keep = item("Keep chapters &open", "", Msg::KeepChapters);
                     keep.checked = Some(self.prefs.pinned);
@@ -278,7 +281,7 @@ impl App {
         !self.composing
             && self.field().is_none()
             && self.naming.is_none()
-            && (self.screen != Screen::Page || self.ask.is_some() || self.typing())
+            && (!self.on_paper() || self.ask.is_some() || self.typing())
     }
     // A menu with nothing to offer is left out.
     pub fn menu_model(&self) -> Model {
@@ -347,21 +350,23 @@ impl App {
     pub fn edit_command(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::SelectAll => self.update(Msg::Edit(Action::SelectAll)),
-            Msg::Copy => match self.editor.content.selection() {
+            Msg::Copy => match self.sheet().content.selection() {
                 Some(words) => Task::batch([clipboard::write(words), self.settle()]),
                 None => self.settle(),
             },
             Msg::Cut => {
-                let Some(words) = self.editor.content.selection() else {
+                let Some(words) = self.sheet().content.selection() else {
                     return self.settle();
                 };
                 let had = self.standing();
                 let task = self.update(Msg::Edit(Action::Edit(Edit::Delete)));
                 // Words that could not be taken out are not copied.
-                if self.refused.is_some() || !self.writing() {
+                if self.refused.is_some() || !self.may_write() {
                     return Task::batch([task, self.settle()]);
                 }
-                self.note_cut(&words, had);
+                if self.screen != Screen::Notes {
+                    self.note_cut(&words, had);
+                }
                 Task::batch([task, clipboard::write(words), self.settle()])
             }
             Msg::Paste => Task::batch([clipboard::read().map(Msg::Pasted), self.settle()]),

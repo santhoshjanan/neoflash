@@ -165,8 +165,8 @@ impl App {
     pub fn reveal_caret(&mut self) {
         self.reveal = self.reveal.saturating_sub(1);
         if self.reveal == 0 {
-            let cursor = self.editor.content.cursor();
-            nudge(cursor, |cursor| self.editor.content.move_to(cursor));
+            let page = &mut self.pen().content;
+            nudge(page.cursor(), |cursor| page.move_to(cursor));
         }
     }
     pub fn stored(&self, wanted: impl Fn(&Spot) -> bool) -> Option<Spot> {
