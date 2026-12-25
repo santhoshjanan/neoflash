@@ -799,3 +799,19 @@ The writer removed the `NeoFlash` books folder to see setup again. NeoFlash open
 **In the built program** With a blank draft of a removed book, setup came first. With a draft of words, Save As belonged to NeoFlash. Saving in Documents, which Windows protects here, showed Windows' message in front of Save As, and nothing was written. After OK another folder could be chosen, the words were saved, setup followed, and NeoFlash closed.
 
 **Known limits** In a protected folder, Windows' own message says only "File not found. Check the file name and try again." On Linux the owner is not set, and this was not tried there.
+
+## Icon · 24 December 2026
+
+NeoFlash had no icon of its own. The writer asked for one inspired by NEO's nautilus but grander, such as a galaxy in the shape of the shell.
+
+**Design** A shell that grows three times wider with each turn, made of light: a burning gold core, then rose, violet and blue, with chambers of star dust. The last chamber is open, and its wall goes off into stars. NEO's icon is a gold line drawing of a cut shell on dark green. Nothing of it was copied. `tools/make-icon.py` draws ours from mathematics alone.
+
+**Sizes** 256, 64, 48, 40, 32, 24, 20 and 16 pixels are each drawn on their own. The small ones have fewer chambers, heavier walls and no loose stars.
+
+**In the program** `build.rs` writes the icon as a Windows resource and hands it to the linker, so no library was added. The window takes its two icons from the program file, in the sizes for its display. On Linux the window is given 64 pixels.
+
+**Build** `neoflash.exe` is 5,544,960 bytes, 153,600 more than before. Nearly all of that is the 256-pixel picture. SHA-256 `3BD7193CADF5BC497586E6D418FABD40BCAD71B50FB80B1F9E651269DF5097B1`. It is still 0.13.0, and replaces the one above.
+
+**Checks** On Windows 435 tests pass, with 93.22% of lines. In Ubuntu 425 pass. Windows took every size from the built program, and the title bar showed the icon.
+
+**Known limits** The taskbar and Alt+Tab were not looked at. On Linux the icon was not looked at either, and Wayland takes it only from an installed desktop file, which NeoFlash does not have yet. macOS has no icon.

@@ -1,5 +1,7 @@
 # NeoFlash
 
+<img src="assets/icon.png" width="128" alt="The NeoFlash icon: a galaxy in the shape of a nautilus shell">
+
 [Delivery process](docs/superpowers/README.md) · [Desktop design](docs/superpowers/specs/2026-12-23-neoflash-design.md) · [Implementation plan](docs/superpowers/plans/2026-12-23-neoflash.md) · [Terminology](docs/terminology.md)
 
 A native Windows writing prototype for English and Malayalam. Rust, Iced 0.14, cosmic-text and the tiny-skia software renderer. No embedded browser.

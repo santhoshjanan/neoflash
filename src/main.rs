@@ -8,6 +8,7 @@ mod dialog;
 mod document;
 mod editor;
 mod history;
+mod icon;
 mod import;
 mod library;
 mod marks;
@@ -87,6 +88,7 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
             size: iced::Size::new(1050., 780.),
             min_size: Some(iced::Size::new(780., 480.)),
             exit_on_close_request: false,
+            icon: icon::pixels(),
             ..Default::default()
         })
         .centered()
@@ -910,7 +912,11 @@ impl App {
             Msg::Opened(id) => {
                 self.window = Some(id);
                 self.shown_menu = None;
-                let own = window::run(id, dialog::own).discard();
+                let own = window::run(id, |window| {
+                    dialog::own(window);
+                    icon::show(window);
+                })
+                .discard();
                 return Task::batch([own, self.settle()]);
             }
             Msg::Chosen(ref id) => return self.choose(id, confirm),
