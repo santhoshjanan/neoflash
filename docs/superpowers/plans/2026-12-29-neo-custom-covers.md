@@ -126,10 +126,12 @@ All three, and `set_cover`, change `book.json` through one private `change_meta`
 - **Remove cover art** asks: “Deletes the image from the book folder. Your own file is not touched.” with **Remove cover art** and **Cancel**, Cancel first in focus.
 - A failure says “Cover not changed.” and the reason, and the focus returns to the book after success.
 
-- [ ] Write the failing tests: `a_book_offers_its_cover_choices` (none, shown, hidden; reading-only and bound offer nothing; a text file keeps New cover), `choosing_a_picture_shows_it_after_restart`, `a_cancelled_or_refused_choice_changes_nothing`, `new_cover_hides_and_show_brings_back`, `removing_asks_first`. Update the older tests that list the actions.
-- [ ] Run them. Expected: fail.
-- [ ] Build it, update README, and run all tests. Expected: pass.
-- [ ] `./check.ps1`. Commit: `Set and remove a book's cover picture`.
+- [x] Write the failing tests: `a_book_offers_its_cover_choices` (none, shown, hidden; reading-only and bound offer nothing; a text file keeps New cover), `choosing_a_picture_shows_it_after_restart`, `a_cancelled_or_refused_choice_changes_nothing`, `new_cover_hides_and_show_brings_back`, `removing_asks_first`. Update the older tests that list the actions.
+- [x] Run them. Expected: fail.
+- [x] Build it, update README, and run all tests. Expected: pass.
+- [x] `./check.ps1`. Commit: `Set and remove a book's cover picture`.
+
+**Built on 29 December 2026.** On Windows 805 tests passed, 9 ignored; Ubuntu passed 792. In the program, by keys and with a made-up picture: set, New cover, Show your cover art, Cancel and Remove worked, the copy left the book folder and the writer's file stayed. The program is 894,464 bytes over 0.19.0, close to the 900 KB limit.
 
 ### Task 87: Accept and record 0.20.0
 
