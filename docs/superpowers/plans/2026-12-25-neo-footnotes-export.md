@@ -503,15 +503,19 @@ One addition to the rules: a heading or title-page line that is mostly in Malaya
 - The paper is Letter where the computer's region uses it, and A4 elsewhere and when it is unknown.
 - A cover is not part of a Word file, as in NEO.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `properties_are_in_the_order_word_wants`: compare whole runs and paragraphs as text.
   - `footnotes_are_words_own`: the numbers 1 to n, the two separators, and no footnote part in a book without any.
   - `bold_malayalam_is_bold`, `each_script_has_its_font`.
   - `a_chapter_starts_a_page`, also the only one, which has no heading.
   - `a_box_is_one_box`: three LitRPG lines, with their spaces.
-- [ ] Implement.
-- [ ] Extend `tools/check-export.py` for `.docx`. Then let Word, which is on this computer, open the file without showing it, count paragraphs and footnotes, read the styles, and close without saving. Use an own Word process and end only that one.
-- [ ] Break three rules on purpose, run the checks, tick, commit.
+- [x] Implement.
+- [x] Extend `tools/check-export.py` for `.docx`. Then let Word, which is on this computer, open the file without showing it, count paragraphs and footnotes, read the styles, and close without saving. Use an own Word process and end only that one.
+- [x] Break three rules on purpose, run the checks, tick, commit.
+
+Done on 29 December 2026. `src/word.rs` is built and `check-export.py` reads Word files; no command calls the writer until Task 73, so the program is unchanged at 7,675,904 bytes. Checks passed on Windows (891 tests, 94.70% of lines) and Ubuntu (878). The made-up bilingual book, with bold and italic Malayalam, made a file of 15,054 bytes. `check-export.py` found the same 79 words and 3 footnotes as the chapter files, and saw a changed word and a footnote mark that leads nowhere in a damaged copy. Word on this computer opened the file read-only without showing it: 39 paragraphs, 3 footnotes, the named styles, A4 paper, and the Malayalam in Rachana, bold and italic where marked. Its 9 pages were saved as a PDF and looked at. Three broken rules were each caught: the bold of Malayalam, the footnote part of a book without footnotes, and the one box.
+
+The contents list, the spacing of a box and the XML escaping moved from `epub.rs` to `manuscript.rs`, which both writers use. A Word file names its fonts and does not carry them, so a computer without Rachana shows Malayalam in another font. On macOS and Linux the paper is read from `LC_ALL`, `LC_PAPER` or `LANG`, and is A4 without them; this is not tried on macOS. Word’s `Quit` failed from PowerShell without `[ref]`, and the hidden Word that the check had started was ended by its process id.
 
 ### Task 73: Export from the File menu
 
