@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The writer starts each task.
 
-**Status** Written on 29 December 2026. **Waits for the writer's approval.**
+**Status** Written and approved on 29 December 2026. Task 80 is built. Tasks 81–83 are not started.
 
 **Goal:** Every book on the Bookshelf has its own offline picture, in one of eight styles of our own, and can be given a new one.
 
@@ -54,16 +54,21 @@ pub fn paint(seed: &str, width: u32, height: u32) -> Vec<u8>;    // opaque RGBA,
 - `brush.rs`: the random steps (mulberry32 seeded by FNV-1a 32 of the seed's UTF-8 bytes), `hsl`, and soft-edged drawing on a 208 × 300 design surface scaled to the asked size: vertical gradient, radial glow, disc, line, filled polygon, ring, grain.
 - `styles.rs`: one function for each style, taking the brush and the random steps, after the sketch.
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `the_seed_hash_is_fnv1a`: `style("") == Style::Hills` and `style("a") == Style::Lamp`.
   - `a_seed_always_paints_the_same_picture`: two calls with `"book-rain"` are equal; `"book-rain2"` differs.
   - `every_style_is_met_and_paints`: seeds `book-0` to `book-199` meet all eight styles; for one seed of each, the length is right at (142, 204), (284, 408) and (1, 1), every fourth byte is 255, and the pixels are not all one colour.
   - `a_bigger_picture_is_the_same_picture`: for one seed of each style, (284, 408) averaged in 2 × 2 blocks differs from (142, 204) by less than 16 of 255 on average.
-- [ ] Run `cargo test --locked covers`. Expected: it fails because `covers` does not exist.
-- [ ] Write `brush.rs`, `styles.rs` and `covers.rs`. Run the tests again. Expected: pass.
-- [ ] Add an ignored test `write_cover_sheet` that saves 24 pictures as one PPM file under `target/`, look at it beside the sketch, and repair what does not match.
-- [ ] Add an ignored test `a_hundred_covers_paint_in_time` (release): 100 calls at (142, 204) take under 1 second. Run it and record the time.
-- [ ] `./check.ps1`. Commit: `Paint covers of our own`.
+- [x] Run `cargo test --locked covers`. Expected: it fails because `covers` does not exist.
+- [x] Write `brush.rs`, `styles.rs` and `covers.rs`. Run the tests again. Expected: pass.
+- [x] Add an ignored test `write_cover_sheet` that saves 24 pictures as one PPM file under `target/`, look at it beside the sketch, and repair what does not match.
+- [x] Add an ignored test `a_hundred_covers_paint_in_time` (release): 100 calls at (142, 204) take under 1 second. Run it and record the time.
+- [x] `./check.ps1`. Commit: `Paint covers of our own`.
+
+**Built on 29 December 2026.** 100 covers painted in 63 ms. On Windows 766 tests passed, 9 ignored, with every line of the three new files covered; Ubuntu passed 753. Twenty-four pictures were compared with the sketch by eye.
+
+- Ruling: until Task 81 nothing on screen paints, so `mod covers` is allowed to be unused. Task 81 removes that line.
+- Added a test for a shape lying off the cover, which first failed with a crash in the brush.
 
 ### Task 81: Pictures on the Bookshelf
 
