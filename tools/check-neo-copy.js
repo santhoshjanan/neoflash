@@ -23,6 +23,9 @@
 // With --footnotes <library> <book> <new folder>, NEO's own export code numbers and reads
 // every footnote of a book, and each must have the form NEO writes. Then NEO writes two
 // of its own into a duplicate, which stays in the new folder, for NeoFlash to read.
+// With --shelves <library> <new folder>, NEO's own code reads the list of a duplicate and
+// draws up each pen name's shelves. Every book folder must be on exactly one of them, and
+// every shelf must have what NEO's window code asks of it. The duplicate stays there.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -428,6 +431,54 @@ async function notes(library, book, folder) {
   }
 }
 
+async function shelves(library, folder) {
+  if (fs.existsSync(folder)) throw new Error('The new folder is there already');
+  const before = hashes(library);
+  fs.cpSync(library, folder, { recursive: true, preserveTimestamps: true });
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const call = loadNeo(folder, temp);
+    const list = await call('library:read');
+    const all = list.shelves || [];
+    const books = fs.readdirSync(folder).filter((name) => name.startsWith('book-') && fs.existsSync(path.join(folder, name, 'book.json'))).sort();
+    if (!books.length) throw new Error('No books');
+    // NEO's window code reads these of every shelf without asking whether they are there.
+    for (const shelf of all) {
+      if (typeof shelf.id !== 'string' || typeof shelf.name !== 'string' || !Array.isArray(shelf.bookIds)) throw new Error(`NEO cannot use this shelf: ${JSON.stringify(shelf)}`);
+    }
+    if (new Set(all.map((shelf) => shelf.id)).size !== all.length) throw new Error('Two shelves have one id');
+    const context = vm.createContext({ library: list, t: (words) => words });
+    vm.runInContext([
+      from('shelf.js', 'function currentAuthor', 'function displayAuthor'),
+      from('shelf.js', 'const isBound', 'function pageKindName')
+    ].join('\n'), context);
+    vm.runInContext('currentAuthor()', context);
+    const seen = vm.runInContext('JSON.stringify(library.authors.map((a) => ({ name: a.name, shelves: shelvesFor(a.id).map((s) => ({ id: s.id, name: s.name, bound: isBound(s), books: s.bookIds })) })))', context);
+    const authors = JSON.parse(seen);
+    const drawn = authors.flatMap((author) => author.shelves);
+    for (const shelf of all) if (!drawn.some((own) => own.id === shelf.id)) throw new Error(`NEO shows no pen name this shelf: ${shelf.name}`);
+    const listed = drawn.flatMap((shelf) => shelf.books);
+    for (const book of books) {
+      const times = listed.filter((id) => id === book).length;
+      if (times !== 1) throw new Error(`Listed ${times} times: ${book}`);
+    }
+    for (const id of listed) if (!books.includes(id)) throw new Error(`Listed, with no folder: ${id}`);
+    for (const author of authors) {
+      for (const shelf of author.shelves) {
+        const titles = [];
+        for (const id of shelf.books) titles.push((await call('book:readMeta', id)).title);
+        console.log(`NEO shelf\t${JSON.stringify({ author: author.name, name: shelf.name, bound: shelf.bound, books: titles })}`);
+      }
+    }
+    console.log(`Read by NEO: ${drawn.length} shelves, ${books.length} books, each on one shelf`);
+    const changed = differences(before, hashes(folder));
+    console.log(changed.length ? `NEO changed on reading: ${changed.join(', ')}` : 'NEO changed nothing on reading');
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // NEO's names for chapters live in its window, so only those functions are loaded.
 function neoNames(meta) {
   const other = { copyright: 'Copyright', dedication: 'Dedication', epigraph: 'Epigraph', prologue: 'Prologue', part: 'Part', epilogue: 'Epilogue', acknowledgments: 'Acknowledgments', about: 'About the Author' };
@@ -470,6 +521,7 @@ function listFile(dir, book, keys = LIST) {
 async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
   if (original === '--created' && copy) return created(copy);
+  if (original === '--shelves' && copy && rest.length === 1) return shelves(copy, rest[0]);
   if (original === '--snapshots' && copy && rest.length === 2) return snapshots(copy, ...rest);
   if (original === '--footnotes' && copy && rest.length === 2) return footnotes(copy, ...rest);
   if (original === '--darlings' && copy && rest.length === 2) return darlings(copy, ...rest);

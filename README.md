@@ -26,6 +26,11 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Shelves in 0.18.0, not released yet
+
+- One set of shelves for every library, with **Works in Progress** and **Completed**. Mark a book as completed, move it, or drag it; make, rename, reorder and delete shelves. How to use them is under the Bookshelf below.
+- NEO reads the changed library, with each book on one shelf.
+
 ## Footnotes in 0.17.0, not released yet
 
 - Ctrl+Shift+N adds a footnote at the caret, or opens the one beside it, in a box under the page. Enter or Escape goes back.

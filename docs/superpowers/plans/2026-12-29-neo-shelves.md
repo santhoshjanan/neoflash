@@ -157,7 +157,14 @@
 
 ### Task 79: Accept and record 0.18.0
 
-- [ ] Extend `tools/check-neo-copy.js` with `--shelves <library> <new folder>`: NEO's own code reads the changed `library.json`, lists each shelf with its books, and every book folder is on exactly one. Prove it fails for a book listed twice.
-- [ ] Set the version to 0.18.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
-- [ ] By keys in the built program, with made-up English and Malayalam libraries: complete a book below its goal, edit it there, return it and restart; an existing Completed shelf; two books with one title; a missing linked file; a library for Reading only; new, rename, reorder and delete a shelf; 780 by 480 and 150 % scaling. A drag needs the real mouse: ask first.
-- [ ] Record results, size and memory in [review](../../design/review.md). Update parity (L01, L02), terminology, README, the keyboard list, the [review register](../../review-register.md) (R24) and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+- [x] Extend `tools/check-neo-copy.js` with `--shelves <library> <new folder>`: NEO's own code reads the changed `library.json`, lists each shelf with its books, and every book folder is on exactly one. Prove it fails for a book listed twice.
+- [x] Set the version to 0.18.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [x] By keys in the built program, with made-up English and Malayalam libraries: complete a book below its goal, edit it there, return it and restart; an existing Completed shelf; two books with one title; a missing linked file; a library for Reading only; new, rename, reorder and delete a shelf; 780 by 480 and 150 % scaling. A drag needs the real mouse: ask first.
+- [x] Record results, size and memory in [review](../../design/review.md). Update parity (L01, L02), terminology, README, the keyboard list, the [review register](../../review-register.md) (R24) and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+
+**Built on 29 December 2026** with these rulings.
+
+- `--shelves` also refuses a shelf without an id, a name or a book list, and two shelves with one id, since NEO's window code would fail on them.
+- Ubuntu's "Recovery is busy" failures were found and fixed here: a program being started holds a copy of the lock file for a moment. Recovery now unlocks when it is closed.
+- 150% scaling was not checked: it needs the writer's display setting changed. A drag was tried with the mouse in Task 78.
+
