@@ -137,8 +137,10 @@ All three, and `set_cover`, change `book.json` through one private `change_meta`
 
 **Files:** Modify `tools/check-neo-copy.js`, `Cargo.toml`, `Cargo.lock`, `docs/design/review.md`, `docs/parity.md`, `docs/terminology.md`, `docs/review-register.md`, `docs/superpowers/README.md`, `docs/superpowers/plans/2026-12-25-neo-footnotes-export.md`.
 
-- [ ] Extend `--covers`: it also takes books with `coverImage`, checks that `coverImage` and `coverMode` stay as they were through NEO's read and write, and that NEO's `cover:read` returns the picture. Prove it fails when the file is gone.
-- [ ] Set the version to 0.20.0. Run `./check.ps1`, the Ubuntu tests and Clippy, rebuild, and repeat the three measurements.
-- [ ] By keys in the built program, with made-up books: set each type, replace, New cover, show, remove, cancel, a refused file, a reading-only library, restart, 780 × 480. 150% needs the writer's display setting: ask, or record it as not checked.
-- [ ] Run `--covers` and `--shelves` on the changed libraries.
-- [ ] Record results. Update parity (L03, X02), terminology (the four new labels), the register (R25), the later version numbers and the handoff. Commit. Ask the writer to try it.
+- [x] Extend `--covers`: it also takes books with `coverImage`, checks that `coverImage` and `coverMode` stay as they were through NEO's read and write, and that NEO's `cover:read` returns the picture. Prove it fails when the file is gone.
+- [x] Set the version to 0.20.0. Run `./check.ps1`, the Ubuntu tests and Clippy, rebuild, and repeat the three measurements.
+- [x] By keys in the built program, with made-up books: set each type, replace, New cover, show, remove, cancel, a refused file, a reading-only library, restart, 780 × 480. 150% needs the writer's display setting: ask, or record it as not checked.
+- [x] Run `--covers` and `--shelves` on the changed libraries.
+- [x] Record results. Update parity (L03, X02), terminology (the four new labels), the register (R25), the later version numbers and the handoff. Commit. Ask the writer to try it.
+
+**Done on 29 December 2026,** with results in the design review. 150% scaling is recorded as not checked. Parity X02 is about export, which R25 does not change, so its row is left as it was. The writer has been asked to try 0.20.0.

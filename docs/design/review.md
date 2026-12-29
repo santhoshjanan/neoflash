@@ -1020,3 +1020,14 @@ Classic covers (R23), built as 0.19.0 from Tasks 80 to 83. Approved by the write
 - By keys in the built program, at the usual size and 780 × 480, with made-up English and Malayalam books: New cover on a text file, a book with a long author and a goal bar, and a Malayalam book; the new cover stayed after a restart. A completed text file was renamed on disk and found with Locate…, and kept its shelf and cover. A missing file offered no New cover, and a library for reading only offered nothing to change.
 - NEO’s own code (`tools/check-neo-copy.js`) read and wrote back the two books with a chosen cover and kept every cover setting (`--covers`), and found every book of that library on exactly one shelf, unchanged on reading (`--shelves`).
 - Not checked: 150% scaling, a screen reader, live Malayalam input, macOS, and hover, click or drag with the real mouse on a pictured cover.
+
+## Task 87: acceptance of 0.20.0 · 29 December 2026
+
+Custom cover pictures (R25), built as 0.20.0 from Tasks 84 to 87. Waiting for the writer to try it. Not released.
+
+- `check.ps1` on Windows: 805 tests passed, 9 ignored, 94.30% line coverage (`pictures.rs` 96.77%). Ubuntu: 792 passed. Clippy was clean on both, and the release build for Windows succeeded.
+- `neoflash.exe` is 7,541,248 bytes, 894,464 more than 0.19.0 (limit 900 KB, so little room is left).
+- With 100 made-up books at 100% scale, three runs each: working memory 49.0 to 49.2 MB with painted covers and 49.3 to 49.9 MB with pictures of 1600 by 2400 (limit 10 MB more). All pictures were shown in 1.4 seconds (limit 3 s). While they load, memory peaks at about 126 MB.
+- By keys in the built program, with made-up books: a PNG, a JPEG and a WebP were set and replaced; a cancelled file picker changed nothing; a text file named `.png` was refused with the reason; New cover hid the picture; it was still hidden after a restart, and Show your cover art brought it back; Remove cover art asked with Cancel first, and removing it deleted only the copy in the book folder. The Cover… list and the question fit at 780 by 480. A book in a library for reading only showed its picture and offered no change.
+- NEO’s own code (`tools/check-neo-copy.js`) read and wrote back the book with a picture, kept every cover setting and read the same picture (`--covers`), and fails when the picture file is gone. `--shelves` passed and changed nothing.
+- Not checked: 150% scaling, a screen reader, live Malayalam input, a real keyboard, the real mouse and macOS.

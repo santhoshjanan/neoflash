@@ -70,6 +70,8 @@ Approved with the R24 design, built in 0.18.0 and approved with it on 29 Decembe
 
 Approved with the R23 design, built in 0.19.0: **New cover**. It gives the book or text file its next painted cover.
 
+Approved with the R25 design, built in 0.20.0: **Cover…**, **Set cover art…** (**Replace cover art…** when the book has one), **Show your cover art** and **Remove cover art**. Removing asks “Deletes the image from the book folder. Your own file is not touched.” On a book with a picture, **New cover** hides it and keeps the file.
+
 Introduced with R01 on 29 December 2026, pending walkthrough. “Save text copy…” keeps the recovered draft available for Retry. “Discard draft…” asks for confirmation before removing the recovery copy and leaving for the Bookshelf.
 
 Introduced with R03 on 29 December 2026, tried by keys in the 0.17.0 walkthrough. The writer approved 0.17.0, which has it, on 29 December 2026. It is also in the keyboard list. “Paste as plain text” (Ctrl+Shift+V, Command+Shift+V on macOS) inserts the words without styles or footnotes. Edit offers this choice while a rich copy is available.
