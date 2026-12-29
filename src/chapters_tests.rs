@@ -815,12 +815,7 @@ fn notes_of_every_kind_stop_a_join() {
             at,
             with(r#""sectionNotes":{"p2":[{"id":"s","text":"note"}]}"#),
         ),
-        (
-            "book-salt/stickies.json",
-            r#"[{"id":"a","chapterId":"p2"}]"#.into(),
-        ),
         ("book-salt/notes-p2.html", "<p>note</p>".into()),
-        ("book-salt/stickies.json", "[{".into()),
     ] {
         put(&copy, name, &data);
         let book = salt(&copy);
@@ -841,7 +836,8 @@ fn notes_of_every_kind_stop_a_join() {
         }
     }
     // Notes of other chapters, and places without a note, do not matter.
-    put(&copy, "book-salt/stickies.json", r#"[{"chapterId":"c1"}]"#);
+    // Sticky notes stop nothing.
+    put(&copy, "book-salt/stickies.json", r#"[{"chapterId":"p2"}]"#);
     put(&copy, "book-salt/darlings.json", r#"[{"chapterId":"p2"}]"#);
     put(&copy, "book-salt/notes-p2.html", EMPTY);
     put(
@@ -1061,4 +1057,15 @@ fn notes_are_only_written_in_a_book_that_may_be_written() {
     let before = listing(&copy);
     assert!(save(&open).is_err() && save(&salt(&copy)).is_err());
     assert!(before == listing(&copy));
+}
+#[test]
+fn a_first_chapter_goes_after_what_comes_before_the_story() {
+    let (_root, copy) = working_copy();
+    put(
+        &copy,
+        "book-salt/book.json",
+        r#"{"chapterOrder":["c1"],"chapterKinds":{"c1":"dedication"}}"#,
+    );
+    let book = salt(&copy);
+    assert_eq!(book.story_end().as_deref(), Some("c1"));
 }

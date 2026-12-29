@@ -9,7 +9,6 @@ use history::Step;
 use markup::{Chapter, Passage};
 use progress::Change;
 
-const FLAGS: &str = "This chapter has flags from NEO and cannot be removed yet.";
 const NOTES: &str = "The notes of this chapter cannot be read, so it stays.";
 
 #[derive(Clone, Copy, PartialEq)]
@@ -44,9 +43,6 @@ impl App {
         let Some(open) = &self.book else {
             return Err(Reason::Unreadable.to_string());
         };
-        if open.book.has_flags(id) {
-            return Err(FLAGS.into());
-        }
         let mut parts = Vec::new();
         if let Some(chapter) = chapter.as_ref().filter(|chapter| !chapter.is_empty()) {
             parts.push((Part::Words, chapter.html(), chapter.said()));

@@ -10,7 +10,7 @@ use notes::Page;
 use progress::Change as Counted;
 use text_editor::{Action, Cursor, Edit, Position};
 
-fn caret((line, column): Place) -> Cursor {
+pub fn caret((line, column): Place) -> Cursor {
     Cursor {
         position: Position { line, column },
         selection: None,
@@ -25,7 +25,7 @@ impl Obstacle {
     pub fn reason(self) -> Option<String> {
         let reason = match self {
             Self::Title => "Clear the title first",
-            Self::Notes => "This chapter has Outline lines or flags and cannot be joined yet.",
+            Self::Notes => "This chapter has Outline lines and cannot be joined yet.",
             Self::Page => "This chapter has notes. Remove it in the chapter list.",
             Self::Words => "This entry is not empty",
             Self::Last => return None,
@@ -78,13 +78,37 @@ impl App {
             }
             return;
         }
-        let Some(step) = self.history.next(back) else {
+        let Some(mut step) = self.history.next(back) else {
             return;
         };
         if step.only_darlings() {
             return self.travel_darlings(back);
         }
-        if !step.stickies.is_empty() && step.darlings.is_empty() {
+        // What the list holds now is what the way back restores.
+        if !step.stickies.is_empty() {
+            let Some(dir) = self.book_dir() else {
+                return;
+            };
+            let now = stickies::as_now(&dir, &step.stickies)
+                .and_then(|edits| Ok((stickies::undo(&dir, &edits)?, edits)));
+            match now {
+                Ok((way_back, edits)) => (step.stickies, step.stickies_back) = (edits, way_back),
+                Err(error) => {
+                    self.refused = Some(format!("Not changed · {error}"));
+                    return;
+                }
+            }
+        }
+        // A note without a flag changes nothing but the list.
+        if step.chapters.is_empty() && step.edits.is_empty() && step.darlings.is_empty() {
+            self.write_stickies(&step.stickies);
+            if self.refused.is_none() {
+                self.history.made(back, step);
+            }
+            return;
+        }
+        let one_page = step.edits.is_empty() && step.chapters.len() == 1;
+        if !step.stickies.is_empty() && step.darlings.is_empty() && one_page {
             return self.travel_noted(back, step);
         }
         // Typing changes one chapter, on the page. All else is written at once.
@@ -131,8 +155,7 @@ impl App {
         self.history.moved(back);
     }
     // The same for a step with sticky notes. It is written at once, and what the list
-    // holds now is what the way back restores.
-    fn travel_noted(&mut self, back: bool, mut step: Step) {
+    fn travel_noted(&mut self, back: bool, step: Step) {
         let Some((id, before, _)) = step.chapters.first() else {
             return;
         };
@@ -145,16 +168,6 @@ impl App {
         let now = self.editor.chapter().map(Chapter::html);
         if now != before.as_ref().map(Chapter::html) {
             return self.history.clear();
-        }
-        let Some(dir) = self.book_dir() else {
-            return;
-        };
-        match stickies::undo(&dir, &step.stickies) {
-            Ok(back) => step.stickies_back = back,
-            Err(error) => {
-                self.refused = Some(format!("Not changed · {error}"));
-                return;
-            }
         }
         if self.ready_to_arrange() && self.history.can(back) && self.carry_out(&step) {
             self.history.made(back, step);
@@ -254,6 +267,7 @@ impl App {
             .as_ref()
             .is_some_and(|o| o.book.entries.is_empty());
         let back = self.book.as_ref().and_then(|o| o.book.inverse(&edit));
+        let (stickies, stickies_back) = self.notes_of_joined(&edit, into, &chapters);
         let mut step = Step {
             notes: join_into(into),
             chapters,
@@ -263,8 +277,8 @@ impl App {
             to,
             darlings: Vec::new(),
             darlings_back: Vec::new(),
-            stickies: Vec::new(),
-            stickies_back: Vec::new(),
+            stickies,
+            stickies_back,
             credit: Vec::new(),
             sprint: None,
             unit: self.unit,
@@ -278,6 +292,36 @@ impl App {
             self.history.add(step);
         }
         done
+    }
+    // The sticky notes of a chapter that joins another one get the id of that one. A list
+    // that cannot be read is left as it is.
+    fn notes_of_joined(
+        &self,
+        edit: &ListEdit,
+        into: Option<&str>,
+        chapters: &[(String, Option<Chapter>, Option<Chapter>)],
+    ) -> (Vec<stickies::Edit>, Vec<stickies::Edit>) {
+        let (ListEdit::Remove { id }, Some(into), Some(dir)) = (edit, into, self.book_dir()) else {
+            return Default::default();
+        };
+        let own = chapters.iter().find(|(known, ..)| known == id);
+        let flags = own.and_then(|(_, before, _)| before.as_ref());
+        let flags = flags.map(Chapter::flags).unwrap_or_default();
+        let all = stickies::list(&dir).unwrap_or_default();
+        let moves = all.into_iter().filter(|note| {
+            note.chapter() == Some(id) || flags.iter().any(|flag| flag == note.id())
+        });
+        let puts = moves.map(|note| stickies::Edit::Put {
+            at: usize::MAX,
+            sticky: note.with_chapter(into),
+        });
+        let puts: Vec<_> = puts.collect();
+        let back = if puts.is_empty() {
+            Vec::new()
+        } else {
+            stickies::undo(&dir, &puts).unwrap_or_default()
+        };
+        (puts, back)
     }
     // Makes the first chapter of a story that has none.
     pub fn ensure_story(&mut self) -> bool {

@@ -161,7 +161,11 @@ impl App {
         let selected = page && !front && self.sheet().content.selection().is_some();
         let jotting = self.jotter.is_some();
         // An earlier version is only looked at, and so is a Darling.
-        if matches!(self.screen, Screen::Versions | Screen::Darlings) && self.ask.is_none() {
+        let listing = matches!(
+            self.screen,
+            Screen::Versions | Screen::Darlings | Screen::Stickies
+        );
+        if listing && self.ask.is_none() {
             match menu {
                 Menu::File => all.push(item("E&xit", "Alt+F4", Msg::Close)),
                 Menu::Edit if self.screen == Screen::Darlings => {
@@ -176,6 +180,15 @@ impl App {
                     }
                     if self.may_copy_darling() {
                         all.push(item("&Copy", "Ctrl+C", own(darlings::Act::Copy)));
+                    }
+                }
+                Menu::Edit if self.screen == Screen::Stickies => {
+                    let own = |back| Msg::Stickies(stickies_page::Act::Travel(back));
+                    if self.may_travel_stickies(true) {
+                        all.push(item("&Undo", "Ctrl+Z", own(true)));
+                    }
+                    if self.may_travel_stickies(false) {
+                        all.push(item("&Redo", "Ctrl+Y", own(false)));
                     }
                 }
                 Menu::Edit if self.may_copy_version() => {
@@ -280,6 +293,8 @@ impl App {
                     all.push(item("&Snapshots…", "", Msg::Versions(versions::Act::Open)));
                     all.push(item("&Darlings", "", Msg::Darling(darlings::Act::Open)));
                     all.push(item("Not&es", "", Msg::Notes(notes_page::Act::Open)));
+                    let open = Msg::Stickies(stickies_page::Act::Open);
+                    all.push(item("Stick&y notes", "", open));
                     all.push(item("&Chapters", "F6", Msg::Chapters));
                     let mut keep = item("Keep chapters &open", "", Msg::KeepChapters);
                     keep.checked = Some(self.prefs.pinned);

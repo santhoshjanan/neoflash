@@ -167,6 +167,18 @@ impl App {
             jotter.flag = Some(Flag { sticky, kept });
         }
     }
+    // The caret goes past this flag, and its note opens.
+    pub fn go_to_flag(&mut self, id: &str) {
+        let Some(before) = self.editor.chapter().cloned() else {
+            return;
+        };
+        let flag = |(_, mark): &(Place, Mark)| *mark == Mark::Flag(id.into());
+        let Some((at, _)) = before.marks().into_iter().find(flag) else {
+            return;
+        };
+        self.editor.move_to(caret((at.0, at.1 + FLAG.len())));
+        self.open_flag(at, id, before, false);
+    }
     // Opens the box again with words that were recovered.
     pub fn reopen_flag(&mut self, id: &str, words: &str) {
         let Some(before) = self.editor.chapter().cloned() else {

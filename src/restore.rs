@@ -1,5 +1,6 @@
 // Bringing back a chapter, or the whole book, as a snapshot has it.
 use super::*;
+use crate::stickies;
 use chapters::ListEdit;
 use history::{Caret, Step};
 use markup::Chapter;
@@ -331,6 +332,29 @@ impl App {
             let html = open.book.notes(&page).ok()?;
             Some((page, html.clone(), html))
         };
+        // A flag may come back whose note is gone. It gets an empty one with the restore.
+        let dir = open.dir.join(&open.folder);
+        let mut stickies = Vec::new();
+        if let Ok(all) = stickies::list(&dir) {
+            let mut known: Vec<_> = all.iter().map(|note| note.id().to_owned()).collect();
+            for (id, _, after) in &chapters {
+                for flag in after.iter().flat_map(Chapter::flags) {
+                    if !known.contains(&flag) {
+                        let sticky = stickies::Sticky::new(&flag, id);
+                        let at = usize::MAX;
+                        stickies.push(stickies::Edit::Put { at, sticky });
+                        known.push(flag);
+                    }
+                }
+            }
+        }
+        let stickies_back = stickies.iter().map(|edit| match edit {
+            stickies::Edit::Put { sticky, .. } => stickies::Edit::Drop {
+                id: sticky.id().into(),
+            },
+            edit => edit.clone(),
+        });
+        let stickies_back = stickies_back.collect();
         let mut step = Step {
             notes: plan.returning.iter().filter_map(known).collect(),
             chapters,
@@ -340,8 +364,8 @@ impl App {
             to,
             darlings: Vec::new(),
             darlings_back: Vec::new(),
-            stickies: Vec::new(),
-            stickies_back: Vec::new(),
+            stickies,
+            stickies_back,
             credit: Vec::new(),
             sprint: None,
             unit: self.unit,

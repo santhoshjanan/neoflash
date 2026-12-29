@@ -357,14 +357,9 @@ fn a_removal_that_fails_changes_nothing_and_says_so() {
     assert_eq!(app.refused.as_deref(), Some(why));
 }
 #[test]
-fn the_last_a_damaged_and_a_flagged_chapter_stay() {
+fn the_last_and_a_damaged_chapter_stay() {
     let desk = Desk::new();
     let (mut app, book) = begin(&desk);
-    put(&book, "stickies.json", r#"[{"id":"n","chapterId":"c2"}]"#);
-    ask(&mut app, "c2");
-    let why = "This chapter has flags from NEO and cannot be removed yet.";
-    assert_eq!((app.refused.as_deref(), &app.ask), (Some(why), &None));
-    fs::remove_file(book.join("stickies.json")).unwrap();
     // One that NeoFlash cannot write back whole.
     put(
         &book,
@@ -399,7 +394,7 @@ fn what_changes_while_it_asks_goes_along_or_stops_it() {
     let _ = app.update(Msg::Undo);
     assert_eq!(chapter(&book), "<p>Written in NEO.</p>");
     ask(&mut app, "c2");
-    put(&book, "stickies.json", r#"[{"id":"n","chapterId":"c2"}]"#);
+    fs::write(book.join("notes-c2.html"), b"\xff").unwrap();
     sure(&mut app);
     assert!(app.refused.is_some() && ids(&app).contains(&"c2"));
 }

@@ -44,6 +44,7 @@ mod sidecar;
 mod snapshots;
 mod sprint;
 mod stickies;
+mod stickies_page;
 mod studio;
 mod theme;
 mod today;
@@ -269,6 +270,8 @@ enum Msg {
     Versions(versions::Act),
     // Passages set aside in Darlings.
     Darling(darlings::Act),
+    // The list of sticky notes.
+    Stickies(stickies_page::Act),
     // The notes beside the story.
     Notes(notes_page::Act),
     // Paper or Night.
@@ -366,6 +369,7 @@ struct App {
     past: Option<versions::Past>,
     // What was set aside, while it is looked at.
     aside: Option<darlings_page::Page>,
+    noted_page: Option<stickies_page::Page>,
     // The notes of a book, with the page of them that was last shown.
     notes: Option<notes_page::Desk>,
     // Whether each chapter has a page there, also without notes.
@@ -469,6 +473,7 @@ impl Default for App {
             naming: None,
             past: None,
             aside: None,
+            noted_page: None,
             notes: None,
             front: None,
             dirty: false,
@@ -1229,6 +1234,7 @@ impl App {
             Msg::Outline(ref act) => self.outline(act.clone()),
             Msg::Versions(act) => return self.versions(act),
             Msg::Darling(act) => return self.darling(act),
+            Msg::Stickies(act) => return self.stickies_act(act),
             Msg::Notes(act) => return self.notes_act(act),
             Msg::Refocused => return Task::none(),
             Msg::NewCover => self.new_cover(),
@@ -1443,6 +1449,7 @@ impl App {
             Screen::Page => self.page_view(),
             Screen::Versions => self.versions_view(),
             Screen::Darlings => self.darlings_view(),
+            Screen::Stickies => self.stickies_view(),
             Screen::Notes => self.notes_view(),
         }))
     }

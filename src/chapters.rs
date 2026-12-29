@@ -33,6 +33,8 @@ pub struct Entry {
     pub story: bool,
     pub words: usize,
     pub footnotes: usize,
+    // Whether a sticky note has its flag in it.
+    pub flagged: bool,
 }
 // Why a chapter can only be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,7 +105,7 @@ pub struct Arranged {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Obstacle {
     Title,
-    // Outline lines or flags.
+    // Outline lines.
     Notes,
     // A page of notes, which goes along when the chapter joins another one.
     Page,
@@ -313,6 +315,7 @@ impl Book {
                 opening: known.map(|e| e.opening.clone()).unwrap_or_default(),
                 words: known.map_or(0, |e| e.words),
                 footnotes: known.map_or(0, |e| e.footnotes),
+                flagged: known.is_some_and(|e| e.flagged),
             });
             if known.is_none() {
                 self.describe(&heading.id);
@@ -333,8 +336,10 @@ impl Book {
             }
         };
         let footnotes = crate::markup::footnotes(html);
+        let flagged = Chapter::parse(html).is_some_and(|chapter| !chapter.flags().is_empty());
         for entry in self.entries.iter_mut().filter(|e| e.id == id) {
             entry.footnotes = footnotes;
+            entry.flagged = flagged;
             entry.words = count(&text, self.unit);
             entry.opening = first.graphemes(true).take(80).collect();
         }
@@ -900,8 +905,6 @@ impl Book {
             Err(Obstacle::Title)
         } else if !self.file_of(id).is_some_and(empty) {
             Err(Obstacle::Words)
-        } else if self.has_flags(id) {
-            Err(Obstacle::Notes)
         } else {
             Ok(())
         }
@@ -932,22 +935,13 @@ impl Book {
             Ok(())
         }
     }
-    // Flags, and what the Outline says. What cannot be read counts as something.
+    // What the Outline says. What cannot be read counts as something.
     fn has_notes(&self, id: &str) -> bool {
         let fresh = list(&self.dir).map(|(_, list)| list);
         let meta = fresh.as_ref().unwrap_or(&self.meta);
         let card = &meta["chapterNotes"][id];
         let sections = &meta["sectionNotes"][id];
-        self.has_flags(id)
-            || neo::trimmed(card).is_some()
-            || sections.as_array().is_some_and(|all| !all.is_empty())
-    }
-    fn beside(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
-        let path = self.dir.join(name);
-        match import::is_here(&path).and_then(|()| fs::read(&path)) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            data => data.map(Some),
-        }
+        neo::trimmed(card).is_some() || sections.as_array().is_some_and(|all| !all.is_empty())
     }
     // A page of notes as it is now. One that was never written on is empty.
     pub fn notes(&self, page: &Page) -> io::Result<String> {
@@ -966,16 +960,6 @@ impl Book {
         let html = self.notes(&Page::Chapter(id.into()))?;
         let empty = |html: &str| Chapter::parse(html).is_some_and(|page| page.is_empty());
         Ok(Some(html).filter(|html| html.contains("<img") || !empty(html)))
-    }
-    // Notes that NEO pins to places in the text. A list that cannot be read may have some.
-    pub fn has_flags(&self, id: &str) -> bool {
-        let data = match self.beside("stickies.json") {
-            Ok(None) => return false,
-            Ok(Some(data)) => serde_json::from_slice::<Value>(&data).ok(),
-            Err(_) => None,
-        };
-        let all = data.as_ref().and_then(Value::as_array);
-        all.is_none_or(|all| all.iter().any(|note| note["chapterId"] == id))
     }
     // The whole book as its files are now. One that cannot be read is an error,
     // because an empty chapter in its place could be restored later.

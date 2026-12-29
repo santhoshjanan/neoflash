@@ -292,16 +292,10 @@ fn an_open_page_is_saved_before_its_chapter_leaves() {
     read_only(&book.join("notes-c2.html"), false);
 }
 #[test]
-fn outline_lines_and_flags_still_stop_a_join() {
+fn outline_lines_still_stop_a_join() {
     let desk = Desk::new();
     let (mut app, book) = begin(&desk);
-    let why = "This chapter has Outline lines or flags and cannot be joined yet.";
-    put(&book, "stickies.json", r#"[{"id":"n","chapterId":"c2"}]"#);
-    let before = listing(&book);
-    backspace(&mut app);
-    assert_eq!(app.refused.as_deref(), Some(why));
-    assert!(listing(&book) == before);
-    fs::remove_file(book.join("stickies.json")).unwrap();
+    let why = "This chapter has Outline lines and cannot be joined yet.";
     let mut list: Value =
         serde_json::from_slice(&fs::read(book.join("book.json")).unwrap()).unwrap();
     list["chapterNotes"] = json!({ "c2": "She leaves" });
@@ -492,4 +486,14 @@ fn a_step_writes_its_sticky_notes_and_takes_them_back() {
     let said = app.refused.clone().unwrap();
     assert!(said.contains("Sticky notes cannot be read."), "{said}");
     assert_eq!(fs::read_to_string(book.join("stickies.json")).unwrap(), "{");
+}
+#[test]
+fn a_damaged_note_list_does_not_hold_back_darlings() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk);
+    put(&book, "stickies.json", "{");
+    crate::aside::tests::select(&mut app, (0, 0), (0, 3));
+    let _ = app.update(Msg::Darling(darlings::Act::Move));
+    assert_eq!(app.refused, None);
+    assert_eq!(crate::darlings::list(&book).unwrap().len(), 1);
 }

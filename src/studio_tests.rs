@@ -907,15 +907,6 @@ fn backspace_at_the_start_joins_without_losing_notes() {
     // The empty part above goes first, then the chapters join.
     backspace(&mut app);
     assert!(ids(&app) == ["c9", "p1", "c1", "c2", "c3"] && current(&app) == "c3");
-    put(&dir, "book-salt/stickies.json", r#"[{"chapterId":"c3"}]"#);
-    let before = listing(&dir);
-    backspace(&mut app);
-    assert_eq!(
-        app.page_status(),
-        "This chapter has Outline lines or flags and cannot be joined yet."
-    );
-    assert!(listing(&dir) == before && ids(&app).len() == 5);
-    fs::remove_file(dir.join("book-salt/stickies.json")).unwrap();
     type_in(&mut app, "The ");
     backspace(&mut app);
     assert_eq!(ids(&app), ["c9", "p1", "c1", "c2"]);

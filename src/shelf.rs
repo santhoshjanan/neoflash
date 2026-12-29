@@ -43,6 +43,8 @@ pub enum Screen {
     Versions,
     // What was set aside from it.
     Darlings,
+    // Its open sticky notes.
+    Stickies,
     Notes,
 }
 // A question that waits in front of the current screen.
@@ -1204,6 +1206,9 @@ impl App {
         if self.screen == Screen::Darlings {
             return self.darling_choices();
         }
+        if self.screen == Screen::Stickies {
+            return self.sticky_choices();
+        }
         if self.screen == Screen::Notes {
             return self.notes_choices();
         }
@@ -1298,6 +1303,9 @@ impl App {
             return done;
         }
         if let Some(done) = self.darlings_key(&key, modifiers, repeat) {
+            return done;
+        }
+        if let Some(done) = self.stickies_key(&key, modifiers, repeat) {
             return done;
         }
         if let Some(done) = self.notes_key(&key, modifiers, repeat) {
@@ -1953,9 +1961,11 @@ impl App {
         let line = |s: String| worded(s).size(15).wrapping(Wrapping::WordOrGlyph);
         // A question over the page takes the page's colours.
         let look = match self.screen {
-            Screen::Page | Screen::Versions | Screen::Darlings | Screen::Notes => {
-                Look::of(self.paint())
-            }
+            Screen::Page
+            | Screen::Versions
+            | Screen::Darlings
+            | Screen::Stickies
+            | Screen::Notes => Look::of(self.paint()),
             Screen::Shelf => Look::SHELF,
         };
         let progress = self.goals_title();

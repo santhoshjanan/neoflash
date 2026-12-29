@@ -242,7 +242,11 @@ impl App {
         let (put, gone): (Vec<_>, Vec<_>) = step.stickies.iter().cloned().partition(puts);
         let note = |edits: &[stickies::Edit]| stickies::change(&dir, edits, &mut |_| Ok(()));
         // How to take back what is written first. Reading it writes nothing.
-        let unput = match may_write.and_then(|()| stickies::undo(&dir, &put)) {
+        // A step without notes does not need the list to be readable.
+        let unput = match may_write.and_then(|()| match put.is_empty() {
+            true => Ok(Vec::new()),
+            false => stickies::undo(&dir, &put),
+        }) {
             Ok(unput) => unput,
             Err(error) => {
                 self.refused = Some(format!("Not changed · {error}"));

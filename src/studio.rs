@@ -656,7 +656,14 @@ impl App {
                 () => colours.ink,
             };
             let label = column![
-                line(open.label(entry), 15., strong),
+                line(
+                    match entry.flagged {
+                        true => format!("{} ⚑", open.label(entry)),
+                        false => open.label(entry),
+                    },
+                    15.,
+                    strong
+                ),
                 line(
                     entry.preview().into(),
                     13.,

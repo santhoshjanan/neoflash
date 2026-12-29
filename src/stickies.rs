@@ -46,8 +46,10 @@ impl Sticky {
         self.0["text"] = text.into();
         self
     }
-    // Nothing shows resolved notes until Task 68.
-    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn with_chapter(mut self, chapter: &str) -> Self {
+        self.0["chapterId"] = chapter.into();
+        self
+    }
     pub fn resolved(&self) -> bool {
         self.0["resolved"] == true
     }
@@ -67,6 +69,24 @@ pub fn change(book: &Path, edits: &[Edit], at: Watch<'_>) -> io::Result<Vec<Edit
         sidecar::write(book, LIST, &all, at)?;
     }
     Ok(undo)
+}
+// A step that is undone or made again moves notes, and leaves the words that they have
+// now.
+pub fn as_now(book: &Path, edits: &[Edit]) -> io::Result<Vec<Edit>> {
+    let now = list(book)?;
+    let keep = |edit: &Edit| match edit {
+        Edit::Put { at, sticky } => {
+            let known = now.iter().find(|known| known.id() == sticky.id());
+            let moved = known.map(|known| match sticky.chapter() {
+                Some(chapter) => known.clone().with_chapter(chapter),
+                None => known.clone(),
+            });
+            let sticky = moved.unwrap_or_else(|| sticky.clone());
+            Edit::Put { at: *at, sticky }
+        }
+        edit => edit.clone(),
+    };
+    Ok(edits.iter().map(keep).collect())
 }
 // What would undo these changes. Nothing is written.
 pub fn undo(book: &Path, edits: &[Edit]) -> io::Result<Vec<Edit>> {

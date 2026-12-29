@@ -19,7 +19,7 @@ pub const CHAPTER: f32 = 36.;
 const EMPTY: &str = "When a passage you love no longer fits, select it and press Ctrl+Shift+D. \
                      It leaves the page and waits here.";
 
-fn cut_line<'a>(words: String, size: f32, colour: Color) -> Element<'a, Msg> {
+pub fn cut_line<'a>(words: String, size: f32, colour: Color) -> Element<'a, Msg> {
     let font = label_font(&words);
     let words = text(words).font(font).size(size).color(colour);
     container(words.wrapping(Wrapping::None))

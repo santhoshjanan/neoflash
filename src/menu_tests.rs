@@ -135,6 +135,7 @@ fn every_menu_command_works_or_is_absent() {
             "Snapshots…",
             "Darlings",
             "Notes",
+            "Sticky notes",
             "Chapters",
             "Keep chapters open",
             "Page: Paper",

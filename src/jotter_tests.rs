@@ -1338,3 +1338,48 @@ fn enter_in_a_footnote_box_stays_on_one_line() {
     jot(&mut app, "B");
     assert_eq!(box_words(&app).unwrap(), "A B");
 }
+#[test]
+fn a_footnote_is_one_line_and_a_late_keystroke_goes_nowhere() {
+    let desk = Desk::new();
+    let (mut app, _) = begin(&desk, "<p>Word</p>");
+    at(&mut app, 0, 4);
+    send(&mut app, Msg::Footnote);
+    jot(&mut app, "one\ntwo");
+    send(&mut app, Msg::Jot(Action::Edit(Edit::Enter)));
+    jot(&mut app, "three");
+    assert_eq!(box_words(&app).as_deref(), Some("one two three"));
+    done(&mut app);
+    let before = app.editor.text();
+    jot(&mut app, "late");
+    assert_eq!((app.editor.text(), box_words(&app)), (before, None));
+}
+#[test]
+fn a_flag_that_cannot_be_saved_keeps_its_note() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>Word</p>");
+    at(&mut app, 0, 4);
+    send(&mut app, Msg::Sticky);
+    jot(&mut app, "Keep");
+    send(&mut app, Msg::Redo);
+    assert_eq!(box_words(&app).as_deref(), Some("Keep"));
+    done(&mut app);
+    let page = book.join("chapters/c3.html");
+    crate::aside::tests::read_only(&page, true);
+    edit(&mut app, Edit::Backspace);
+    edit(&mut app, Edit::Backspace);
+    crate::aside::tests::read_only(&page, false);
+    assert_eq!(notes(&book).len(), 1);
+}
+#[test]
+fn a_damaged_note_list_does_not_hold_a_flag_on_the_page() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>Word</p>");
+    at(&mut app, 0, 4);
+    flagged(&mut app, "Keep");
+    fs::write(book.join("stickies.json"), "{").unwrap();
+    // The space after the flag, and then the flag.
+    edit(&mut app, Edit::Backspace);
+    edit(&mut app, Edit::Backspace);
+    assert_eq!(app.editor.text(), "Word");
+    assert_eq!(fs::read_to_string(book.join("stickies.json")).unwrap(), "{");
+}
