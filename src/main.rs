@@ -6,6 +6,9 @@ mod carry;
 mod chapters;
 mod chart;
 mod clock;
+// Not shown on the Bookshelf yet.
+#[cfg_attr(not(test), allow(dead_code))]
+mod covers;
 mod darlings;
 mod darlings_page;
 mod darlings_view;
