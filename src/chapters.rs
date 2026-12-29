@@ -989,6 +989,47 @@ impl Book {
         }
         Ok(now)
     }
+    // What an export reads: the book as its files are now, its own list, the library's
+    // list and the book's folder.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn export_source(&self) -> io::Result<(Version, Value, Value, &Path)> {
+        let now = self.version()?;
+        let (_, meta) = list(&self.dir)?;
+        let library = neo::json(&self.copy, "library.json").unwrap_or_default();
+        Ok((now, meta, library, &self.dir))
+    }
+    // The number an EPUB names the book by. NEO writes it once, and every later export
+    // uses it. One that cannot be written is made from names that do not change.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn keep_uuid(&mut self) -> String {
+        let listed = list(&self.dir).ok();
+        let meta = listed.as_ref().map_or(&self.meta, |(_, meta)| meta);
+        if let Some(known) = neo::trimmed(&meta["uuid"]) {
+            return known;
+        }
+        if self.closed.is_none()
+            && self.ready().is_ok()
+            && let Some((old, mut meta)) = listed
+        {
+            let half = || std::hash::RandomState::new().build_hasher().finish();
+            let new = uuid(u128::from(half()) << 64 | u128::from(half()));
+            meta["uuid"] = new.clone().into();
+            if self.write_list(&old, &meta, &mut |_| Ok(())).is_ok() {
+                self.meta["uuid"] = new.clone().into();
+                return new;
+            }
+        }
+        let folder = self.dir.file_name().unwrap_or_default().to_string_lossy();
+        let first = self.entries.first().map_or("", |e| &e.id[..]);
+        // FNV-1a, which gives the same number in every build.
+        let start = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d_u128;
+        let hash = format!("{folder}/{first}")
+            .bytes()
+            .fold(start, |hash, byte| {
+                (hash ^ u128::from(byte)).wrapping_mul(0x0100_0000_0000_0000_0000_013b)
+            });
+        uuid(hash)
+    }
     // The same as far as this window knows it, for looking only.
     pub fn known(&self) -> Version {
         let all = |field: &str| self.meta[field].as_object().cloned().unwrap_or_default();
@@ -1041,6 +1082,16 @@ impl Book {
         let line = line.replace('&', "&amp;").replace('<', "&lt;");
         format!("<p>{line}</p><p>All rights reserved.</p>")
     }
+}
+// A version 4 UUID of these bits.
+fn uuid(bits: u128) -> String {
+    let bits = bits & !(0xf << 76) | (0x4 << 76);
+    let bits = bits & !(0x3 << 62) | (0x2 << 62);
+    let mut out = format!("{bits:032x}");
+    for at in [20, 16, 12, 8] {
+        out.insert(at, '-');
+    }
+    out
 }
 fn year_of(mut day: u64) -> u64 {
     let mut year = 1970;

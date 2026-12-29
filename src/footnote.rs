@@ -128,7 +128,7 @@ fn find<'a>(tag: &'a str, wanted: &str) -> Option<(Range<usize>, Option<&'a str>
     }
 }
 // The value of an attribute, as a browser reads it.
-fn attribute(tag: &str, wanted: &str) -> Option<String> {
+pub fn attribute(tag: &str, wanted: &str) -> Option<String> {
     find(tag, wanted)?.1.map(neo::decode)
 }
 // As Chromium writes an attribute.

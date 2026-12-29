@@ -20,6 +20,9 @@ mod icon;
 mod import;
 mod jotter;
 mod library;
+// Used by the exports.
+#[cfg_attr(not(test), allow(dead_code))]
+mod manuscript;
 mod marks;
 mod markup;
 mod menu;

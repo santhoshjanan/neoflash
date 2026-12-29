@@ -1033,6 +1033,7 @@ impl Chapter {
 }
 #[path = "footnote.rs"]
 mod footnote;
+pub use footnote::attribute;
 pub use footnote::{DAGGER, FLAG, Mark, Numbers, footnotes, raised};
 #[path = "ghosts.rs"]
 mod ghosts;
