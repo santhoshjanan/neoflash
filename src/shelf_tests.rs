@@ -1065,7 +1065,10 @@ fn a_book_is_marked_completed_by_the_keys_and_nothing_inside_it_changes() {
     let at = app.controls()[app.focus.unwrap()].1.clone();
     assert!(app.caption(&at).ends_with("Shift+F10 for actions"));
     shift_f10(&mut app);
-    assert_eq!(labels(&app), ["Mark as completed", "Move to…", "Cancel"]);
+    assert_eq!(
+        labels(&app),
+        ["Mark as completed", "Move to…", "New cover", "Cancel"]
+    );
     let _ = app.view();
     press(&mut app, Named::Enter);
     assert!(app.ask.is_none() && app.screen == Screen::Shelf);
@@ -1656,4 +1659,96 @@ fn words_stay_readable_on_any_art() {
     let under = 1. - art::PLATE;
     let ground = light(Color::from_rgb(under, under, under));
     assert!((light(CREAM) + 0.05) / (ground + 0.05) >= 4.5);
+}
+fn seed_of(app: &App, id: BookId, folder: &str) -> String {
+    app.seed(&Item::Book(id, folder.into())).unwrap()
+}
+fn new_cover(app: &mut App, folder: &str) {
+    focus_folder(app, folder);
+    shift_f10(app);
+    choose(app, "New cover");
+}
+#[test]
+fn new_cover_is_offered_where_it_can_be_kept() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    focus_folder(&mut app, "book-sea");
+    shift_f10(&mut app);
+    let all = labels(&app);
+    assert_eq!(all[all.len() - 2..], ["New cover", "Cancel"]);
+    press(&mut app, Named::Escape);
+    // A library for reading only.
+    fs::remove_file(dir.join("neoflash-copy.txt")).unwrap();
+    shift_f10(&mut app);
+    assert_eq!(labels(&app), ["Close"]);
+    press(&mut app, Named::Escape);
+    let path = desk.file("notes/song.txt", "words");
+    open(&mut app, &path);
+    app.enter_shelf();
+    let id = app.library.books().next().unwrap().0;
+    app.open_actions(Item::File(id));
+    assert!(labels(&app).contains(&"New cover".into()));
+    press(&mut app, Named::Escape);
+    fs::remove_file(&path).unwrap();
+    app.enter_shelf();
+    app.open_actions(Item::File(id));
+    assert!(!labels(&app).contains(&"New cover".into()));
+}
+#[test]
+fn a_new_cover_survives_restart_move_and_typing() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    assert_eq!(seed_of(&app, id, "book-salt"), "book-salt");
+    new_cover(&mut app, "book-salt");
+    assert!(app.ask.is_none() && app.screen == Screen::Shelf);
+    assert!(matches!(&app.controls()[app.focus.unwrap()].1,
+        Msg::OpenCopied(_, folder) if folder == "book-salt"));
+    assert_eq!(seed_of(&app, id, "book-salt"), "book-salt:1");
+    assert!(app.covers.contains_key("book-salt:1"));
+    shift_f10(&mut app);
+    choose(&mut app, "Mark as completed");
+    read(&mut app, id, "book-salt");
+    type_in(&mut app, "more words ");
+    let _ = app.update(Msg::Save);
+    let _ = app.update(Msg::Close);
+    drop(app);
+    let mut app = desk.launch();
+    app.enter_shelf();
+    let id = app.library.copies().next().unwrap().0;
+    assert_eq!(seed_of(&app, id, "book-salt"), "book-salt:1");
+}
+#[test]
+fn locate_keeps_the_shelf_and_the_cover() {
+    let desk = Desk::new();
+    let old = desk.file("notes/song.txt", "words");
+    let mut app = desk.launch();
+    open(&mut app, &old);
+    app.enter_shelf();
+    let id = app.library.books().next().unwrap().0;
+    let seed = app.seed(&Item::File(id)).unwrap();
+    app.open_actions(Item::File(id));
+    choose(&mut app, "Mark as completed");
+    let new = desk.root.path().join("notes/ferry.txt");
+    fs::rename(&old, &new).unwrap();
+    app.enter_shelf();
+    app.locate(id, |_| Some(new.clone()));
+    app.enter_shelf();
+    assert_eq!(shelf_of(&app, "ferry"), "Completed");
+    assert_eq!(app.seed(&Item::File(id)), Some(seed));
+}
+#[test]
+fn a_cover_that_cannot_be_saved_says_so() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    let file = dir.join("book-sea/book.json");
+    let mut permissions = fs::metadata(&file).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&file, permissions).unwrap();
+    new_cover(&mut app, "book-sea");
+    let failed = match &app.ask {
+        Some(Ask::Actions { failed, .. }) => failed.clone().unwrap(),
+        _ => panic!("no message"),
+    };
+    assert!(failed.starts_with("Cover not changed. "), "{failed}");
+    assert_eq!(seed_of(&app, id, "book-sea"), "book-sea");
 }

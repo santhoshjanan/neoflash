@@ -328,3 +328,22 @@ fn shelves_are_moved_renamed_and_forgotten_in_neoflashs_own_note() {
     assert_eq!(names(&kept), [PROGRESS, DONE]);
     assert!(kept.files.is_empty() && kept.own.is_empty());
 }
+#[test]
+fn the_note_keeps_covers_and_old_notes_still_load() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join(FILE), r#"{"order":[],"own":[],"files":{}}"#).unwrap();
+    let mut kept = load(dir.path()).unwrap();
+    assert!(kept.covers.is_empty());
+    let (old, new) = (PathBuf::from("old.txt"), PathBuf::from("new.txt"));
+    kept.cover(&old, "old.txt:1");
+    kept.place(&old, DONE);
+    save(dir.path(), &kept).unwrap();
+    assert_eq!(load(dir.path()).unwrap(), kept);
+    kept.relink(&old, &new);
+    assert_eq!(kept.covers, [(new.clone(), "old.txt:1".into())]);
+    assert_eq!(kept.files, [(new.clone(), DONE.into())]);
+    // A file that never had one keeps the picture its old path gave.
+    let mut kept = Kept::default();
+    kept.relink(&old, &new);
+    assert_eq!(kept.covers, [(new, "old.txt".into())]);
+}

@@ -32,6 +32,16 @@ pub fn style(seed: &str) -> Style {
     ORDER[hash(seed) as usize % ORDER.len()]
 }
 
+// The seed after this one, for a new cover.
+pub fn next_seed(seed: &str) -> String {
+    if let Some((base, count)) = seed.rsplit_once(':')
+        && let Ok(count) = count.parse::<u64>()
+    {
+        return format!("{base}:{}", count.saturating_add(1));
+    }
+    format!("{seed}:1")
+}
+
 // Opaque RGBA, four bytes for each pixel, row by row.
 pub fn paint(seed: &str, width: u32, height: u32) -> Vec<u8> {
     let mut brush = Brush::new(width, height);

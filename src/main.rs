@@ -125,6 +125,7 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
 
 #[derive(Clone, Debug)]
 enum Msg {
+    NewCover,
     // A cover's picture is ready: its seed, the scale it was painted for.
     Painted(String, f32, Vec<u8>),
     Scaled(f32),
@@ -1213,6 +1214,7 @@ impl App {
             Msg::Darling(act) => return self.darling(act),
             Msg::Notes(act) => return self.notes_act(act),
             Msg::Refocused => return Task::none(),
+            Msg::NewCover => self.new_cover(),
             Msg::Painted(seed, scale, pixels) => {
                 self.keep_cover(seed, scale, pixels);
                 return Task::none();

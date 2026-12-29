@@ -137,3 +137,9 @@ fn the_lamp_stands_clear_of_the_foot_of_its_cover() {
         assert!(stem < 20., "{seed}: {stem}");
     }
 }
+#[test]
+fn the_next_seed_counts_up() {
+    assert_eq!(next_seed("book-a"), "book-a:1");
+    assert_eq!(next_seed("book-a:1"), "book-a:2");
+    assert_eq!(next_seed(r"C:\a.txt"), r"C:\a.txt:1");
+}

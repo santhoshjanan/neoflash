@@ -134,6 +134,7 @@ Import a library, then open a book. Its chapters are listed on the left, and one
 - Choose the folder that contains `library.json`. The copy goes to `NeoFlash` in your home folder, or where you choose with **Change…**. An existing folder is never replaced. A second import becomes "NEO Library 2".
 - Every library shares one set of shelves. Works in Progress and Completed are always there, shelves of the same name are one, and your other NEO shelves follow in NEO's order. Notes are shown from 0.16.0. Covers are kept in the copy but not shown yet.
 - With a book or text file focused, **Shift+F10**, the Menu key or a right-click offers **Mark as completed** and **Move to…**. A book moves in its own library’s list; nothing inside it changes.
+- Each book and text file has a painted cover of its own. **New cover**, in the same menu, gives it the next one; there is no way back to the one before. NeoFlash keeps the choice for itself and leaves NEO’s covers as they were.
 - **New shelf** is at the top of the Bookshelf. With a shelf’s name focused, **Enter**, **Shift+F10** or a right-click offers **Rename shelf**, **Move shelf up**, **Move shelf down** and **Delete shelf**. Deleting a shelf sends its books to Works in Progress and removes nothing from disk.
 - With the mouse, drag a cover to another shelf, or a shelf by its name to another’s place. **Escape** cancels.
 - Later changes in NEO do not reach the copy. Import again for a fresh one.

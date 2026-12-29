@@ -117,6 +117,25 @@ pub fn read(library: &Path) -> io::Result<Value> {
     }
     Ok(seed)
 }
+// Keeps the chosen cover in the book's own list, changing nothing else there.
+pub fn set_cover(library: &Path, folder: &str, seed: &str) -> io::Result<()> {
+    if !neo::inside(folder) {
+        return Err(io::Error::other("The book was not found."));
+    }
+    let dir = library.join(folder);
+    let file = dir.join("book.json");
+    let old = fs::read(&file)?;
+    let mut meta = serde_json::from_slice::<Value>(&old)
+        .ok()
+        .filter(Value::is_object)
+        .ok_or_else(|| io::Error::other("The book’s list is damaged."))?;
+    if fs::metadata(&file)?.permissions().readonly() {
+        return Err(io::Error::other("The book’s list is read-only."));
+    }
+    meta["neoflashCover"] = seed.into();
+    put(&dir.join("book.json.bak"), &old)?;
+    put(&file, &serde_json::to_vec_pretty(&meta)?)
+}
 pub fn write(library: &Path, seed: &Value) -> io::Result<()> {
     put(
         &library.join("library.json"),

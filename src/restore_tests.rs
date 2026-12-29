@@ -563,3 +563,12 @@ fn nothing_is_offered_when_nothing_differs() {
     assert_eq!(labels(&app), ["Close"]);
     set_moment(0);
 }
+#[test]
+fn a_chosen_cover_survives_a_restore() {
+    let desk = Desk::new();
+    let (mut app, dir) = with_changes(&desk);
+    crate::own::set_cover(&dir, "book-salt", "book-salt:1").unwrap();
+    restore(&mut app, None);
+    assert!(done(&app), "{:?}", app.ask);
+    assert_eq!(whole(&dir).0["neoflashCover"], "book-salt:1");
+}

@@ -38,6 +38,8 @@ pub struct Kept {
     pub own: Vec<String>,
     // Where the linked text files that left Works in Progress are.
     pub files: Vec<(PathBuf, String)>,
+    // The covers chosen for linked text files, by their seed.
+    pub covers: Vec<(PathBuf, String)>,
     // A rename that has not reached every library, which may be done again.
     pub renaming: Option<(String, String)>,
 }
@@ -54,6 +56,24 @@ impl Kept {
             }
         }
         self.order = order;
+    }
+    pub fn cover(&mut self, file: &Path, seed: &str) {
+        self.covers.retain(|(known, _)| known != file);
+        self.covers.push((file.to_owned(), seed.to_owned()));
+    }
+    // A file that was found again keeps its shelf and its picture.
+    pub fn relink(&mut self, old: &Path, new: &Path) {
+        let seed = self.covers.iter().find(|(known, _)| known == old);
+        // Without a chosen one, the picture came from the path.
+        let seed = seed.map_or_else(|| old.to_string_lossy().into_owned(), |(_, s)| s.clone());
+        self.covers.retain(|(known, _)| known != old);
+        self.cover(new, &seed);
+        let shelf = self.files.iter().find(|(known, _)| known == old);
+        let shelf = shelf.map(|(_, name)| name.clone());
+        self.files.retain(|(known, _)| known != old && known != new);
+        if let Some(name) = shelf {
+            self.files.push((new.to_owned(), name));
+        }
     }
     pub fn make(&mut self, all: &[Combined], name: &str) {
         self.ordered(all);
@@ -317,7 +337,13 @@ pub fn save(dir: &Path, kept: &Kept) -> io::Result<()> {
         .iter()
         .map(|(path, name)| (path.to_string_lossy().into_owned(), name.as_str().into()))
         .collect();
-    let mut data = json!({ "order": kept.order, "own": kept.own, "files": files });
+    let covers: serde_json::Map<String, Value> = kept
+        .covers
+        .iter()
+        .map(|(path, seed)| (path.to_string_lossy().into_owned(), seed.as_str().into()))
+        .collect();
+    let mut data =
+        json!({ "order": kept.order, "own": kept.own, "files": files, "covers": covers });
     if let Some((from, to)) = &kept.renaming {
         data["renaming"] = json!([from, to]);
     }
@@ -354,6 +380,12 @@ fn parse(data: &[u8]) -> Option<Kept> {
             files.push((PathBuf::from(path), name.as_str()?.to_owned()));
         }
     }
+    let mut covers = Vec::new();
+    if let Some(found) = data.get("covers") {
+        for (path, seed) in found.as_object()? {
+            covers.push((PathBuf::from(path), seed.as_str()?.to_owned()));
+        }
+    }
     let renaming = match names("renaming")?.as_slice() {
         [] => None,
         [from, to] => Some((from.clone(), to.clone())),
@@ -364,6 +396,7 @@ fn parse(data: &[u8]) -> Option<Kept> {
         order: names("order")?,
         own: names("own")?,
         files,
+        covers,
     })
 }
 

@@ -449,6 +449,10 @@ impl App {
                 own("Mark as completed", Msg::MoveTo(shelves::DONE.into()))
             });
             all.push(own("Move to…", Msg::MoveList));
+            // Only where there is a picture to change.
+            if self.seed(item).is_some() {
+                all.push(own("New cover", Msg::NewCover));
+            }
         }
         if moving {
             all.push(own("New shelf", Msg::NewShelf));
@@ -934,6 +938,7 @@ impl App {
             }
             return;
         }
+        let old = self.library.path(id).map(Path::to_owned);
         let found = Document::open(&path).and_then(|doc| {
             self.library.rebind(id, &path)?;
             Ok(doc)
@@ -941,6 +946,11 @@ impl App {
         match found {
             Ok(doc) => {
                 self.save_list();
+                if let (Some(old), Some(new)) = (old, self.library.path(id).map(Path::to_owned))
+                    && old != new
+                {
+                    self.follow_file(&old, &new);
+                }
                 self.show(doc);
             }
             Err(error) => self.ask_missing(id, Some(explain(&error))),

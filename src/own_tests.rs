@@ -271,3 +271,36 @@ fn a_new_book_goes_to_works_in_progress() {
         );
     }
 }
+#[test]
+fn a_new_cover_changes_one_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("book-a/book.json");
+    fs::create_dir(dir.path().join("book-a")).unwrap();
+    let old = r#"{"title":"Rain","coverSeed":"s","coverImage":"c.png","coverMode":"image","unknown":[1]}"#;
+    fs::write(&file, old).unwrap();
+    set_cover(dir.path(), "book-a", "book-a:1").unwrap();
+    let read = |path: &Path| -> Value { serde_json::from_slice(&fs::read(path).unwrap()).unwrap() };
+    let mut wanted: Value = serde_json::from_str(old).unwrap();
+    wanted["neoflashCover"] = "book-a:1".into();
+    assert_eq!(read(&file), wanted);
+    let spare = dir.path().join("book-a/book.json.bak");
+    assert_eq!(fs::read_to_string(spare).unwrap(), old);
+}
+#[test]
+fn a_damaged_or_read_only_book_is_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("book-a")).unwrap();
+    let file = dir.path().join("book-a/book.json");
+    for damaged in ["{", "[1]"] {
+        fs::write(&file, damaged).unwrap();
+        assert!(set_cover(dir.path(), "book-a", "s").is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), damaged);
+    }
+    fs::write(&file, "{}").unwrap();
+    let mut permissions = fs::metadata(&file).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&file, permissions).unwrap();
+    assert!(set_cover(dir.path(), "book-a", "s").is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{}");
+    assert!(set_cover(dir.path(), "..", "s").is_err());
+}
