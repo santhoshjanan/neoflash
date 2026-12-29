@@ -149,6 +149,100 @@ fn a_book_opens_at_the_place_saved_in_neo() {
     assert_eq!((caret.line, caret.column), (0, 4));
 }
 #[test]
+fn manuscript_shortcuts_leave_shift_selection_local() {
+    use text_editor::{Binding, KeyPress, Status};
+    for named in [Named::Home, Named::End] {
+        let key = |modifiers| KeyPress {
+            key: Key::Named(named),
+            modified_key: Key::Named(named),
+            physical_key: keyboard::key::Physical::Code(keyboard::key::Code::Home),
+            text: None,
+            status: Status::Focused { is_hovered: true },
+            modifiers,
+        };
+        assert!(matches!(manuscript_binding(key(Modifiers::COMMAND)),
+            Some(Binding::Custom(Msg::BookEdge(end))) if end == (named == Named::End)));
+        assert!(!matches!(
+            manuscript_binding(key(Modifiers::COMMAND | Modifiers::SHIFT)),
+            Some(Binding::Custom(Msg::BookEdge(_)))
+        ));
+    }
+}
+#[test]
+fn manuscript_arrows_follow_book_order_without_editing() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    put(&dir, "book-salt/chapters/c1.html", "<p>മഴ</p><p>പുഴ</p>");
+    put(&dir, "book-salt/chapters/c2.html", "<p><br></p>");
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c1");
+    act(&mut app, Action::Move(Motion::Down));
+    assert_eq!(current(&app), "c1");
+    act(&mut app, Action::Move(Motion::Down));
+    assert_eq!(current(&app), "c2");
+    act(&mut app, Action::Move(Motion::Left));
+    assert_eq!(current(&app), "c1");
+    let end = app.editor.cursor().position;
+    assert_eq!((end.line, end.column), (1, "പുഴ".len()));
+    act(&mut app, Action::Move(Motion::Right));
+    assert_eq!(current(&app), "c2");
+    act(&mut app, Action::Move(Motion::Up));
+    assert_eq!(app.editor.cursor().position, end);
+    go(&mut app, "c1");
+    assert_eq!(
+        app.editor.cursor().position,
+        text_editor::Position { line: 0, column: 0 }
+    );
+    let _ = app.update(Msg::BookEdge(true));
+    assert_eq!(current(&app), "c3");
+    assert_eq!(app.editor.cursor().position.column, "Last.".len());
+    act(&mut app, Action::Move(Motion::Right));
+    assert_eq!(current(&app), "c3");
+    let _ = app.update(Msg::BookEdge(false));
+    assert_eq!(current(&app), "c9");
+    for expected in ids(&app).into_iter().skip(1) {
+        while current(&app) != expected {
+            let before = app.editor.cursor().position;
+            act(&mut app, Action::Move(Motion::Right));
+            assert!(current(&app) == expected || app.editor.cursor().position != before);
+        }
+    }
+    assert!(!app.dirty);
+    assert_eq!(on_disk(&dir, "c1"), "<p>മഴ</p><p>പുഴ</p>");
+}
+#[test]
+fn manuscript_wheel_goes_back_from_the_top_and_ignores_zero() {
+    let desk = Desk::new();
+    let (mut app, id, _) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c2");
+    act(&mut app, Action::Scroll { lines: 0 });
+    assert_eq!(current(&app), "c2");
+    act(&mut app, Action::Scroll { lines: -2 });
+    assert_eq!(current(&app), "c1");
+    assert!(!app.dirty);
+}
+#[test]
+fn manuscript_pages_respect_selection_composition_and_saves() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    read(&mut app, id, "book-salt");
+    go(&mut app, "c1");
+    type_in(&mut app, "മഴ");
+    act(&mut app, Action::SelectAll);
+    act(&mut app, Action::Move(Motion::Right));
+    assert_eq!(current(&app), "c1");
+    app.composing = true;
+    act(&mut app, Action::Move(Motion::Right));
+    app.composing = false;
+    assert_eq!(current(&app), "c1");
+    act(&mut app, Action::Move(Motion::PageDown));
+    assert_eq!(current(&app), "c2");
+    assert!(on_disk(&dir, "c1").contains("മഴ"));
+    act(&mut app, Action::Move(Motion::PageUp));
+    assert_eq!(current(&app), "c1");
+}
+#[test]
 fn changing_chapter_saves_first_and_keeps_undo() {
     let desk = Desk::new();
     let (mut app, id, dir) = imported(&desk);
@@ -186,6 +280,7 @@ fn a_failed_save_keeps_the_chapter_on_the_page() {
     lock(&file, true);
     type_in(&mut app, "Long ");
     for msg in [
+        Msg::BookEdge(true),
         Msg::OpenChapter("c3".into()),
         Msg::Shelf,
         Msg::Save,

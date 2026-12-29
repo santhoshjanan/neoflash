@@ -13,6 +13,40 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::{self, Arc, RwLock};
 
+thread_local! {
+    static WHEEL_EDGE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Report whether a synchronous wheel action was blocked by the viewport edge.
+/// Iced's Content hides the buffer and its scroll offset from the caller.
+pub fn scroll_at_edge(perform: impl FnOnce()) -> bool {
+    let previous = WHEEL_EDGE.replace(Some(false));
+    perform();
+    WHEEL_EDGE.replace(previous) == Some(true)
+}
+
+fn at_edge(buffer: &cosmic_text::Buffer, height: f32, lines: i32) -> bool {
+    let scroll = buffer.scroll();
+    if lines < 0 {
+        return scroll.line == 0 && scroll.vertical <= 0.01;
+    }
+    if lines == 0 || height <= 0.0 {
+        return false;
+    }
+    // A logical line can wrap. Count only cached rows in the visible window.
+    let mut space = height + scroll.vertical;
+    for line in &buffer.lines[scroll.line..] {
+        let Some(rows) = line.layout_opt() else {
+            return false;
+        };
+        space -= rows.len() as f32 * buffer.metrics().line_height;
+        if space < -0.01 {
+            return false;
+        }
+    }
+    true
+}
+
 /// Optional highlight payload for spans sharing the editor's line height.
 #[derive(Debug, Clone, Copy)]
 pub struct SizedFont {
@@ -518,6 +552,12 @@ impl editor::Editor for Editor {
                     }
                 }
                 Action::Scroll { lines } => {
+                    if WHEEL_EDGE.get().is_some()
+                        && at_edge(buffer_from_editor(editor), internal.bounds.height, lines)
+                    {
+                        WHEEL_EDGE.set(Some(true));
+                        return;
+                    }
                     editor.action(
                         font_system.raw(),
                         cosmic_text::Action::Scroll {
@@ -534,6 +574,15 @@ impl editor::Editor for Editor {
 
     fn move_to(&mut self, cursor: Cursor) {
         self.with_internal_mut(|internal| {
+            // A cached chapter may have scrolled away from an unchanged caret.
+            // cosmic-text only reveals the cursor when its position changes.
+            if cursor.position.line == 0
+                && cursor.position.column == 0
+                && cursor.selection.is_none()
+            {
+                buffer_mut_from_editor(&mut internal.editor)
+                    .set_scroll(cosmic_text::Scroll::default());
+            }
             // TODO: Expose `Affinity`
             internal.editor.set_cursor(cosmic_text::Cursor {
                 line: cursor.position.line,

@@ -321,7 +321,29 @@ impl App {
 
     // Enter and Backspace may do more in a book. None leaves the key to the editor.
     pub fn key_in_book(&mut self, action: &Action) -> Option<Task<Msg>> {
+        use text_editor::Motion::{Down, Left, PageDown, PageUp, Right, Up};
         match action {
+            Action::Move(motion @ (Left | Right | Up | Down | PageUp | PageDown))
+                if !self.composing && self.editor.content.cursor().selection.is_none() =>
+            {
+                self.run = 0;
+                self.enter_down = false;
+                let before = self.editor.content.cursor().position;
+                self.editor.apply(action.clone());
+                if self.editor.content.cursor().position == before {
+                    self.adjacent_chapter(matches!(motion, Right | Down | PageDown));
+                }
+                Some(Task::none())
+            }
+            Action::Scroll { lines } if !self.composing && self.jotter.is_none() => {
+                let edge = iced::advanced::graphics::text::editor::scroll_at_edge(|| {
+                    self.editor.apply(action.clone());
+                });
+                if edge {
+                    self.adjacent_chapter(*lines > 0);
+                }
+                Some(Task::none())
+            }
             Action::Scroll { .. } => None,
             Action::Edit(Edit::Enter) => {
                 let held = std::mem::replace(&mut self.enter_down, true);

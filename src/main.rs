@@ -151,6 +151,7 @@ enum Msg {
     Imported(Result<(), String>),
     OpenCopied(BookId, String),
     OpenChapter(String),
+    BookEdge(bool),
     Retry,
     Stay,
     Released,
@@ -477,6 +478,20 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
         return Some(text_editor::Binding::Custom(msg));
     }
     known_binding(key)
+}
+fn manuscript_binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
+    use keyboard::{Key, key::Named};
+    if key.modifiers.command()
+        && !key.modifiers.shift()
+        && !key.modifiers.alt()
+        && matches!(key.status, text_editor::Status::Focused { .. })
+        && let Key::Named(named @ (Named::Home | Named::End)) = key.key
+    {
+        return Some(text_editor::Binding::Custom(Msg::BookEdge(
+            named == Named::End,
+        )));
+    }
+    binding(key)
 }
 fn known_binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
     match text_editor::Binding::from_key_press(key) {
@@ -1176,7 +1191,21 @@ impl App {
             }
             Msg::OpenChapter(ref id) => {
                 self.close_peek();
-                self.open_chapter(id);
+                self.visit_boundary(id, false);
+            }
+            Msg::BookEdge(end) => {
+                if !self.composing
+                    && self.screen == Screen::Page
+                    && self.front.is_none()
+                    && let Some(open) = &self.book
+                    && let Some(entry) = if end {
+                        open.book.entries.last()
+                    } else {
+                        open.book.entries.first()
+                    }
+                {
+                    self.visit_boundary(&entry.id.clone(), end);
+                }
             }
             Msg::Retry => {
                 self.retry_list();
@@ -1314,7 +1343,11 @@ impl App {
         text_editor(&page.content)
             .id("draft")
             .on_action(Msg::Edit)
-            .key_binding(binding)
+            .key_binding(if self.screen == Screen::Page && self.book.is_some() {
+                manuscript_binding
+            } else {
+                binding
+            })
             .height(Fill)
             .font(Font::with_name(self.font))
             .size(f32::from(self.size))

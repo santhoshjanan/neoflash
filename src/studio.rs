@@ -300,6 +300,34 @@ impl App {
         }
         Ok(())
     }
+    pub fn visit_boundary(&mut self, id: &str, end: bool) {
+        if self.on_page() != Some(id) || self.front.is_some() {
+            self.open_chapter(id);
+        }
+        // A failed save must leave the caret and selection exactly where they were.
+        if self.on_page() == Some(id) && self.front.is_none() {
+            self.move_caret(if end { usize::MAX } else { 0 }, 0);
+            self.reveal = 2;
+            self.remember();
+        }
+    }
+
+    pub fn adjacent_chapter(&mut self, forward: bool) {
+        let Some(open) = &self.book else { return };
+        let entries = &open.book.entries;
+        let Some(i) = entries.iter().position(|e| e.id == open.current) else {
+            return;
+        };
+        let next = if forward {
+            entries.get(i + 1)
+        } else {
+            i.checked_sub(1).and_then(|n| entries.get(n))
+        };
+        if let Some(entry) = next {
+            self.visit_boundary(&entry.id.clone(), !forward);
+        }
+    }
+
     // The chapter on the page is saved before another one takes its place.
     pub fn open_chapter(&mut self, id: &str) {
         if self.dirty && !self.save_book() {

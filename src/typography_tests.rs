@@ -373,6 +373,11 @@ fn half_visible_lines_stay_inside_the_page() {
             editor.perform(Action::Edit(Edit::Insert('g')));
             layout(&mut editor);
         }
+        assert!(graphics::editor::scroll_at_edge(|| editor.perform(
+            Action::Scroll {
+                lines: if end { 1 } else { -1 }
+            }
+        )));
         renderer.reset(Rectangle::with_size(Size::new(240.0, 170.0)));
         renderer.fill_editor(&editor, page.position(), Color::BLACK, page);
         let shot = renderer.screenshot(Size::new(240, 170), 1.0, Color::WHITE);
@@ -389,6 +394,35 @@ fn half_visible_lines_stay_inside_the_page() {
             "end {end}: ink outside the page, rows {outside:?}"
         );
     }
+}
+#[test]
+fn revisiting_a_scrolled_chapter_reveals_its_unchanged_first_caret() {
+    use iced::advanced::{
+        graphics::text as graphics,
+        text::{Editor as _, Wrapping, editor::Action},
+    };
+    let mut page = graphics::Editor::with_text(&"മഴ word ".repeat(100));
+    let mut high = Indic::new(&("Nirmala UI", 22));
+    let mut layout = |editor: &mut graphics::Editor| {
+        editor.update(
+            iced::Size::new(190., 90.),
+            Font::DEFAULT,
+            iced::Pixels(22.),
+            line_height(22, 22),
+            Wrapping::WordOrGlyph,
+            &mut high,
+        );
+    };
+    layout(&mut page);
+    let start = page.cursor();
+    assert!(!graphics::editor::scroll_at_edge(
+        || page.perform(Action::Scroll { lines: 3 })
+    ));
+    layout(&mut page);
+    assert!(page.buffer().scroll().vertical > 0.);
+    page.move_to(start);
+    layout(&mut page);
+    assert_eq!(page.buffer().scroll().vertical, 0.);
 }
 // A page grows when a box below it closes, and is then scrolled by a part of a line.
 #[test]
