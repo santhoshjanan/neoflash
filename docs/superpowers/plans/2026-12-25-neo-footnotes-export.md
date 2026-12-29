@@ -301,14 +301,18 @@ Windows `./check.ps1` passed 698 tests with 94.56% line coverage. Ubuntu passed 
 - Pairing gives a copied flag an id and a copy of the words of its own, corrects the chapter of a flag that moved, and gives a flag without a note an empty one. A note without a flag stays. Pairing is written with the next change, never when a book is only opened.
 - A file that cannot be read is never written over. Its message is "Sticky notes cannot be read."
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `darlings_read_and_write_as_before`: the existing tests pass unchanged on the shared code.
   - `a_list_from_neo_is_read`, with a field that NeoFlash does not know, and a resolved entry.
   - `a_copied_flag_gets_its_own_note`, `a_moved_flag_belongs_to_its_new_chapter`, `a_flag_without_a_note_gets_an_empty_one`.
   - `opening_a_book_writes_no_list`.
   - `a_damaged_list_is_kept`, `a_failed_write_changes_nothing` at every write in turn.
-- [ ] Implement.
-- [ ] Break three rules on purpose, run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Break three rules on purpose, run the checks on both systems, tick, commit.
+
+**Built on 29 December 2026.** On Windows 818 tests passed, 9 ignored; Ubuntu passed 805. Three rules were broken on purpose (a copied flag sharing a note, a moved flag keeping its chapter, a removed note staying), and a test failed each time. The program is 7,559,168 bytes, 17,920 more than 0.20.0. Nothing on screen uses it yet.
+
+- Ruling: a change to the list that cannot be made stops the whole step, with "Not changed" and the reason. What the step puts into the list is written before the page, and what it removes afterwards.
 
 ### Task 67: Leave a flag and write its note
 
