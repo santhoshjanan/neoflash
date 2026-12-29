@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The writer starts each task.
 
-**Status** Written and approved on 29 December 2026. Tasks 80 and 81 are built. Tasks 82 and 83 are not started.
+**Status** Written and approved on 29 December 2026. Tasks 80 to 82 are built. Task 83 is not started.
 
 **Goal:** Every book on the Bookshelf has its own offline picture, in one of eight styles of our own, and can be given a new one.
 
@@ -132,7 +132,7 @@ Msg::NewCover
 - **New cover** sits above Cancel in a book's actions. After it, the question closes, the focus stays on the book and the picture is asked for.
 - `locate` calls `relink` for a linked file, and first notes the old path as the seed when none was kept.
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `the_next_seed_counts_up`: the three cases above.
   - `a_new_cover_changes_one_key`: `book.json` with `coverSeed`, `coverImage`, `coverMode` and an unknown key keeps all of them; `book.json.bak` holds the old bytes.
   - `a_damaged_or_read_only_book_is_left_alone`: an error, and the bytes are unchanged.
@@ -142,9 +142,14 @@ Msg::NewCover
   - `a_cover_survives_a_snapshot_restore`: New cover, restore an older book snapshot: the seed is the same.
   - `locate_keeps_the_shelf_and_the_cover`: a completed linked file is moved and located: still on Completed, same seed.
   - `a_cover_that_cannot_be_saved_says_so`: the question shows `Cover not changed. …`, and the seed is the old one.
-- [ ] Run them. Expected: fail. Implement. Expected: pass.
-- [ ] Add New cover to the Bookshelf part of the README.
-- [ ] `./check.ps1`. Commit: `Give a book a new cover`.
+- [x] Run them. Expected: fail. Implement. Expected: pass.
+- [x] Add New cover to the Bookshelf part of the README.
+- [x] `./check.ps1`. Commit: `Give a book a new cover`.
+
+**Built on 29 December 2026.** On Windows 782 tests passed, 9 ignored; Ubuntu passed 769. `neoflash.exe` is 6,646,784 bytes, 249,856 more than 0.18.0. In the built program, New cover changed a linked file's cover at once, kept the focus and stayed after a restart.
+
+- The Locate fault was real in 0.18.0: with the repair off, its test found a completed file back on Works in Progress.
+- An older test that lists the actions now expects New cover.
 
 ### Task 83: Accept and record 0.19.0
 
