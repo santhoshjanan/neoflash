@@ -1023,7 +1023,7 @@ Classic covers (R23), built as 0.19.0 from Tasks 80 to 83. Approved by the write
 
 ## Task 87: acceptance of 0.20.0 · 29 December 2026
 
-Custom cover pictures (R25), built as 0.20.0 from Tasks 84 to 87. Waiting for the writer to try it. Not released.
+Custom cover pictures (R25), built as 0.20.0 from Tasks 84 to 87. Approved by the writer on 29 December 2026. Not released.
 
 - `check.ps1` on Windows: 805 tests passed, 9 ignored, 94.30% line coverage (`pictures.rs` 96.77%). Ubuntu: 792 passed. Clippy was clean on both, and the release build for Windows succeeded.
 - `neoflash.exe` is 7,541,248 bytes, 894,464 more than 0.19.0 (limit 900 KB, so little room is left).
