@@ -435,3 +435,63 @@ fn the_list_does_not_open_over_words_that_cannot_be_saved() {
     assert_eq!((app.screen, app.dirty), (Screen::Page, true));
     assert!(app.noted_page.is_none());
 }
+#[test]
+fn a_restored_flag_that_now_sits_elsewhere_gets_its_own_note() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk);
+    let _ = app.update(Msg::Save);
+    // The flag moves from the second chapter to the first, and then the second is
+    // restored from a snapshot that still has it.
+    put(&book, "chapters/c2.html", "<p>Dry.</p>");
+    put(
+        &book,
+        "chapters/c1.html",
+        format!("<p>Moved {}</p>", flag("b")),
+    );
+    let _ = app.update(Msg::OpenChapter("c1".into()));
+    let _ = app.update(Msg::OpenChapter("c2".into()));
+    look(&mut app);
+    let _ = app.update(Msg::Versions(versions::Act::Show(0)));
+    let chapters = &app.past.as_ref().unwrap().chapters;
+    let at = chapters.iter().position(|c| c.id == "c2").unwrap();
+    let _ = app.update(Msg::Versions(versions::Act::Chapter(at)));
+    let _ = app.update(Msg::Versions(versions::Act::Restore(false)));
+    let _ = app.update(Msg::Versions(versions::Act::Sure));
+    assert!(chapter(&book, "c2").contains('⚑') && !chapter(&book, "c2").contains(&flag("b")));
+    let all = kept(&book);
+    let copies = all.iter().filter(|note| note.2 == "Rain?");
+    assert_eq!(copies.count(), 2, "{all:?}");
+}
+// For acceptance: tools/check-neo-copy.js --stickies <library> <book> <folder>
+//   NEOFLASH_COPY=<folder>/<book> NEOFLASH_NAMES=<its output> cargo test sticky_notes_match -- --ignored
+#[test]
+#[ignore = "needs a copy and the output of tools/check-neo-copy.js"]
+fn sticky_notes_match_what_neo_reads_and_writes() {
+    let var = |name| std::env::var_os(name).expect("both variables are set");
+    let book = PathBuf::from(var("NEOFLASH_COPY"));
+    let printed = fs::read_to_string(var("NEOFLASH_NAMES")).unwrap();
+    let theirs = printed
+        .lines()
+        .filter_map(|line| line.strip_prefix("NEO sticky\t"));
+    let theirs: Vec<Value> = theirs
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let ours = kept(&book);
+    let ours: Vec<Value> = ours
+        .iter()
+        .map(|(id, chapter, text)| json!({ "id": id, "chapter": chapter, "text": text }))
+        .collect();
+    assert_eq!(ours, theirs);
+    // Every flag, NEO's own too, is read on its page and has its note.
+    let meta: Value = serde_json::from_slice(&fs::read(book.join("book.json")).unwrap()).unwrap();
+    let mut found = 0;
+    for id in meta["chapterOrder"].as_array().unwrap() {
+        let html = chapter(&book, id.as_str().unwrap());
+        for flag in Chapter::parse(&html).unwrap().flags() {
+            let note = theirs.iter().find(|note| note["id"] == flag.as_str());
+            assert_eq!(note.expect("a note")["chapter"], *id);
+            found += 1;
+        }
+    }
+    assert!(found > 2);
+}

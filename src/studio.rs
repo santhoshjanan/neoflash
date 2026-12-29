@@ -233,6 +233,8 @@ impl App {
         match open.book.save(&open.current, &html) {
             Ok(saved) => {
                 open.saved = html;
+                let page = open.current.clone();
+                self.point_notes(&[page]);
                 // The recovery copy stays until the note is in its list too.
                 if let Err(why) = self.save_note() {
                     self.failed = Some(why);

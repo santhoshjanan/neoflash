@@ -1383,3 +1383,58 @@ fn a_damaged_note_list_does_not_hold_a_flag_on_the_page() {
     assert_eq!(app.editor.text(), "Word");
     assert_eq!(fs::read_to_string(book.join("stickies.json")).unwrap(), "{");
 }
+// Cuts the word and its flag from the chapter that `begin` made.
+fn cut_flag(app: &mut App, words: &str) {
+    at(app, 0, 3);
+    flagged(app, words);
+    select(app, (0, 0), (0, "One⚑ ".len()));
+    send(app, Msg::Cut);
+}
+fn paste(app: &mut App) {
+    let words = app.carried.as_ref().unwrap().words.clone();
+    send(app, Msg::Pasted(Some(words)));
+}
+#[test]
+fn a_flag_pasted_into_another_chapter_takes_its_note_along() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    cut_flag(&mut app, "Tide");
+    send(&mut app, Msg::OpenChapter("c1".into()));
+    paste(&mut app);
+    send(&mut app, Msg::Save);
+    assert_eq!(notes(&book), [("c1".to_string(), "Tide".to_string())]);
+}
+#[test]
+fn a_flag_pasted_twice_gets_a_note_of_its_own() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    cut_flag(&mut app, "Tide");
+    paste(&mut app);
+    paste(&mut app);
+    let ids = app.editor.chapter().unwrap().flags();
+    assert!(ids.len() == 2 && ids[0] != ids[1], "{ids:?}");
+    let two = ("c3".to_string(), "Tide".to_string());
+    assert_eq!(notes(&book), [two.clone(), two.clone()]);
+    // Undo takes the copy and its note, and redo brings them back.
+    send(&mut app, Msg::Undo);
+    assert_eq!(notes(&book), std::slice::from_ref(&two));
+    send(&mut app, Msg::Redo);
+    assert_eq!(notes(&book), [two.clone(), two.clone()]);
+    // The same into a chapter other than the one that has the flag.
+    send(&mut app, Msg::OpenChapter("c1".into()));
+    paste(&mut app);
+    let other = app.editor.chapter().unwrap().flags();
+    assert!(other.len() == 1 && !ids.contains(&other[0]), "{other:?}");
+    assert_eq!(notes(&book)[2], ("c1".to_string(), "Tide".to_string()));
+}
+#[test]
+fn a_pasted_flag_without_a_note_gets_an_empty_one() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    cut_flag(&mut app, "Tide");
+    fs::write(book.join("stickies.json"), "[]").unwrap();
+    paste(&mut app);
+    assert_eq!(notes(&book), [("c3".to_string(), String::new())]);
+    send(&mut app, Msg::Undo);
+    assert!(notes(&book).is_empty());
+}

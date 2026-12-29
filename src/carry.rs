@@ -212,6 +212,8 @@ impl App {
                 done.both |= beside;
                 let taken = take_notes(&open.book, step);
                 self.arranged(step, done);
+                let written = step.chapters.iter().map(|(id, ..)| id.clone());
+                self.point_notes(&written.collect::<Vec<_>>());
                 if !taken {
                     self.refused = Some(BOTH.into());
                 }

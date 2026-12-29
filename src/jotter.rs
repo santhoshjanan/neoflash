@@ -4,7 +4,7 @@
 use super::*;
 use darlings::{Darling, Edit as Move};
 use history::{Caret, Step};
-use markup::{Chapter, DAGGER, FLAG, Mark, Place};
+use markup::{Chapter, DAGGER, FLAG, Mark, Passage, Place};
 use stickies::Sticky;
 use text_editor::{Action, Cursor, Edit, Position};
 
@@ -123,8 +123,7 @@ impl App {
             self.open_flag(at, &id, before, false);
             return self.settle();
         }
-        let now = u128::try_from((self.moment)()).unwrap_or_default();
-        let id = chapters::id("s", now, 3);
+        let id = self.flag_id();
         let added = before
             .add_mark(b, &Mark::Flag(id.clone()))
             .and_then(|(mut next, past)| {
@@ -238,29 +237,123 @@ impl App {
             self.refused = Some(error.to_string());
         }
     }
-    // Flags that an edit took off the page take their notes along, in the same step.
-    // The page is saved first.
-    pub fn drop_notes(&mut self, flags: Vec<String>) {
-        let Some(dir) = self.book_dir().filter(|_| !flags.is_empty()) else {
+    fn flag_id(&self) -> String {
+        let now = u128::try_from((self.moment)()).unwrap_or_default();
+        chapters::id("s", now, 3)
+    }
+    // The flags of a passage that is about to be pasted, each with the words of its
+    // note. One whose id the book already has gets an id of its own, as in NEO.
+    pub fn own_flags(&self, passage: &mut Passage) -> Vec<(String, String)> {
+        let flags = passage.paper().map(|paper| paper.flags());
+        let flags = flags.unwrap_or_default();
+        let (Some(dir), Some(open)) = (self.book_dir(), &self.book) else {
+            return Vec::new();
+        };
+        let all = stickies::list(&dir).unwrap_or_default();
+        let on_page = self.editor.chapter().map(Chapter::flags);
+        let mut taken = on_page.unwrap_or_default();
+        let others = open.book.entries.iter().filter(|e| e.id != open.current);
+        let others: Vec<_> = others.filter_map(|e| open.book.file_of(&e.id)).collect();
+        let mut arrivals = Vec::new();
+        let mut from = 0;
+        for id in flags {
+            let mark = format!("data-sid=\"{id}\"");
+            let used = taken.contains(&id) || others.iter().any(|html| html.contains(&mark));
+            let note = all.iter().find(|note| note.id() == id);
+            let words = note.map_or("", |note| note.text()).to_owned();
+            let Some(at) = passage.html[from..].find(&mark).map(|at| from + at) else {
+                continue;
+            };
+            let new = if used { self.flag_id() } else { id };
+            let marked = format!("data-sid=\"{new}\"");
+            passage.html.replace_range(at..at + mark.len(), &marked);
+            from = at + marked.len();
+            taken.push(new.clone());
+            arrivals.push((new, words));
+        }
+        arrivals
+    }
+    // Flags that an edit took off the page take their notes along, and a flag that
+    // arrived without a note of its own gets one, in the same step. The page is saved
+    // first.
+    pub fn follow_flags(&mut self, gone: Vec<String>, arrivals: Vec<(String, String)>) {
+        if gone.is_empty() && arrivals.is_empty() {
+            return;
+        }
+        let (Some(dir), Some(here)) = (self.book_dir(), self.on_page().map(str::to_owned)) else {
             return;
         };
-        let drops: Vec<_> = flags
+        // A list that cannot be read is left as it is, and the page changes all the same.
+        let Ok(all) = stickies::list(&dir) else {
+            return;
+        };
+        let on_page = self.editor.chapter().map(Chapter::flags);
+        let on_page = on_page.unwrap_or_default();
+        let mut edits: Vec<_> = gone
             .iter()
             .map(|id| stickies::Edit::Drop { id: id.clone() })
             .collect();
-        // A list that cannot be read is left as it is, and the flag still goes.
-        let Ok(back) = stickies::undo(&dir, &drops) else {
+        let new = arrivals
+            .into_iter()
+            .filter(|(id, _)| on_page.contains(id) && !all.iter().any(|note| note.id() == id));
+        edits.extend(new.map(|(id, words)| stickies::Edit::Put {
+            at: usize::MAX,
+            sticky: stickies::Sticky::new(&id, &here).with_text(&words),
+        }));
+        if edits.is_empty() {
+            return;
+        }
+        let Ok(back) = stickies::undo(&dir, &edits) else {
             return;
         };
         if self.modified() && !self.save_book() {
             return;
         }
-        self.write_stickies(&drops);
-        self.history.noted(drops, back);
-        self.say(match flags.len() {
-            1 => "Sticky note removed. Ctrl+Z brings it back.".into(),
-            n => format!("{n} sticky notes removed. Ctrl+Z brings them back."),
+        self.write_stickies(&edits);
+        self.history.noted(edits, back);
+        match gone.len() {
+            0 => {}
+            1 => self.say("Sticky note removed. Ctrl+Z brings it back.".into()),
+            n => self.say(format!(
+                "{n} sticky notes removed. Ctrl+Z brings them back."
+            )),
+        }
+    }
+    // A note says which chapter its flag is in. That follows the page whenever a
+    // chapter is written, so it is not a step of its own.
+    pub fn point_notes(&mut self, ids: &[String]) {
+        let (Some(dir), Some(open)) = (self.book_dir(), &self.book) else {
+            return;
+        };
+        // A chapter that has left the book keeps its file, which no longer says anything.
+        let listed = ids.iter().filter(|id| open.book.lists(id));
+        let pages = listed.filter_map(|id| {
+            let chapter = open.book.file_of(id).and_then(Chapter::parse)?;
+            Some((id, chapter.flags()))
         });
+        let pages: Vec<_> = pages.filter(|(_, flags)| !flags.is_empty()).collect();
+        if pages.is_empty() {
+            return;
+        }
+        // A list that cannot be read or written is tried again with the next change.
+        let Ok(all) = stickies::list(&dir) else {
+            return;
+        };
+        let mut moves = Vec::new();
+        for (id, flags) in pages {
+            for note in all.iter().filter(|note| note.chapter() != Some(id)) {
+                if flags.iter().any(|flag| flag == note.id()) {
+                    let sticky = note.clone().with_chapter(id);
+                    moves.push(stickies::Edit::Put {
+                        at: usize::MAX,
+                        sticky,
+                    });
+                }
+            }
+        }
+        if !moves.is_empty() {
+            let _ = stickies::change(&dir, &moves, &mut |_| Ok(()));
+        }
     }
     fn open_jotter(&mut self, at: Place, words: &str, before: Chapter, new: bool) {
         let first = one_line(words);

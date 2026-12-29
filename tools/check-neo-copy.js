@@ -23,6 +23,9 @@
 // With --footnotes <library> <book> <new folder>, NEO's own export code numbers and reads
 // every footnote of a book, and each must have the form NEO writes. Then NEO writes two
 // of its own into a duplicate, which stays in the new folder, for NeoFlash to read.
+// With --stickies <library> <book> <new folder>, NEO's own code pairs every flag of a book
+// with its note and must find nothing to correct. Then it takes in a list from another
+// device, leaves a flag of its own in a duplicate and writes both, for NeoFlash to read.
 // With --shelves <library> <new folder>, NEO's own code reads the list of a duplicate and
 // draws up each pen name's shelves. Every book folder must be on exactly one of them, and
 // every shelf must have what NEO's window code asks of it. The duplicate stays there.
@@ -313,7 +316,7 @@ function markElement() {
   const escape = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u00a0/g, '&nbsp;');
   const element = {
     textContent: '',
-    dataset: Object.defineProperty({}, 'note', set('data-note')),
+    dataset: Object.defineProperties({}, { note: set('data-note'), sid: set('data-sid') }),
     get outerHTML() { return `<span${attrs.map(([name, value]) => ` ${name}="${escape(value)}"`).join('')}>${this.textContent}</span>`; }
   };
   return Object.defineProperties(element, { className: set('class'), contentEditable: set('contenteditable') });
@@ -429,6 +432,70 @@ async function notes(library, book, folder) {
     for (const name of names) console.log(`NEO notes\t${JSON.stringify({ file: `${name}.html`, html: await call('aux:read', book, name), lines: noteLines(disk(name)) })}`);
     console.log(`NEO kept\t${JSON.stringify({ file: kept, before: mine, own, last })}`);
     console.log(`Read by NEO: ${names.length} pages of notes`);
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+async function stickies(library, book, folder) {
+  if (fs.existsSync(folder)) throw new Error('The new folder is there already');
+  const before = hashes(library);
+  fs.cpSync(library, folder, { recursive: true, preserveTimestamps: true });
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const call = loadNeo(folder, temp);
+    const meta = await call('book:readMeta', book);
+    const mine = await call('json:read', book, 'stickies');
+    if (!Array.isArray(mine) || !mine.length) throw new Error('The book has no sticky notes');
+    const marks = [];
+    const texts = {};
+    for (const id of meta.chapterOrder) {
+      texts[id] = await call('chapter:read', book, id) || '';
+      for (const [, sid] of texts[id].matchAll(/<span class="ph-mark" data-sid="([^"]*)"/g)) {
+        marks.push({ dataset: { sid }, closest: () => ({ dataset: { id } }) });
+      }
+      if ((texts[id].match(/\bph-mark\b/g) || []).length !== marks.filter((mark) => mark.closest().dataset.id === id).length) throw new Error(`A flag NEO may not read: ${id}`);
+    }
+    if (!marks.length) throw new Error('No flag is on a page');
+    const context = vm.createContext({
+      book: meta,
+      stickies: JSON.parse(JSON.stringify(mine)),
+      document: { querySelectorAll: () => marks, createElement: markElement },
+      writeSidecar() { throw new Error(`NEO would correct the list: ${JSON.stringify(context.stickies)}`); },
+      renderStickies() {},
+      renderNav() {}
+    });
+    vm.runInContext([
+      from('footnotes.js', 'function reconcileMarks', 'function resolveSticky'),
+      from('cards.js', 'function mergeSidecar', 'function writeSidecar')
+    ].join('\n'), context);
+    const run = (code, values = {}) => { Object.assign(context, values); return vm.runInContext(code, context); };
+    const was = marks.map((mark) => mark.dataset.sid);
+    run('reconcileMarks()');
+    if (marks.some((mark, i) => mark.dataset.sid !== was[i])) throw new Error('NEO would give a flag another id');
+    console.log(`NEO pairs ${marks.length} flags and finds nothing to correct`);
+    // One from another device.
+    const other = { id: 's-other', chapterId: meta.chapterOrder[0], text: 'From another device', resolved: false };
+    // And one left in NEO, with NEO's own code for the mark and for the list.
+    const last = meta.chapterOrder[meta.chapterOrder.length - 1];
+    const mark = run([
+      from('footnotes.js', "const sid = 's-'", 'const range = sel.getRangeAt(0)'),
+      from('footnotes.js', "stickies.push({ id: sid", "writeSidecar(book.id, 'stickies'"),
+      'span.outerHTML'
+    ].join('\n').replace(/^const /gm, 'var '), { currentChapterId: last, stickies: [] });
+    const [own] = context.stickies;
+    own.text = 'Written in NEO\n\u0d2e\u0d34, the second line';
+    const all = run('mergeSidecar(mine, [...mine, own], [...mine, other], false)', { mine, own, other });
+    await call('json:write', book, 'stickies', JSON.parse(JSON.stringify(all)));
+    const added = `${texts[last]}<p>Left in NEO ${mark} here.</p>`;
+    await call('chapter:write', book, last, added, texts[last]);
+    if (await call('chapter:read', book, last) !== added) throw new Error('NEO did not write its chapter');
+    const now = await call('json:read', book, 'stickies');
+    if (JSON.stringify(now.slice(0, mine.length)) !== JSON.stringify(mine)) throw new Error('NEO changed what NeoFlash wrote');
+    if (now.length !== mine.length + 2) throw new Error('NEO did not add the two notes');
+    for (const note of now) console.log(`NEO sticky\t${JSON.stringify({ id: note.id, chapter: note.chapterId, text: note.text })}`);
+    console.log(`Kept by NEO: ${mine.length} notes, and 2 added`);
     if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
@@ -566,6 +633,7 @@ async function main() {
   if (original === '--covers' && copy && rest.length === 1) return covers(copy, rest[0]);
   if (original === '--snapshots' && copy && rest.length === 2) return snapshots(copy, ...rest);
   if (original === '--footnotes' && copy && rest.length === 2) return footnotes(copy, ...rest);
+  if (original === '--stickies' && copy && rest.length === 2) return stickies(copy, ...rest);
   if (original === '--darlings' && copy && rest.length === 2) return darlings(copy, ...rest);
   if (original === '--notes' && copy && rest.length === 2) return notes(copy, ...rest);
   if (original === '--days' && copy && rest.length === 1) return days(copy, rest[0]);

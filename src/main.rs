@@ -1020,7 +1020,7 @@ impl App {
         if changes && !travels && !self.writing() {
             return self.settle();
         }
-        let transfer = match &msg {
+        let mut transfer = match &msg {
             Msg::EditCarried(_, transfer) => Some(transfer.clone()),
             _ => None,
         };
@@ -1096,6 +1096,10 @@ impl App {
                 {
                     return task;
                 }
+                let mut arrivals = Vec::new();
+                if let Some(carried::Transfer::Paste { passage, .. }) = &mut transfer {
+                    arrivals = self.own_flags(passage);
+                }
                 let done = self.editor.apply_transfer(a, transfer.as_ref(), false);
                 if editing {
                     self.refused = (!done).then(|| FIXED.into());
@@ -1103,12 +1107,12 @@ impl App {
                 if editing && done {
                     let flags = std::mem::take(&mut self.editor.unflagged);
                     if let Some(task) = self.keep_shed() {
-                        self.drop_notes(flags);
+                        self.follow_flags(flags, arrivals);
                         return task;
                     }
                     self.note_step();
                     let task = self.changed();
-                    self.drop_notes(flags);
+                    self.follow_flags(flags, arrivals);
                     return task;
                 }
                 return Task::none();

@@ -333,17 +333,34 @@ impl App {
             Some((page, html.clone(), html))
         };
         // A flag may come back whose note is gone. It gets an empty one with the restore.
+        // One that has moved to another chapter since gets a note of its own.
         let dir = open.dir.join(&open.folder);
         let mut stickies = Vec::new();
         if let Ok(all) = stickies::list(&dir) {
             let mut known: Vec<_> = all.iter().map(|note| note.id().to_owned()).collect();
-            for (id, _, after) in &chapters {
-                for flag in after.iter().flat_map(Chapter::flags) {
-                    if !known.contains(&flag) {
-                        let sticky = stickies::Sticky::new(&flag, id);
+            let staying = plan.to.order.iter().filter(|id| !plan.files.contains(id));
+            let staying: Vec<_> = staying.filter_map(|id| now.texts.get(id)).collect();
+            let at_time = u128::try_from((self.moment)()).unwrap_or_default();
+            for (id, _, after) in &mut chapters {
+                for flag in after.iter().flat_map(Chapter::flags).collect::<Vec<_>>() {
+                    let mark = format!("data-sid=\"{flag}\"");
+                    let mut own = flag.clone();
+                    let mut words = "";
+                    if staying.iter().any(|html| html.contains(&mark)) {
+                        let renamed = after.as_ref().and_then(|chapter| {
+                            own = crate::chapters::id("s", at_time, 3);
+                            let marked = format!("data-sid=\"{own}\"");
+                            Chapter::parse(&chapter.html().replacen(&mark, &marked, 1))
+                        });
+                        *after = renamed;
+                        let note = all.iter().find(|note| note.id() == flag);
+                        words = note.map_or("", |note| note.text());
+                    }
+                    if !known.contains(&own) {
+                        let sticky = stickies::Sticky::new(&own, id).with_text(words);
                         let at = usize::MAX;
                         stickies.push(stickies::Edit::Put { at, sticky });
-                        known.push(flag);
+                        known.push(own);
                     }
                 }
             }
