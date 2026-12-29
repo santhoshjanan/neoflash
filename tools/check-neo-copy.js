@@ -27,8 +27,9 @@
 // draws up each pen name's shelves. Every book folder must be on exactly one of them, and
 // every shelf must have what NEO's window code asks of it. The duplicate stays there.
 // With --covers <library> <new folder>, NEO's own code reads every book of a duplicate that
-// has a cover chosen in NeoFlash and writes it back. That choice and every cover setting of
-// NEO's must still be what they were. The duplicate stays there.
+// has a cover chosen in NeoFlash or a picture of its own, and writes it back. That choice and
+// every cover setting of NEO's must still be what they were, and NEO must read the picture.
+// The duplicate stays there.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -491,8 +492,12 @@ async function covers(library, folder) {
     const call = loadNeo(folder, temp);
     const onDisk = (dir, book) => JSON.parse(fs.readFileSync(path.join(dir, book, 'book.json'), 'utf8'));
     const books = fs.readdirSync(folder).filter((name) => name.startsWith('book-') && fs.existsSync(path.join(folder, name, 'book.json'))).sort();
-    const chosen = books.filter((book) => onDisk(library, book).neoflashCover !== undefined);
-    if (!chosen.length) throw new Error('No book has a chosen cover');
+    const chosen = books.filter((book) => {
+      const meta = onDisk(library, book);
+      return meta.neoflashCover !== undefined || typeof meta.coverImage === 'string';
+    });
+    if (!chosen.length) throw new Error('No book has a chosen cover or a picture');
+    let pictures = 0;
     for (const book of chosen) {
       const meta = await call('book:readMeta', book);
       await call('book:writeMeta', book, meta, [...(meta.chapterOrder || [])]);
@@ -500,9 +505,15 @@ async function covers(library, folder) {
       for (const key of ['neoflashCover', 'coverSeed', 'coverImage', 'coverMode', 'coverArt']) {
         if (JSON.stringify(was[key]) !== JSON.stringify(now[key])) throw new Error(`NEO did not keep ${key} of ${book}`);
       }
-      console.log(`NEO kept\t${JSON.stringify({ book, neoflashCover: now.neoflashCover })}`);
+      if (typeof was.coverImage === 'string') {
+        const picture = await call('cover:read', book, was.coverImage);
+        const file = path.join(library, book, was.coverImage);
+        if (!picture || picture.base64 !== fs.readFileSync(file).toString('base64')) throw new Error(`NEO does not read the picture of ${book}: ${was.coverImage}`);
+        pictures += 1;
+      }
+      console.log(`NEO kept\t${JSON.stringify({ book, neoflashCover: now.neoflashCover, coverImage: now.coverImage, coverMode: now.coverMode })}`);
     }
-    console.log(`Read and written by NEO: ${chosen.length} books with a chosen cover, each kept`);
+    console.log(`Read and written by NEO: ${chosen.length} books, each cover setting kept, ${pictures} pictures read`);
     if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
