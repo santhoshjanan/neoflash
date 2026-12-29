@@ -95,16 +95,22 @@ pub fn remove_art(library: &Path, folder: &str) -> io::Result<()>;
 
 All three, and `set_cover`, change `book.json` through one private `change_meta`, which keeps its checks and its `.bak`.
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `setting_copies_then_lists_then_tidies`: one `cover-<millis>.jpg` for a `.jpeg` source, `coverImage` and `coverMode: "image"`, other keys unchanged, older `cover-<n>.*` gone, `art-1.png` and `cover-notes.txt` kept, source unchanged.
   - `the_current_picture_can_be_chosen_again`.
   - `a_refused_or_failed_set_changes_nothing`: not a picture, too large, damaged or read-only `book.json` — same files as before, no half copy.
   - `removing_saves_the_list_before_deleting`: `coverImage` is null and `cover-<n>.*` are gone; with a read-only list nothing is deleted.
   - `hiding_keeps_the_picture`.
   - `a_picture_survives_a_restore`.
-- [ ] Run them. Expected: fail, as the functions do not exist.
-- [ ] Write the three functions. Run all tests. Expected: pass.
-- [ ] `./check.ps1`. Commit: `Keep a book's cover picture as NEO does`.
+- [x] Run them. Expected: fail, as the functions do not exist.
+- [x] Write the three functions. Run all tests. Expected: pass.
+- [x] `./check.ps1`. Commit: `Keep a book's cover picture as NEO does`.
+
+**Built on 29 December 2026.** On Windows 800 tests passed, 9 ignored; Ubuntu passed 787. The program is 876,032 bytes over 0.19.0, within 900 KB. Nothing on screen uses these yet.
+
+- Ruling: `pictures::check` now returns the ending for the picture's type, so the copy is named by its contents. A PNG named `.jpg` is kept as `.png`, which NEO reads correctly.
+- A copy never takes a name that is in use, and is removed again if the list cannot be saved.
+- Older pictures that cannot be deleted are left as spare files.
 
 ### Task 86: The Cover… list
 
