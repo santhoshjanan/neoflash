@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>NeoFlash cover styles (R23 sketch)</title>
+<style>
+body{background:#1d1d1b;color:#e9e2d0;font:14px system-ui,sans-serif;margin:24px}
+#g{display:grid;grid-template-columns:repeat(4,148px);gap:18px;margin-top:16px}
+canvas{width:148px;height:210px;border-radius:4px;display:block}
+p{text-align:center;margin:6px 0}
+</style>
+<button id="roll">New colours and shapes</button>
+<div id="g"></div>
+<script>
+// A design sketch with made-up books. NeoFlash paints its covers itself; this only shows the look.
+const W=208,H=300,T=Math.PI*2;
+let salt=1;
+function rng(a){return()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+const bt=(r,a,b)=>a+r()*(b-a);
+const hsl=(h,s,l,a=1)=>`hsla(${((h%360)+360)%360},${s}%,${l}%,${a})`;
+function ground(c,a,b){const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,0,W,H)}
+function dot(c,x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,T);c.fill()}
+function glow(c,x,y,r,a,b){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,0,W,H)}
+function line(c,x1,y1,x2,y2,f,w){c.strokeStyle=f;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
+const S={
+Monsoon(c,r){const h=bt(r,195,235);ground(c,hsl(h,30,14),hsl(h-20,35,32));
+for(let i=0;i<5;i++)glow(c,bt(r,0,W),bt(r,0,80),bt(r,50,100),hsl(h,20,45,.35),hsl(h,20,45,0));
+const s=bt(r,.18,.4);for(let i=0;i<150;i++){const x=bt(r,-60,W),y=bt(r,0,H),l=bt(r,10,28);line(c,x,y,x+l*s,y+l,hsl(h,40,82,bt(r,.12,.5)),1)}},
+Backwater(c,r){const h=bt(r,150,200),y=bt(r,150,185);ground(c,hsl(h+180,55,72),hsl(h+150,45,55));
+dot(c,bt(r,60,150),y-bt(r,30,60),bt(r,18,30),hsl(h+200,80,88));
+c.fillStyle=hsl(h,45,22);c.fillRect(0,y,W,H-y);
+for(let i=0;i<70;i++){const yy=y+Math.pow(r(),.8)*(H-y),x=bt(r,-20,W),l=bt(r,12,60);line(c,x,yy,x+l,yy,hsl(h,45,bt(r,35,68),.7),1.5)}
+const bx=bt(r,40,130),by=y+bt(r,18,45);c.fillStyle=hsl(h,50,9);c.beginPath();c.moveTo(bx-34,by);c.quadraticCurveTo(bx,by+16,bx+46,by-5);c.quadraticCurveTo(bx,by+5,bx-34,by);c.fill();
+line(c,bx+4,by+2,bx+4,by-30,hsl(h,50,9),2);dot(c,bx+4,by-32,4,hsl(h,50,9))},
+Kolam(c,r){const h=bt(r,0,360);c.fillStyle=hsl(h,45,20);c.fillRect(0,0,W,H);
+const d=26,n=3+Math.floor(r()*2),cx=W/2,cy=H*.52,ink=hsl(h+40,60,86,.9);
+for(let i=-n;i<=n;i++){const m=n-Math.abs(i);for(let j=-m;j<=m;j++){const x=cx+i*d,y=cy+j*d;dot(c,x,y,2,ink);
+if((i+j)%2===0){c.strokeStyle=ink;c.lineWidth=1.4;c.beginPath();c.ellipse(x,y,d*.62,d*.62,0,0,T);c.stroke()}}}},
+Palm(c,r){const h=bt(r,10,50);ground(c,hsl(h+270,40,28),hsl(h,80,62));
+dot(c,bt(r,50,160),bt(r,150,210),bt(r,22,36),hsl(h+20,95,75));
+const palm=(x,y,len)=>{const k=hsl(h+270,45,9);const lean=bt(r,-30,30);c.strokeStyle=k;c.lineWidth=5;c.beginPath();c.moveTo(x,H);c.quadraticCurveTo(x,y+60,x+lean,y);c.stroke();
+for(let i=0;i<7;i++){const a=-Math.PI+i*Math.PI/6+bt(r,-.2,.2),ex=x+lean+Math.cos(a)*len,ey=y+Math.sin(a)*len*.6+len*.35;c.lineWidth=2;c.beginPath();c.moveTo(x+lean,y);c.quadraticCurveTo((x+lean+ex)/2,y+Math.sin(a)*len*.6-8,ex,ey);c.stroke();
+for(let t=.2;t<1;t+=.09){const px=x+lean+(ex-x-lean)*t,py=y+(ey-y)*t-(1-t)*t*len*.5;line(c,px,py,px+Math.cos(a)*4,py+13*(1-t*.4),k,1.2)}}};
+palm(bt(r,20,70),bt(r,110,150),bt(r,55,75));palm(bt(r,140,190),bt(r,165,200),bt(r,40,55));
+c.fillStyle=hsl(h+270,45,9);c.fillRect(0,H-22,W,22)},
+Lamp(c,r){const h=bt(r,20,42),x=W/2,y=bt(r,170,200);c.fillStyle=hsl(h-20,40,7);c.fillRect(0,0,W,H);
+glow(c,x,y,bt(r,120,180),hsl(h,90,55,.75),hsl(h,90,30,0));
+for(let i=0;i<60;i++)dot(c,bt(r,0,W),bt(r,0,y),bt(r,.5,1.8),hsl(h+10,90,75,bt(r,.15,.6)));
+c.fillStyle=hsl(48,100,82);c.beginPath();c.moveTo(x,y-44);c.quadraticCurveTo(x+17,y-14,x,y);c.quadraticCurveTo(x-17,y-14,x,y-44);c.fill();
+c.fillStyle=hsl(h+8,65,42);c.beginPath();c.moveTo(x-40,y+4);c.quadraticCurveTo(x,y+24,x+40,y+4);c.closePath();c.fill();c.fillRect(x-4,y+14,8,H-y-30);c.fillRect(x-30,H-18,60,6)},
+Hills(c,r){const h=bt(r,0,360);ground(c,hsl(h+30,45,85),hsl(h+10,50,70));
+dot(c,bt(r,40,170),bt(r,70,130),bt(r,14,24),hsl(h+40,70,95));
+for(let k=0;k<5;k++){const base=150+k*30,p=bt(r,0,T),f=bt(r,.015,.04),a=bt(r,10,26);c.fillStyle=hsl(h,30+k*4,58-k*11);c.beginPath();c.moveTo(0,H);
+for(let x=0;x<=W;x+=4)c.lineTo(x,base+Math.sin(x*f+p)*a+Math.sin(x*f*2.7+p*3)*a*.35);c.lineTo(W,H);c.fill()}},
+Galaxy(c,r){const h=bt(r,200,320),x=bt(r,80,130),y=bt(r,110,190),turn=bt(r,0,T);ground(c,hsl(h+20,50,8),hsl(h,45,15));
+glow(c,x,y,90,hsl(h+40,80,70,.55),hsl(h,70,40,0));
+for(let i=0;i<120;i++)dot(c,bt(r,0,W),bt(r,0,H),bt(r,.4,1.1),`rgba(255,255,255,${bt(r,.15,.7)})`);
+for(let i=0;i<420;i++){const t=r()*3*Math.PI,d=5*Math.exp(.3*t),a=t+turn+(i%2)*Math.PI;dot(c,x+Math.cos(a)*d+bt(r,-5,5),y+Math.sin(a)*d*.8+bt(r,-5,5),bt(r,.6,2.1),hsl(h+t*12,80,bt(r,65,90),.75))}},
+Weave(c,r){const h=bt(r,20,55),d=13+Math.floor(r()*5),k=3+Math.floor(r()*3),tint=h+bt(r,120,240);
+for(let i=0;i*d<W;i++)for(let j=0;j*d<H;j++){const acc=(i%k===0)||(j%(k+1)===0),over=(i+j)%2;c.fillStyle=hsl(acc?tint:h,acc?45:38,over?52:40);c.fillRect(i*d,j*d,d,d);
+c.fillStyle='rgba(0,0,0,.22)';over?c.fillRect(i*d,j*d+d-2,d,2):c.fillRect(i*d+d-2,j*d,2,d)}}
+};
+const titles=['Before the Rains','Salt and Cedar','കോലം','The Orchard','വിളക്ക്','Rain','Rain','The Long Mat'];
+function draw(){g.innerHTML='';Object.keys(S).forEach((n,i)=>{const d=document.createElement('div'),v=document.createElement('canvas');v.width=W;v.height=H;
+const c=v.getContext('2d'),r=rng(i*7919+salt*104729);S[n](c,r);
+for(let p=0;p<2600;p++){c.fillStyle=r()<.5?'rgba(255,255,255,.06)':'rgba(0,0,0,.08)';c.fillRect(r()*W,r()*H,1.5,1.5)}
+let s=c.createLinearGradient(0,0,0,130);s.addColorStop(0,'rgba(0,0,0,.6)');s.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=s;c.fillRect(0,0,W,130);
+s=c.createLinearGradient(0,H-55,0,H);s.addColorStop(0,'rgba(0,0,0,0)');s.addColorStop(1,'rgba(0,0,0,.7)');c.fillStyle=s;c.fillRect(0,H-55,W,55);
+c.fillStyle='#fff';c.textAlign='center';c.font='28px Georgia, "Noto Serif Malayalam", serif';
+let lines=[''];titles[i].split(' ').forEach(w=>{const t=(lines[lines.length-1]+' '+w).trim();if(c.measureText(t).width>W-24&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=t});
+lines.forEach((t,k)=>c.fillText(t,W/2,46+k*33));c.font='13px Georgia, serif';c.fillText('A N N   W R I T E R',W/2,H-16);
+const cap=document.createElement('p');cap.textContent=n;d.append(v,cap);g.append(d)})}
+roll.onclick=()=>{salt++;draw()};draw();
+</script>
+</html>
