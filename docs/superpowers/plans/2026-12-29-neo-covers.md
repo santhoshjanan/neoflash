@@ -155,9 +155,19 @@ Msg::NewCover
 
 **Files:** Modify `tools/check-neo-copy.js`, `Cargo.toml`, `Cargo.lock`, `docs/design/review.md`, `docs/parity.md`, `docs/terminology.md`, `docs/review-register.md`, `docs/superpowers/README.md`, `docs/superpowers/plans/2026-12-25-neo-footnotes-export.md`.
 
-- [ ] Add `--covers <library> <new folder>`: in a duplicate, NEO's own code reads each book that has `neoflashCover`, writes it back with `book:writeMeta`, and the key and every `cover…` setting are unchanged. Prove it fails on a made-up book where they differ.
-- [ ] Set the version to 0.19.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
-- [ ] With 100 made-up books, record: program size, memory with 0.18.0 and with 0.19.0 on the Bookshelf, and paint time. Report a missed budget before going on.
+- [x] Add `--covers <library> <new folder>`: in a duplicate, NEO's own code reads each book that has `neoflashCover`, writes it back with `book:writeMeta`, and the key and every `cover…` setting are unchanged. Prove it fails on a made-up book where they differ.
+- [x] Set the version to 0.19.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [x] With 100 made-up books, record: program size, memory with 0.18.0 and with 0.19.0 on the Bookshelf, and paint time. Report a missed budget before going on.
 - [ ] By keys in the built program, with made-up English and Malayalam books: New cover, restart, move, Locate…, a reading-only library, long titles and authors with a goal bar, 780 × 480. 150% needs the writer's display setting: ask, or record it as not checked.
 - [ ] Run `--covers` and `--shelves` on the changed libraries.
 - [ ] Record results. Update parity (L03), terminology (New cover), the register (R23), the version numbers of sticky notes and EPUB, and the handoff. Commit. Ask the writer to try it.
+
+**Stopped on 29 December 2026: the memory budget is missed.** The writer decides before the walkthrough goes on.
+
+- `--covers` is added. On a made-up library it passed a good book, and failed when the key was dropped before NEO wrote.
+- Version 0.19.0: Windows 782 passed, 9 ignored; Ubuntu 769 passed.
+- Program: 6,646,784 bytes, 249,856 more than 0.18.0. Within 300 KB.
+- Painting 100 covers took 48 ms; within 1 s.
+- Memory with 100 books, 100% scale, three runs each: working set 25.4 MB in 0.18.0 and 48.4 to 48.6 MB in 0.19.0, about 23 MB more. **Over the 20 MB budget.**
+- Cause: the 100 pictures are 11.6 MB, and `iced_tiny_skia` keeps a converted copy of each (`raster.rs`).
+

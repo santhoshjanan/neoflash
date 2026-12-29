@@ -26,6 +26,9 @@
 // With --shelves <library> <new folder>, NEO's own code reads the list of a duplicate and
 // draws up each pen name's shelves. Every book folder must be on exactly one of them, and
 // every shelf must have what NEO's window code asks of it. The duplicate stays there.
+// With --covers <library> <new folder>, NEO's own code reads every book of a duplicate that
+// has a cover chosen in NeoFlash and writes it back. That choice and every cover setting of
+// NEO's must still be what they were. The duplicate stays there.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -479,6 +482,33 @@ async function shelves(library, folder) {
   }
 }
 
+async function covers(library, folder) {
+  if (fs.existsSync(folder)) throw new Error('The new folder is there already');
+  const before = hashes(library);
+  fs.cpSync(library, folder, { recursive: true, preserveTimestamps: true });
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const call = loadNeo(folder, temp);
+    const onDisk = (dir, book) => JSON.parse(fs.readFileSync(path.join(dir, book, 'book.json'), 'utf8'));
+    const books = fs.readdirSync(folder).filter((name) => name.startsWith('book-') && fs.existsSync(path.join(folder, name, 'book.json'))).sort();
+    const chosen = books.filter((book) => onDisk(library, book).neoflashCover !== undefined);
+    if (!chosen.length) throw new Error('No book has a chosen cover');
+    for (const book of chosen) {
+      const meta = await call('book:readMeta', book);
+      await call('book:writeMeta', book, meta, [...(meta.chapterOrder || [])]);
+      const [was, now] = [onDisk(library, book), onDisk(folder, book)];
+      for (const key of ['neoflashCover', 'coverSeed', 'coverImage', 'coverMode', 'coverArt']) {
+        if (JSON.stringify(was[key]) !== JSON.stringify(now[key])) throw new Error(`NEO did not keep ${key} of ${book}`);
+      }
+      console.log(`NEO kept\t${JSON.stringify({ book, neoflashCover: now.neoflashCover })}`);
+    }
+    console.log(`Read and written by NEO: ${chosen.length} books with a chosen cover, each kept`);
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // NEO's names for chapters live in its window, so only those functions are loaded.
 function neoNames(meta) {
   const other = { copyright: 'Copyright', dedication: 'Dedication', epigraph: 'Epigraph', prologue: 'Prologue', part: 'Part', epilogue: 'Epilogue', acknowledgments: 'Acknowledgments', about: 'About the Author' };
@@ -522,6 +552,7 @@ async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
   if (original === '--created' && copy) return created(copy);
   if (original === '--shelves' && copy && rest.length === 1) return shelves(copy, rest[0]);
+  if (original === '--covers' && copy && rest.length === 1) return covers(copy, rest[0]);
   if (original === '--snapshots' && copy && rest.length === 2) return snapshots(copy, ...rest);
   if (original === '--footnotes' && copy && rest.length === 2) return footnotes(copy, ...rest);
   if (original === '--darlings' && copy && rest.length === 2) return darlings(copy, ...rest);
