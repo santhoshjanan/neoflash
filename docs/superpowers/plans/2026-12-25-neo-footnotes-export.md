@@ -534,16 +534,24 @@ The contents list, the spacing of a box and the XML escaping moved from `epub.rs
 - When Windows refuses because the file is open in Word, the message is "Not exported · Close The-Seawall.docx in the other program and try again."
 - Leaving the save window changes nothing and says nothing. A book number that was not saved does not stop the export.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `the_newest_words_are_exported`: type, then export without waiting.
   - `a_failed_export_keeps_the_old_file`: at every write in turn.
   - `a_library_is_never_overwritten`: `book.json` and a chapter's folder as the target.
   - `names_keep_malayalam`, and a title of only punctuation gives `Untitled`.
   - `leaving_the_window_changes_nothing`, `an_empty_book_says_so`.
   - `the_menu_has_export_only_in_a_book`.
-- [ ] Implement.
-- [ ] By keys in the real program: both exports of a bilingual book with footnotes and flags, again over the old files, and with the file open in Word. Measure a book of 100 chapters and 300,000 words: the page must take keys all the time, and the file should be ready within 3 seconds.
-- [ ] Break three rules on purpose, run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] By keys in the real program: both exports of a bilingual book with footnotes and flags, again over the old files, and with the file open in Word. Measure a book of 100 chapters and 300,000 words: the page must take keys all the time, and the file should be ready within 3 seconds.
+- [x] Break three rules on purpose, run the checks on both systems, tick, commit.
+
+Done on 29 December 2026. **Export as EPUB…** and **Export as Word…** are in File while a book is open on its page. Checks passed on Windows (907 tests, 94.67% of lines) and Ubuntu (893). The program is 7,907,328 bytes, 231,424 more than before, with one copy of the Rachana font shared by the screen and the EPUB. Three broken rules were each caught: saving the page first, keeping out of libraries, and finishing an export before the window closes.
+
+In the real program on Windows, with a made-up library: both commands by Alt, F and E or W; the suggested name `മഴ-The-Seawall` in the `NeoFlash` folder; a word typed just before is in the Word file; and `check-export.py` matched both files. With the Word file held by Word, the page said to close it and the file stayed as it was. A book of 100 chapters and 300,000 words was ready as EPUB in 177 ms and as Word in 243 ms, the window always answered within 54 ms, and memory went from 80 to at most 90 MB. That run found one fault that the tests had missed: the `NeoFlash` folder itself was refused as inside a library. It has a test now.
+
+Not tried: the windows of Linux and macOS, a network drive, and Controlled folder access refusing the save.
+
+Different from the text above: `Msg::Exported` carries the result only. The system window is asked for in `dialog.rs`. A target counts as inside a library when a folder above it holds `library.json` or `book.json`, or it is in a library that NeoFlash knows. A name without the right ending that would then replace a file is refused, because the window did not ask about that file. While an export runs, the two commands are not listed, and closing the window waits for it. A reason for failing stays on the page until the next change.
 
 ### Task 74: Accept and record 0.22.0
 
