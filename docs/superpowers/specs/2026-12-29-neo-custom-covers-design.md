@@ -1,6 +1,6 @@
 # R25: the writer's own cover pictures
 
-**Status** Written on 29 December 2026 for [R25](../../review-register.md#bookshelf-queue-after-task-64). The writer chose approach A ("Yes, use approach A"). **Waiting for the writer's approval of this design.** No plan and no code yet.
+**Status** Written on 29 December 2026 for [R25](../../review-register.md#bookshelf-queue-after-task-64). The writer chose approach A ("Yes, use approach A"). **Approved** by the writer on 29 December 2026. The [plan](../plans/2026-12-29-neo-custom-covers.md) follows.
 
 ## Intent
 
