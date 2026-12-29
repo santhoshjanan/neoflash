@@ -112,7 +112,7 @@ Msg::Scaled(f32)
 - The writer approved six packages. The build fetched all 30 that the lock file gained, which the writer then approved. Ubuntu also fetched `parking_lot`, `parking_lot_core`, `lock_api` and `scopeguard`, listed in the lock file before. No graphics-card package was built.
 - Not checked: hover, a click and a drag on a pictured cover with the mouse, and another screen scale in the program.
 - A long author name is cut after two lines.
-- The foot of the Lamp style lies near the goal bar's place and can look like one.
+- The foot of the Lamp style lay near the goal bar's place and could look like one. The writer asked for the lamp to be raised, and it was, with a test that first failed.
 
 ### Task 82: New cover
 

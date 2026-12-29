@@ -119,3 +119,21 @@ fn a_shape_outside_the_cover_paints_nothing() {
     }
     assert!(brush.finish().chunks(4).all(|p| p == [0, 0, 0, 255]));
 }
+// Its foot once looked like a goal bar.
+#[test]
+fn the_lamp_stands_clear_of_the_foot_of_its_cover() {
+    let lamps = (0..100).map(|n| format!("book-{n}"));
+    for seed in lamps.filter(|seed| style(seed) == Style::Lamp) {
+        let pixels = paint(&seed, 142, 204);
+        // How red one column is, on average, where the words and the bar go.
+        let red = |x: usize| {
+            let rows = 175..196;
+            let count = rows.len() as f32;
+            rows.map(|y| f32::from(pixels[(y * 142 + x) * 4]))
+                .sum::<f32>()
+                / count
+        };
+        let stem = red(71) - red(79);
+        assert!(stem < 20., "{seed}: {stem}");
+    }
+}

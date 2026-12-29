@@ -107,7 +107,9 @@ fn tree(b: &mut Brush, r: &mut Random, (foot, top): (f32, f32), long: f32, dark:
 // A brass lamp in the dark.
 pub fn lamp(b: &mut Brush, r: &mut Random) {
     let h = r.between(20., 42.);
-    let (x, y) = (W / 2., r.between(170., 200.));
+    let (x, y) = (W / 2., r.between(140., 160.));
+    // Clear of the library name and the goal bar.
+    let foot = H - 56.;
     let night = hsl(h - 20., 40., 7.);
     b.ground(night, night);
     b.glow(x, y, r.between(120., 180.), hsl(h, 90., 55.).alpha(0.75));
@@ -125,8 +127,8 @@ pub fn lamp(b: &mut Brush, r: &mut Random) {
         &curve((x - 40., y + 4.), (x, y + 24.), (x + 40., y + 4.)),
         brass,
     );
-    b.rect(x - 4., y + 14., 8., H - y - 30., brass);
-    b.rect(x - 30., H - 18., 60., 6., brass);
+    b.rect(x - 4., y + 14., 8., foot - y - 14., brass);
+    b.rect(x - 30., foot - 6., 60., 6., brass);
 }
 
 pub fn hills(b: &mut Brush, r: &mut Random) {

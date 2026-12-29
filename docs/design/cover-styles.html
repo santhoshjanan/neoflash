@@ -42,11 +42,11 @@ for(let i=0;i<7;i++){const a=-Math.PI+i*Math.PI/6+bt(r,-.2,.2),ex=x+lean+Math.co
 for(let t=.2;t<1;t+=.09){const px=x+lean+(ex-x-lean)*t,py=y+(ey-y)*t-(1-t)*t*len*.5;line(c,px,py,px+Math.cos(a)*4,py+13*(1-t*.4),k,1.2)}}};
 palm(bt(r,20,70),bt(r,110,150),bt(r,55,75));palm(bt(r,140,190),bt(r,165,200),bt(r,40,55));
 c.fillStyle=hsl(h+270,45,9);c.fillRect(0,H-22,W,22)},
-Lamp(c,r){const h=bt(r,20,42),x=W/2,y=bt(r,170,200);c.fillStyle=hsl(h-20,40,7);c.fillRect(0,0,W,H);
+Lamp(c,r){const h=bt(r,20,42),x=W/2,y=bt(r,140,160);c.fillStyle=hsl(h-20,40,7);c.fillRect(0,0,W,H);
 glow(c,x,y,bt(r,120,180),hsl(h,90,55,.75),hsl(h,90,30,0));
 for(let i=0;i<60;i++)dot(c,bt(r,0,W),bt(r,0,y),bt(r,.5,1.8),hsl(h+10,90,75,bt(r,.15,.6)));
 c.fillStyle=hsl(48,100,82);c.beginPath();c.moveTo(x,y-44);c.quadraticCurveTo(x+17,y-14,x,y);c.quadraticCurveTo(x-17,y-14,x,y-44);c.fill();
-c.fillStyle=hsl(h+8,65,42);c.beginPath();c.moveTo(x-40,y+4);c.quadraticCurveTo(x,y+24,x+40,y+4);c.closePath();c.fill();c.fillRect(x-4,y+14,8,H-y-30);c.fillRect(x-30,H-18,60,6)},
+c.fillStyle=hsl(h+8,65,42);c.beginPath();c.moveTo(x-40,y+4);c.quadraticCurveTo(x,y+24,x+40,y+4);c.closePath();c.fill();c.fillRect(x-4,y+14,8,H-56-y-14);c.fillRect(x-30,H-62,60,6)},
 Hills(c,r){const h=bt(r,0,360);ground(c,hsl(h+30,45,85),hsl(h+10,50,70));
 dot(c,bt(r,40,170),bt(r,70,130),bt(r,14,24),hsl(h+40,70,95));
 for(let k=0;k<5;k++){const base=150+k*30,p=bt(r,0,T),f=bt(r,.015,.04),a=bt(r,10,26);c.fillStyle=hsl(h,30+k*4,58-k*11);c.beginPath();c.moveTo(0,H);
