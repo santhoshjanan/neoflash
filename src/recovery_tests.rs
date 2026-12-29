@@ -160,3 +160,14 @@ fn text_drafts_keep_their_exact_format() {
     let bytes = fs::read_to_string(&store.path).unwrap();
     assert_eq!(bytes, "NF1 1 3 12\nമഴ\nhello");
 }
+
+// A program being started holds a copy of every open file for a moment.
+#[test]
+fn closing_recovery_frees_it_even_while_a_copy_of_the_file_is_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let held = Recovery::acquire(dir.path()).unwrap();
+    let _copy = held._lock.try_clone().unwrap();
+    assert!(Recovery::acquire(dir.path()).is_err());
+    drop(held);
+    assert!(Recovery::acquire(dir.path()).is_ok());
+}

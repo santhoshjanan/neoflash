@@ -128,6 +128,12 @@ pub struct Recovery {
     // The OS releases the lock even if the process is killed.
     _lock: File,
 }
+impl Drop for Recovery {
+    fn drop(&mut self) {
+        // Closing alone leaves it held while a copy of the file is still open.
+        let _ = self._lock.unlock();
+    }
+}
 
 impl Recovery {
     pub fn acquire(dir: &Path) -> io::Result<Self> {
