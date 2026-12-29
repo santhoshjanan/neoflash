@@ -999,6 +999,11 @@ impl App {
                 }
             }
             // The story is not on the page now.
+            Msg::Edit(text_editor::Action::Scroll { lines })
+                if self.front.is_some() && lines > 0 =>
+            {
+                return self.leave_title_downward();
+            }
             Msg::Edit(_) | Msg::EditCarried(..) if self.front.is_some() => return Task::none(),
             Msg::Edit(text_editor::Action::Edit(text_editor::Edit::Enter)) if self.spent => {
                 return Task::none();
@@ -1193,10 +1198,10 @@ impl App {
                 self.close_peek();
                 self.visit_boundary(id, false);
             }
+            Msg::BookEdge(false) if !self.composing && self.may_front() => self.open_front(),
             Msg::BookEdge(end) => {
                 if !self.composing
                     && self.screen == Screen::Page
-                    && self.front.is_none()
                     && let Some(open) = &self.book
                     && let Some(entry) = if end {
                         open.book.entries.last()

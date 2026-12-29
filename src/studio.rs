@@ -325,6 +325,8 @@ impl App {
         };
         if let Some(entry) = next {
             self.visit_boundary(&entry.id.clone(), !forward);
+        } else if !forward {
+            self.enter_title_from_below();
         }
     }
 

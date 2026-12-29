@@ -32,6 +32,62 @@ fn lock(path: &Path, locked: bool) {
 }
 
 #[test]
+fn title_page_is_before_the_first_entry_in_both_directions() {
+    use text_editor::{Action, Motion};
+    let desk = Desk::new();
+    let mut app = book(&desk);
+    enter(&mut app);
+    type_in(&mut app, "മഴ");
+    let _ = app.update(Msg::Edit(Action::Move(Motion::DocumentStart)));
+    for action in [
+        Action::Move(Motion::Up),
+        Action::Scroll { lines: -1 },
+        Action::Move(Motion::PageUp),
+        Action::Move(Motion::Left),
+    ] {
+        let _ = app.update(Msg::Edit(action));
+        assert_eq!(app.field(), Some("front-author"));
+        assert!(!app.dirty);
+        press(&mut app, Named::ArrowDown);
+        assert!(app.front.is_none());
+        assert_eq!(app.editor.cursor().position.column, 0);
+        assert_eq!(app.editor.text(), "മഴ");
+    }
+    let _ = app.update(Msg::BookEdge(false));
+    assert_eq!(app.field(), Some("front-title"));
+    let _ = app.update(Msg::Edit(Action::Scroll { lines: -1 }));
+    assert!(app.front.is_some());
+    let _ = app.update(Msg::Edit(Action::Scroll { lines: 1 }));
+    assert!(app.front.is_none());
+    let _ = app.update(Msg::BookEdge(false));
+    let _ = app.update(Msg::Key(Key::Named(Named::End), Modifiers::COMMAND, false));
+    assert!(app.front.is_none());
+    assert_eq!(app.editor.cursor().position.column, "മഴ".len());
+}
+#[test]
+fn title_navigation_respects_composition_and_failed_writes() {
+    let desk = Desk::new();
+    let mut app = book(&desk);
+    press(&mut app, Named::PageDown);
+    assert_eq!(count(&app), 0);
+    enter(&mut app);
+    let _ = app.update(Msg::TitlePage);
+    let list = file(&app);
+    let _ = app.update(Msg::Composing(true));
+    press(&mut app, Named::PageDown);
+    assert!(app.front.is_some());
+    let _ = app.update(Msg::Composing(false));
+    lock(&list, true);
+    field(&mut app, 0, "മഴ");
+    let _ = app.update(Msg::Edit(text_editor::Action::Scroll { lines: 1 }));
+    assert_eq!(app.front.as_ref().unwrap().words[0], "മഴ");
+    assert!(app.page_status().contains("read-only"));
+    lock(&list, false);
+    press(&mut app, Named::PageDown);
+    assert!(app.front.is_none());
+    assert_eq!(meta(&app)["title"], "മഴ");
+}
+#[test]
 fn a_new_book_opens_on_its_title_page_without_chapters() {
     let desk = Desk::new();
     let app = book(&desk);

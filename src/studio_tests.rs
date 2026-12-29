@@ -199,6 +199,9 @@ fn manuscript_arrows_follow_book_order_without_editing() {
     act(&mut app, Action::Move(Motion::Right));
     assert_eq!(current(&app), "c3");
     let _ = app.update(Msg::BookEdge(false));
+    assert!(app.front.is_some());
+    press(&mut app, Named::PageDown);
+    assert!(app.front.is_none());
     assert_eq!(current(&app), "c9");
     for expected in ids(&app).into_iter().skip(1) {
         while current(&app) != expected {

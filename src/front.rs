@@ -39,6 +39,25 @@ impl App {
             self.show_front();
         }
     }
+    pub fn enter_title_from_below(&mut self) {
+        self.open_front();
+        if let Some(front) = &mut self.front {
+            front.at = FIELDS.len() - 1;
+        }
+    }
+    // Navigation follows the list, including front matter. Only Enter creates a chapter.
+    pub fn leave_title_downward(&mut self) -> Task<Msg> {
+        if self.on_front()
+            && !self.composing
+            && let Some(first) = self
+                .book
+                .as_ref()
+                .and_then(|open| open.book.entries.first())
+        {
+            return self.update(Msg::OpenChapter(first.id.clone()));
+        }
+        Task::none()
+    }
     // The title page as the book has it.
     pub fn show_front(&mut self) {
         self.front = self.book.as_ref().map(|open| Front {
@@ -115,11 +134,15 @@ impl App {
                 }
                 return Some(self.settle());
             }
+            Key::Named(Named::ArrowUp | Named::ArrowDown | Named::PageDown | Named::End)
+                if self.composing =>
+            {
+                return Some(Task::none());
+            }
+            Key::Named(Named::End) if modifiers == Modifiers::COMMAND => Msg::BookEdge(true),
+            Key::Named(Named::PageDown) => return Some(self.leave_title_downward()),
             Key::Named(Named::ArrowDown) if front.at == last => {
-                if !chapter {
-                    return Some(Task::none());
-                }
-                Msg::Story
+                return Some(self.leave_title_downward());
             }
             Key::Named(Named::Tab) if modifiers.shift() => {
                 front.at = front.at.checked_sub(1).unwrap_or(last);
@@ -222,7 +245,15 @@ impl App {
             let above = [0., 10., 40.][at];
             all = all.push(container(field).padding(iced::padding::top(above)));
         }
-        container(all).center_y(Fill).into()
+        iced::widget::mouse_area(container(all).center_y(Fill))
+            .on_scroll(|delta| {
+                use iced::mouse::ScrollDelta::{Lines, Pixels};
+                let (Lines { y, .. } | Pixels { y, .. }) = delta;
+                Msg::Edit(text_editor::Action::Scroll {
+                    lines: if y < 0. { 1 } else { 0 },
+                })
+            })
+            .into()
     }
 }
 #[cfg(test)]

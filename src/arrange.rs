@@ -332,6 +332,9 @@ impl App {
                 self.editor.apply(action.clone());
                 if self.editor.content.cursor().position == before {
                     self.adjacent_chapter(matches!(motion, Right | Down | PageDown));
+                    if self.front.is_some() {
+                        return Some(self.settle());
+                    }
                 }
                 Some(Task::none())
             }
@@ -341,6 +344,9 @@ impl App {
                 });
                 if edge {
                     self.adjacent_chapter(*lines > 0);
+                    if self.front.is_some() {
+                        return Some(self.settle());
+                    }
                 }
                 Some(Task::none())
             }
