@@ -76,6 +76,15 @@ impl Kept {
         };
         other.map(|other| self.order.swap(at, other)).is_some()
     }
+    // The shelf goes where the other is, and those between move up.
+    pub fn take_place(&mut self, all: &[Combined], name: &str, at: &str) {
+        self.ordered(all);
+        let place = |name: &str| self.order.iter().position(|known| known == name);
+        if let (Some(from), Some(to)) = (place(name), place(at)) {
+            let moved = self.order.remove(from);
+            self.order.insert(to, moved);
+        }
+    }
     pub fn rename(&mut self, from: &str, to: &str) {
         self.order.retain(|known| known != to);
         let names = self.order.iter_mut().chain(&mut self.own);

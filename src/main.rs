@@ -161,6 +161,10 @@ enum Msg {
     DeleteShelfSure,
     // What can be done with a book on the Bookshelf.
     Actions(shelves::Item),
+    // Dragging covers and shelves. The press, the movement and the release are
+    // the chapter list's.
+    ShelfPoint(shelf::Dragged, bool),
+    ShelfOver(usize, bool),
     MoveList,
     MoveTo(String),
     OpenChapter(String),
@@ -331,6 +335,9 @@ struct App {
     adding: Option<Option<String>>,
     over: Option<String>,
     drag: Option<Drag>,
+    // The cover or shelf name under the pointer, and the one held.
+    shelf_point: Option<shelf::Dragged>,
+    shelf_held: Option<shelf::Held>,
     naming: Option<Naming>,
     // The earlier versions, while they are shown.
     past: Option<versions::Past>,
@@ -431,6 +438,8 @@ impl Default for App {
             adding: None,
             over: None,
             drag: None,
+            shelf_point: None,
+            shelf_held: None,
             naming: None,
             past: None,
             aside: None,
@@ -853,6 +862,8 @@ impl App {
                 | Msg::Out(_)
                 | Msg::Pressed
                 | Msg::Drag(_)
+                | Msg::ShelfPoint(..)
+                | Msg::ShelfOver(..)
                 | Msg::Edge(_)
                 | Msg::Frame
                 | Msg::Reveal
@@ -902,6 +913,7 @@ impl App {
             Msg::Title(_) | Msg::TitleEdit | Msg::Wake | Msg::Key(..) => false,
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
+            Msg::ShelfPoint(..) | Msg::ShelfOver(..) => false,
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
             Msg::Bar(_) | Msg::Unsaid | Msg::Refocused => false,
@@ -1190,6 +1202,10 @@ impl App {
             Msg::Size(s) => self.size = s,
             Msg::IndicSize(s) => self.indic_size = s,
             Msg::Shelf => self.request_shelf(),
+            // The button also reports a click when a drag ends on it.
+            Msg::OpenBook(_) | Msg::OpenCopied(..) | Msg::ShelfName(_) if self.pulling() => {
+                return Task::none();
+            }
             Msg::OpenBook(id) => self.open_book(id),
             Msg::Locate(id) if self.library.is_copy(id) => {
                 self.locate(id, |_| Self::pick_folder());
@@ -1208,6 +1224,12 @@ impl App {
             }
             Msg::OpenCopied(id, ref folder) => self.open_copied(id, folder),
             Msg::Actions(ref item) => self.open_actions(item.clone()),
+            Msg::ShelfPoint(ref what, there) => self.point_shelf(what.clone(), there),
+            Msg::ShelfOver(place, there) => self.over_shelf(place, there),
+            // The Bookshelf shares the chapter list's press, movement and release.
+            Msg::Pressed if self.screen == Screen::Shelf => self.take_hold(),
+            Msg::Drag(at) if self.shelf_held.is_some() => self.pull(at),
+            Msg::Drop if self.shelf_held.is_some() => self.let_go(),
             Msg::MoveList => self.list_moves(),
             Msg::MoveTo(ref shelf) => self.move_to(shelf),
             Msg::ShelfName(ref name) => self.open_shelf_actions(name),
@@ -1251,6 +1273,8 @@ impl App {
                 }
             }
             Msg::Unfocused => {
+                // Its release would not be heard.
+                self.shelf_held = None;
                 self.stir();
                 self.spent = false;
                 // The keyboard goes back to where it was before the menu.

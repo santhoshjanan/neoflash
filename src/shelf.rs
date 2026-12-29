@@ -249,6 +249,9 @@ impl App {
         self.screen = Screen::Shelf;
         self.ask = None;
         self.front = None;
+        // The covers are about to change under the pointer.
+        self.shelf_point = None;
+        self.shelf_held = None;
         self.rescan();
         let read = self.book.as_ref().map(|o| (o.owner, o.folder.clone()));
         if let Some(read) = read
@@ -1243,6 +1246,11 @@ impl App {
         ) {
             self.stir();
         }
+        // Escape puts back what the mouse holds.
+        if self.shelf_held.is_some() && key == Key::Named(Named::Escape) {
+            self.shelf_held = None;
+            return Task::none();
+        }
         if let Some(done) = self.bar_key(&key, modifiers, repeat) {
             return done;
         }
@@ -1490,14 +1498,14 @@ impl App {
         use iced::Event::{InputMethod, Keyboard, Mouse};
         use iced::mouse::{Button, Event as Pointer};
         use keyboard::Event::{KeyPressed, KeyReleased};
-        // Mouse movement is only followed while an entry is held.
-        let pointer = if self.drag.is_some() {
+        // Mouse movement is only followed while something is held.
+        let pointer = if self.drag.is_some() || self.shelf_held.is_some() {
             event::listen_with(|event, _, _| match event {
                 Mouse(Pointer::CursorMoved { position }) => Some(Msg::Drag(position)),
                 Mouse(Pointer::ButtonReleased(Button::Left)) => Some(Msg::Drop),
                 _ => None,
             })
-        } else if self.over.is_some() {
+        } else if self.over.is_some() || self.shelf_point.is_some() {
             event::listen_with(|event, _, _| match event {
                 Mouse(Pointer::ButtonPressed(Button::Left)) => Some(Msg::Pressed),
                 // A quick click may end before the movement is followed.
@@ -1637,21 +1645,36 @@ impl App {
         let mut body = column![column![header, said].spacing(8), problem]
             .spacing(24)
             .max_width(1010);
-        for shelf in self.combined() {
+        for (place, shelf) in self.combined().into_iter().enumerate() {
+            let marked = self.marks(place, &shelf);
             let Some((i, (name, msg))) = choices.next() else {
                 break;
             };
             let books = shelf.items.len();
             let tiles = books + usize::from(takes_new(&shelf));
-            body = body
-                .push(shelf_label(
-                    name,
-                    books,
-                    msg,
-                    focus == Some(i),
-                    self.settings_dir.is_some(),
-                ))
-                .push(self.rack(choices.by_ref().take(tiles), focus));
+            let label = shelf_label(
+                name,
+                books,
+                msg,
+                focus == Some(i),
+                self.settings_dir.is_some(),
+            );
+            let rack = self.rack(choices.by_ref().take(tiles), focus);
+            let block = container(column![label, rack].spacing(24).width(Fill))
+                .padding(6)
+                .style(move |_| container::Style {
+                    border: Border {
+                        color: if marked { GOLD } else { Color::TRANSPARENT },
+                        width: 2.,
+                        radius: 6.into(),
+                    },
+                    ..Default::default()
+                });
+            body = body.push(
+                mouse_area(block)
+                    .on_enter(Msg::ShelfOver(place, true))
+                    .on_exit(Msg::ShelfOver(place, false)),
+            );
         }
         for (id, found) in &self.copies {
             let note = found.as_ref().and_then(notes);
@@ -1820,8 +1843,12 @@ impl App {
             focused,
         );
         match actions {
-            Some(actions) => mouse_area(tile).on_right_press(actions).into(),
-            None => tile,
+            Some(Msg::Actions(item)) => mouse_area(tile)
+                .on_right_press(Msg::Actions(item.clone()))
+                .on_enter(Msg::ShelfPoint(Dragged::Book(item.clone()), true))
+                .on_exit(Msg::ShelfPoint(Dragged::Book(item), false))
+                .into(),
+            _ => tile,
         }
     }
     // The fonts and sizes, each a button, with the one in use marked.
@@ -2207,12 +2234,12 @@ fn shelf_label<'a>(
         1 => "1 book".into(),
         n => format!("{n} books"),
     };
+    let other = actions.then(|| (msg.clone(), Dragged::Shelf(name.clone())));
     let words = text(name)
         .font(Font::with_name(if indic { "Rachana" } else { "Georgia" }))
         .size(23)
         .wrapping(Wrapping::WordOrGlyph);
     let hint = (focused && actions).then(|| text("Shift+F10 for actions").size(13).color(SOFT));
-    let other = actions.then(|| msg.clone());
     let name = button(words)
         .padding([2, 6])
         .on_press(msg)
@@ -2231,7 +2258,11 @@ fn shelf_label<'a>(
         });
     let name = marked(name, focused);
     let name: Element<_> = match other {
-        Some(msg) => mouse_area(name).on_right_press(msg).into(),
+        Some((msg, held)) => mouse_area(name)
+            .on_right_press(msg)
+            .on_enter(Msg::ShelfPoint(held.clone(), true))
+            .on_exit(Msg::ShelfPoint(held, false))
+            .into(),
         None => name,
     };
     row![
@@ -2440,6 +2471,9 @@ pub fn plain<'a>(label: String, msg: Msg, focused: bool, look: Look) -> Element<
     )
 }
 
+#[path = "shelf_drag.rs"]
+mod drag;
+pub use drag::{Dragged, Held};
 #[cfg(test)]
 #[path = "shelf_tests.rs"]
 pub mod tests;

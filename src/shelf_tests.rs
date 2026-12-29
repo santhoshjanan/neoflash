@@ -1453,3 +1453,131 @@ fn a_damaged_note_or_a_second_window_changes_no_shelf() {
     shift_f10(&mut second);
     assert!(second.ask.is_none());
 }
+fn item(app: &App, title: &str) -> Item {
+    let mut all = app.controls().into_iter();
+    let found = all.find(|(label, _)| label == title).expect(title);
+    app.item_of(&found.1).expect(title)
+}
+// Takes hold of a cover or a shelf's name and pulls it, as the mouse does.
+fn pull(app: &mut App, what: Dragged) {
+    let _ = app.update(Msg::ShelfPoint(what, true));
+    let _ = app.update(Msg::Pressed);
+    let _ = app.update(Msg::Drag(iced::Point::new(50., 50.)));
+    let _ = app.update(Msg::Drag(iced::Point::new(50., 80.)));
+}
+fn drop_on(app: &mut App, what: Dragged, place: Option<usize>) {
+    pull(app, what);
+    if let Some(place) = place {
+        let _ = app.update(Msg::ShelfOver(place, true));
+    }
+    let _ = app.view();
+    let _ = app.update(Msg::Drop);
+}
+
+#[test]
+fn a_book_or_file_dragged_to_another_shelf_moves() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let folder = listing(&dir.join("book-sea"));
+    let sea = Dragged::Book(item(&app, "The Sea"));
+    drop_on(&mut app, sea, Some(2));
+    assert!(app.ask.is_none() && app.screen == Screen::Shelf);
+    assert_eq!(shelf_of(&app, "The Sea"), "The Orchard");
+    assert_eq!(focused(&app), "The Sea");
+    assert!(listing(&dir.join("book-sea")) == folder);
+    let file = desk.file("one.txt", "1");
+    open(&mut app, &file);
+    let _ = app.update(Msg::Shelf);
+    let one = Dragged::Book(item(&app, "one"));
+    drop_on(&mut app, one, Some(1));
+    assert_eq!(shelf_of(&app, "one"), "Completed");
+    assert_eq!(text_of(&file), "1");
+}
+#[test]
+fn a_drop_that_goes_nowhere_writes_nothing() {
+    let desk = Desk::new();
+    let (app, _, dir) = imported(&desk);
+    let file = dir.join("library.json");
+    // A shelf NEO made one book of takes no more.
+    let mut list: serde_json::Value = serde_json::from_str(&text_of(&file)).unwrap();
+    let bound =
+        serde_json::json!({ "name": "Trilogy", "bookIds": [], "binding": { "bound": true } });
+    list["shelves"].as_array_mut().unwrap().push(bound);
+    fs::write(&file, list.to_string()).unwrap();
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    let before = text_of(&file);
+    let place = |name: &str| shelf_names(&app).iter().position(|known| known == name);
+    let (own, bound) = (place("Works in Progress"), place("Trilogy"));
+    let sea = Dragged::Book(item(&app, "The Sea"));
+    for to in [own, bound, None] {
+        drop_on(&mut app, sea.clone(), to);
+        assert!(app.ask.is_none() && app.shelf_held.is_none());
+    }
+    // Over a shelf and out of it again.
+    pull(&mut app, sea.clone());
+    let _ = app.update(Msg::ShelfOver(1, true));
+    let _ = app.update(Msg::ShelfOver(1, false));
+    let _ = app.update(Msg::Drop);
+    // Escape lets go, and the release after it does nothing.
+    pull(&mut app, sea);
+    let _ = app.update(Msg::ShelfOver(1, true));
+    press(&mut app, Named::Escape);
+    assert!(app.shelf_held.is_none() && app.screen == Screen::Shelf);
+    let _ = app.update(Msg::Drop);
+    assert_eq!(text_of(&file), before);
+    assert!(!desk.settings().join("shelves").exists());
+}
+#[test]
+fn a_click_still_opens_and_a_drag_opens_nothing() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    let sea = item(&app, "The Sea");
+    let Item::Book(id, folder) = sea.clone() else {
+        panic!("The Sea is a book")
+    };
+    // The button reports its click before the release is heard.
+    pull(&mut app, Dragged::Book(sea.clone()));
+    let _ = app.update(Msg::OpenCopied(id, folder.clone()));
+    assert!(app.screen == Screen::Shelf);
+    let _ = app.update(Msg::Drop);
+    let _ = app.update(Msg::ShelfPoint(Dragged::Book(sea), true));
+    let _ = app.update(Msg::Pressed);
+    let _ = app.update(Msg::Drag(iced::Point::new(50., 50.)));
+    let _ = app.update(Msg::Drag(iced::Point::new(52., 53.)));
+    let _ = app.update(Msg::OpenCopied(id, folder));
+    let _ = app.update(Msg::Drop);
+    assert!(app.screen != Screen::Shelf && app.shelf_held.is_none());
+}
+#[test]
+fn a_shelf_dropped_on_another_takes_its_place() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    drop_on(&mut app, Dragged::Shelf("The Orchard".into()), Some(0));
+    let up = ["The Orchard", "Works in Progress", "Completed"];
+    assert_eq!(shelf_names(&app), up);
+    assert_eq!(focused(&app), "The Orchard");
+    drop_on(&mut app, Dragged::Shelf("The Orchard".into()), Some(0));
+    assert_eq!(shelf_names(&app), up);
+    drop_on(&mut app, Dragged::Shelf("The Orchard".into()), Some(2));
+    let down = ["Works in Progress", "Completed", "The Orchard"];
+    assert_eq!(shelf_names(&app), down);
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(shelf_names(&app), down);
+}
+#[test]
+fn a_second_window_or_a_dialog_takes_hold_of_nothing() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    let sea = Dragged::Book(item(&app, "The Sea"));
+    on_shelf_name(&mut app, "The Orchard");
+    press(&mut app, Named::Enter);
+    pull(&mut app, sea.clone());
+    assert!(app.shelf_held.is_none());
+    let mut second = App::detached(Some(&desk.settings()));
+    let _ = second.update(Msg::Shelf);
+    pull(&mut second, sea);
+    pull(&mut second, Dragged::Shelf("The Orchard".into()));
+    assert!(second.shelf_held.is_none());
+}
