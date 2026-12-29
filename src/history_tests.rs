@@ -1,4 +1,5 @@
 use super::*;
+use crate::stickies;
 
 fn page(text: &str) -> Chapter {
     Chapter::parse(&format!("<p>{text}</p>")).unwrap()
@@ -17,6 +18,8 @@ fn typed(id: &str, before: &str, after: &str) -> Step {
         to: at(id),
         darlings: Vec::new(),
         darlings_back: Vec::new(),
+        stickies: Vec::new(),
+        stickies_back: Vec::new(),
         credit: Vec::new(),
         sprint: None,
         unit: Unit::Words,
@@ -135,4 +138,28 @@ fn steps_in_different_units_stay_apart() {
         ..typed("a", "one", "one two")
     });
     assert_eq!(all.next(true).unwrap().chapters[0].2, Some(page("one")));
+}
+#[test]
+fn a_step_turns_its_sticky_notes() {
+    let put = stickies::Edit::Put {
+        at: 0,
+        sticky: stickies::Sticky::new("s-1", "a"),
+    };
+    let drop = stickies::Edit::Drop { id: "s-1".into() };
+    let step = Step {
+        stickies: vec![put.clone()],
+        stickies_back: vec![drop.clone()],
+        ..typed("a", "One", "Two")
+    };
+    let turned = step.clone().turned();
+    assert_eq!(
+        (turned.stickies, turned.stickies_back),
+        (vec![drop], vec![put])
+    );
+    // It is not joined with the typing before it.
+    let mut all = History::default();
+    all.add(typed("a", "", "One"));
+    all.merge(step);
+    all.made(true, all.next(true).unwrap());
+    assert!(all.can(true));
 }

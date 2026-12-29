@@ -302,6 +302,8 @@ impl App {
             edits: Vec::new(),
             back: Vec::new(),
             darlings_back: drops.collect(),
+            stickies: Vec::new(),
+            stickies_back: Vec::new(),
             darlings: kept
                 .into_iter()
                 .map(|darling| Move::Add { at: 0, darling })

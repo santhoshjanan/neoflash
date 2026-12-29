@@ -449,6 +449,8 @@ impl App {
                 back: Vec::new(),
                 darlings: Vec::new(),
                 darlings_back: Vec::new(),
+                stickies: Vec::new(),
+                stickies_back: Vec::new(),
                 from,
                 to,
                 credit: Vec::new(),

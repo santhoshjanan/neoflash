@@ -1,5 +1,5 @@
 // One undo history for a book: typing, and changes to its chapters.
-use crate::{chapters::ListEdit, darlings, markup::Chapter, notes::Page, progress::Unit};
+use crate::{chapters::ListEdit, darlings, markup::Chapter, notes::Page, progress::Unit, stickies};
 use iced::widget::text_editor::Cursor;
 
 const STEPS: usize = 1_000;
@@ -20,6 +20,9 @@ pub struct Step {
     // What goes into Darlings or comes out of it, and the way back.
     pub darlings: Vec<darlings::Edit>,
     pub darlings_back: Vec<darlings::Edit>,
+    // The same for sticky notes.
+    pub stickies: Vec<stickies::Edit>,
+    pub stickies_back: Vec<stickies::Edit>,
     // Pages of notes that get those of another chapter, before and after. One that is the
     // same on both sides came back with its chapter, or has nothing to get.
     pub notes: Vec<(Page, String, String)>,
@@ -41,6 +44,8 @@ impl Step {
             back: self.edits,
             darlings: self.darlings_back,
             darlings_back: self.darlings,
+            stickies: self.stickies_back,
+            stickies_back: self.stickies,
             notes: self.notes.into_iter().map(|(p, a, b)| (p, b, a)).collect(),
             from: self.to,
             to: self.from,
@@ -88,7 +93,10 @@ impl History {
         let same = |last: &Step| {
             let ids = |s: &Step| s.chapters.iter().map(|c| c.0.clone()).collect::<Vec<_>>();
             let same = last.unit == step.unit && last.edits.len() == step.edits.len();
-            let own = |s: &Step| s.darlings.is_empty() && s.notes.is_empty();
+            let own = |s: &Step| {
+                let lists = s.darlings.is_empty() && s.stickies.is_empty();
+                lists && s.notes.is_empty()
+            };
             let moves = !own(last) || !own(&step);
             same && !moves && ids(last) == ids(&step)
         };

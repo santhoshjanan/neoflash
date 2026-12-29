@@ -7,6 +7,7 @@ use crate::{
     shelf::tests::{Desk, imported, read, type_in},
     versions::tests::press,
 };
+use crate::{history::Step, stickies};
 use iced::widget::text_editor::{Action, Edit as Typing};
 use keyboard::key::Named;
 use serde_json::{Value, json};
@@ -449,4 +450,46 @@ fn notes_match_what_neo_reads_and_joins() {
         assert_eq!(mine, words.as_bytes(), "{name}");
     }
     println!("the same in both: {} pages", pages.len());
+}
+// A step that only puts a sticky note into the list, with the way back.
+fn noted() -> Step {
+    let caret = || crate::history::Caret {
+        id: "c2".into(),
+        cursor: None,
+    };
+    let sticky = stickies::Sticky::new("s-1", "c2");
+    Step {
+        chapters: Vec::new(),
+        edits: Vec::new(),
+        back: Vec::new(),
+        darlings: Vec::new(),
+        darlings_back: Vec::new(),
+        stickies: vec![stickies::Edit::Put { at: 0, sticky }],
+        stickies_back: vec![stickies::Edit::Drop { id: "s-1".into() }],
+        notes: Vec::new(),
+        from: caret(),
+        to: caret(),
+        credit: Vec::new(),
+        sprint: None,
+        unit: crate::progress::Unit::Words,
+    }
+}
+#[test]
+fn a_step_writes_its_sticky_notes_and_takes_them_back() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk);
+    let ids = || -> Vec<String> {
+        let all = stickies::list(&book).unwrap();
+        all.iter().map(|sticky| sticky.id().to_owned()).collect()
+    };
+    assert!(app.carry_out(&noted()), "{:?}", app.refused);
+    assert_eq!(ids(), ["s-1"]);
+    assert!(app.carry_out(&noted().turned()), "{:?}", app.refused);
+    assert!(ids().is_empty());
+    // A list that cannot be read stops the whole step.
+    put(&book, "stickies.json", "{");
+    assert!(!app.carry_out(&noted()));
+    let said = app.refused.clone().unwrap();
+    assert!(said.contains("Sticky notes cannot be read."), "{said}");
+    assert_eq!(fs::read_to_string(book.join("stickies.json")).unwrap(), "{");
 }

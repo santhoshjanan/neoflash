@@ -3,6 +3,7 @@
 // the other page, and their own file stays. Notes have an undo of their own, so they are read
 // again before a step is made again.
 use super::*;
+use crate::stickies;
 use chapters::{Book, ListEdit};
 use darlings::{Darling, Edit};
 use history::Step;
@@ -225,7 +226,7 @@ impl App {
     // The same for a step that also moves something between the book and Darlings. What
     // gains it is written first. False when nothing changed.
     pub fn carry_out(&mut self, step: &Step) -> bool {
-        if step.darlings.is_empty() {
+        if step.darlings.is_empty() && step.stickies.is_empty() {
             return self.apply_step(step);
         }
         let Some(open) = &self.book else {
@@ -236,27 +237,46 @@ impl App {
         let (first, last): (Vec<_>, Vec<_>) = step.darlings.iter().cloned().partition(gains);
         let takes = drops(&first);
         let change = |edits: &[Edit]| darlings::change(&dir, edits, &mut |_| Ok(()));
-        match may_write.and_then(|()| change(&first)) {
-            Err(_) => {
-                // An error may also come when they are in the file already.
-                let _ = change(&takes);
-                self.refused = Some(UNSAVED.into());
+        // Sticky notes too: what has words first, and what is removed last.
+        let puts = |edit: &stickies::Edit| matches!(edit, stickies::Edit::Put { .. });
+        let (put, gone): (Vec<_>, Vec<_>) = step.stickies.iter().cloned().partition(puts);
+        let note = |edits: &[stickies::Edit]| stickies::change(&dir, edits, &mut |_| Ok(()));
+        // How to take back what is written first. Reading it writes nothing.
+        let unput = match may_write.and_then(|()| stickies::undo(&dir, &put)) {
+            Ok(unput) => unput,
+            Err(error) => {
+                self.refused = Some(format!("Not changed · {error}"));
+                return false;
             }
-            // An error may also come when the list is in its place already.
-            Ok(_) if self.apply_step(step) || self.apply_step(step) => {
-                if change(&last).is_err() {
-                    self.refused = Some(DOUBLE.into());
-                }
-                return true;
+        };
+        if change(&first).is_err() {
+            // An error may also come when they are in the file already.
+            let _ = change(&takes);
+            self.refused = Some(UNSAVED.into());
+            return false;
+        }
+        if let Err(error) = note(&put) {
+            let _ = note(&unput);
+            let _ = change(&takes);
+            self.refused = Some(format!("Not changed · {error}"));
+            return false;
+        }
+        // An error may also come when the list is in its place already.
+        if self.apply_step(step) || self.apply_step(step) {
+            if change(&last).is_err() {
+                self.refused = Some(DOUBLE.into());
             }
-            Ok(_) => {
-                // Only when the chapters are still in the list. A copy that stays does no harm.
-                let mut left = step.leaving().into_iter();
-                let there = |open: &OpenBook| left.all(|id| open.book.lists_on_disk(id));
-                if self.book.as_ref().is_some_and(there) {
-                    let _ = change(&takes);
-                }
+            if let Err(error) = note(&gone) {
+                self.refused = Some(error.to_string());
             }
+            return true;
+        }
+        // Only when the chapters are still in the list. A copy that stays does no harm.
+        let mut left = step.leaving().into_iter();
+        let there = |open: &OpenBook| left.all(|id| open.book.lists_on_disk(id));
+        if self.book.as_ref().is_some_and(there) {
+            let _ = note(&unput);
+            let _ = change(&takes);
         }
         false
     }

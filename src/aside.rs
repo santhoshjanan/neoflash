@@ -54,6 +54,8 @@ impl App {
             darlings_back: vec![Edit::Drop {
                 id: darling.id().into(),
             }],
+            stickies: Vec::new(),
+            stickies_back: Vec::new(),
             darlings: vec![Edit::Add { at: 0, darling }],
             from,
             to,

@@ -196,6 +196,8 @@ impl App {
             edits,
             back,
             darlings_back: drops(&darlings),
+            stickies: Vec::new(),
+            stickies_back: Vec::new(),
             darlings,
             from,
             to,
