@@ -53,7 +53,7 @@ fn the_newest_words_are_exported() {
         finish(&mut app, job);
         assert!(words(&to, part).contains("Freshly typed."));
         assert!(!app.exporting && app.refused.is_none());
-        assert_eq!(app.said.as_deref(), Some(&format!("Exported · {file}")[..]));
+        assert_eq!(app.said.as_deref(), Some(&format!("Exported: {file}")[..]));
     }
     // The book can still be written and saved.
     type_in(&mut app, "After. ");

@@ -239,7 +239,7 @@ impl App {
                     let _ =
                         recovery::replace(&dir.join(LAST), |to| to.write_all(folder.as_bytes()));
                 }
-                self.say(format!("Exported \u{b7} {}", file_name(file)));
+                self.say(format!("Exported: {}", file_name(file)));
             }
             // The reason stays on the page until the next change.
             Err(why) if self.screen == Screen::Page => self.refused = Some(why.clone()),
