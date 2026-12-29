@@ -152,6 +152,10 @@ enum Msg {
     Imported(Result<(), String>),
     OpenCopied(BookId, String),
     ShelfName(String),
+    // What can be done with a book on the Bookshelf.
+    Actions(shelves::Item),
+    MoveList,
+    MoveTo(String),
     OpenChapter(String),
     BookEdge(bool),
     Retry,
@@ -1196,6 +1200,9 @@ impl App {
                 }
             }
             Msg::OpenCopied(id, ref folder) => self.open_copied(id, folder),
+            Msg::Actions(ref item) => self.open_actions(item.clone()),
+            Msg::MoveList => self.list_moves(),
+            Msg::MoveTo(ref shelf) => self.move_to(shelf),
             // Its actions come with the next tasks. A click takes the keys there.
             Msg::ShelfName(name) => {
                 self.focus_on(|msg| matches!(msg, Msg::ShelfName(known) if *known == name));

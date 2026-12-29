@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task. The writer starts each task.
 
-**Status** Written and approved on 29 December 2026. Task 75 is built. Tasks 76–79 are not started.
+**Status** Written and approved on 29 December 2026. Tasks 75 and 76 are built. Tasks 77–79 are not started.
 
 **Goal:** The Bookshelf shows one set of shelves, with Works in Progress and Completed, and the writer can move books and arrange shelves.
 
@@ -85,7 +85,7 @@
 - A linked file changes only `kept.files`. Moving it to Works in Progress removes its entry.
 - Refused, with the reason in the dialog: a library that is not marked or whose list is read-only, a bound shelf, a second window.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - `a_move_keeps_everything_else`: unknown keys, key order and other shelves are unchanged, and the folder is on the target once.
   - `a_move_makes_the_shelf_for_the_same_pen_name`.
   - `a_move_takes_every_listing`; `a_list_without_shelves_can_take_a_move`.
@@ -93,9 +93,18 @@
   - `what_another_program_wrote_is_kept`: add a shelf to `library.json` after the Bookshelf is drawn, then move.
   - Read-only `library.json`: the dialog says why, and both files are unchanged.
   - A second window offers no action.
-- [ ] **Step 2** Implement. The Menu key (`Named::ContextMenu`), Shift+F10 and a right-click (`mouse_area::on_right_press`) open the dialog. The caption under a focused book ends with `Shift+F10 for actions`. F10 alone still opens the menu bar: test on Windows with the native bar and on the drawn bar. On Completed the first choice is `Return to Works in Progress`. `Move to…` lists every other unbound shelf, then `New shelf` (added in Task 77).
-- [ ] **Step 3** Add `("Shift+F10", "Actions for a book or a shelf")` to `menu::KEYS`, with its test.
-- [ ] **Step 4** Run the checks, commit `Move books between shelves`.
+- [x] **Step 2** Implement. The Menu key (`Named::ContextMenu`), Shift+F10 and a right-click (`mouse_area::on_right_press`) open the dialog. The caption under a focused book ends with `Shift+F10 for actions`. F10 alone still opens the menu bar: test on Windows with the native bar and on the drawn bar. On Completed the first choice is `Return to Works in Progress`. `Move to…` lists every other unbound shelf, then `New shelf` (added in Task 77).
+- [x] **Step 3** Add `("Shift+F10", "Actions for a book or a shelf")` to `menu::KEYS`, with its test.
+- [x] **Step 4** Run the checks, commit `Move books between shelves`.
+
+**Built on 29 December 2026** with these rulings.
+
+- A shelf that names no pen name is the first pen name’s, as for a new book.
+- A book that another program took off its shelf is not listed again. The dialog says so.
+- `Msg::MoveList` opens the list of shelves, which stands in a column.
+- Where nothing can be moved, the dialog opens with the reason and only Close.
+- Windows also opened its menu bar when the F10 of Shift+F10 was let go, so the next Enter went to the menu. NeoFlash now holds that one request back, using two more `windows-sys` features and no new crate. Shift+F10 on the page no longer opens the menu bar either.
+- Buttons and dialog lines with Malayalam words now use Rachana. The default font parted the letters of a shelf name.
 
 ### Task 77: Make, rename, reorder and delete shelves
 

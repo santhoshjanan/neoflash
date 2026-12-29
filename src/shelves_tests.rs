@@ -1,5 +1,6 @@
 use super::*;
 use crate::library::Library;
+use serde_json::{Value, json};
 use std::fs;
 
 fn shelf(name: &str, books: &[&str]) -> neo::Shelf {
@@ -140,4 +141,114 @@ fn a_damaged_kept_file_is_an_error_and_stays() {
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{data}");
         assert_eq!(fs::read_to_string(&path).unwrap(), data);
     }
+}
+
+fn listed(library: &Value) -> Vec<(String, Vec<String>)> {
+    let shelves = library["shelves"].as_array().unwrap().iter();
+    let word = |value: &Value| value.as_str().unwrap().to_owned();
+    shelves
+        .map(|shelf| {
+            let books = shelf["bookIds"].as_array();
+            (
+                word(&shelf["name"]),
+                books.into_iter().flatten().map(word).collect(),
+            )
+        })
+        .collect()
+}
+fn on(name: &str, books: &[&str]) -> (String, Vec<String>) {
+    (name.into(), books.iter().map(|b| (*b).into()).collect())
+}
+
+#[test]
+fn a_move_keeps_everything_else() {
+    let text = r#"{"future":{"z":1,"a":2},"shelves":[{"id":"s1","name":"Works in Progress","bookIds":["book-a","book-b"],"colour":"red"},{"id":"s2","name":"Completed","bookIds":["book-c"]},{"id":"s3","name":"Other"}],"last":true}"#;
+    let mut library: Value = serde_json::from_str(text).unwrap();
+    assert!(move_in(&mut library, "book-a", DONE));
+    let expected = text
+        .replace(r#"["book-a","book-b"]"#, r#"["book-b"]"#)
+        .replace(r#"["book-c"]"#, r#"["book-c","book-a"]"#);
+    assert_eq!(library.to_string(), expected);
+}
+#[test]
+fn a_move_makes_the_shelf_for_the_same_pen_name() {
+    let mut library = json!({
+        "authors": [{ "id": "a1" }, { "id": "a2" }],
+        "shelves": [
+            { "id": "s1", "name": "Completed", "bookIds": [] },
+            { "id": "s2", "name": "Works in Progress", "authorId": "a2", "bookIds": ["book-a"] }
+        ]
+    });
+    assert!(move_in(&mut library, "book-a", DONE));
+    let new = &library["shelves"][2];
+    assert_eq!(new["name"], DONE);
+    assert_eq!(new["authorId"], "a2");
+    assert_eq!(new["bookIds"], json!(["book-a"]));
+    assert!(new["id"].as_str().unwrap().starts_with("shelf-"));
+    // And back again, onto the shelf that pen name already has.
+    assert!(move_in(&mut library, "book-a", PROGRESS));
+    assert_eq!(library["shelves"][1]["bookIds"], json!(["book-a"]));
+    assert_eq!(library["shelves"].as_array().unwrap().len(), 3);
+}
+#[test]
+fn a_shelf_that_names_no_pen_name_is_the_first_ones() {
+    let mut library = json!({ "shelves": [
+        { "id": "s1", "name": "Works in Progress", "bookIds": ["book-a"] },
+        { "id": "s2", "name": "Completed", "authorId": "a1", "bookIds": [] }
+    ] });
+    assert!(move_in(&mut library, "book-a", DONE));
+    assert_eq!(library["shelves"][1]["bookIds"], json!(["book-a"]));
+    assert_eq!(library["shelves"].as_array().unwrap().len(), 2);
+}
+#[test]
+fn a_move_takes_every_listing() {
+    let mut library = json!({ "shelves": [
+        { "name": "Works in Progress", "bookIds": ["book-a", "book-a"] },
+        { "name": "Old", "bookIds": ["book-a", "book-b"] },
+        { "name": "Completed" }
+    ] });
+    assert!(move_in(&mut library, "book-a", DONE));
+    assert_eq!(
+        listed(&library),
+        [
+            on(PROGRESS, &[]),
+            on("Old", &["book-b"]),
+            on(DONE, &["book-a"])
+        ]
+    );
+}
+#[test]
+fn a_list_without_shelves_can_take_a_move() {
+    let mut library = json!({ "authorName": "ann" });
+    assert!(move_in(&mut library, "book-a", DONE));
+    assert_eq!(listed(&library), [on(DONE, &["book-a"])]);
+}
+#[test]
+fn a_book_that_left_its_shelf_or_is_bound_is_not_moved() {
+    for text in [
+        r#"{"shelves":[{"name":"Works in Progress","bookIds":["book-b"]}]}"#,
+        r#"{"shelves":[{"name":"One","bookIds":["book-a"],"binding":{"bound":true}}]}"#,
+        "[]",
+    ] {
+        let mut library: Value = serde_json::from_str(text).unwrap();
+        assert!(!move_in(&mut library, "book-a", DONE), "{text}");
+        assert_eq!(library.to_string(), text);
+    }
+}
+#[test]
+fn a_text_files_place_is_kept_and_read_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = std::env::temp_dir().join("മഴ.txt");
+    let mut kept = Kept {
+        order: vec![DONE.into()],
+        own: vec!["കവിത".into()],
+        files: Vec::new(),
+    };
+    kept.place(&file, DONE);
+    kept.place(&file, "കവിത");
+    save(dir.path(), &kept).unwrap();
+    assert_eq!(load(dir.path()).unwrap(), kept);
+    assert_eq!(kept.files, [(file.clone(), "കവിത".into())]);
+    kept.place(&file, PROGRESS);
+    assert!(kept.files.is_empty());
 }

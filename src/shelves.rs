@@ -1,11 +1,13 @@
 // The one set of shelves that the Bookshelf shows, made from every library's
 // shelves and NeoFlash's own note of them.
-use crate::{library::BookId, neo};
-use serde_json::Value;
+use crate::{chapters, library::BookId, neo, recovery};
+use serde_json::{Value, json};
 use std::{
     collections::HashSet,
-    fs, io,
+    fs,
+    io::{self, Write},
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 pub const PROGRESS: &str = "Works in Progress";
@@ -36,6 +38,105 @@ pub struct Kept {
     pub own: Vec<String>,
     // Where the linked text files that left Works in Progress are.
     pub files: Vec<(PathBuf, String)>,
+}
+
+impl Kept {
+    // Works in Progress is where a text file is without an entry.
+    pub fn place(&mut self, file: &Path, shelf: &str) {
+        self.files.retain(|(known, _)| known != file);
+        if shelf != PROGRESS {
+            self.files.push((file.to_owned(), shelf.to_owned()));
+        }
+    }
+}
+
+// The first pen name's shelves need not name it.
+fn first_author(library: &Value) -> String {
+    let first = library["authors"][0]["id"].as_str();
+    first.unwrap_or("a1").to_owned()
+}
+fn author<'a>(shelf: &'a Value, first: &'a str) -> &'a str {
+    shelf["authorId"].as_str().unwrap_or(first)
+}
+// The unbound shelf of that name and pen name, made if there is none.
+fn shelf_for(all: &mut Vec<Value>, name: &str, of: &str, named: Value, first: &str) -> usize {
+    let found = all.iter().position(|shelf| {
+        neo::trimmed(&shelf["name"]).as_deref() == Some(name)
+            && shelf["binding"]["bound"] != true
+            && author(shelf, first) == of
+    });
+    found.unwrap_or_else(|| {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        let id = if all.is_empty() {
+            "shelf-1".into()
+        } else {
+            chapters::id("shelf", now.as_millis(), 4)
+        };
+        let mut shelf = json!({ "id": id, "name": name, "bookIds": [] });
+        if !named.is_null() {
+            shelf["authorId"] = named;
+        }
+        all.push(shelf);
+        all.len() - 1
+    })
+}
+fn put_on(shelf: &mut Value, folder: &str) {
+    let books = &mut shelf["bookIds"];
+    if !books.is_array() {
+        *books = json!([]);
+    }
+    if let Some(books) = books.as_array_mut() {
+        books.push(folder.into());
+    }
+}
+// On Works in Progress, wherever it stands. NEO gives a new book to the first shelf.
+pub fn shelve(library: &mut Value, folder: &str) {
+    let first = first_author(library);
+    if !library["shelves"].is_array() {
+        library["shelves"] = json!([]);
+    }
+    if let Some(all) = library["shelves"].as_array_mut() {
+        let at = shelf_for(all, PROGRESS, &first, Value::Null, &first);
+        put_on(&mut all[at], folder);
+    }
+}
+// False, with nothing changed, when the book is not there to be moved: another
+// program took it off its shelf, or it is part of a bound one.
+pub fn move_in(library: &mut Value, folder: &str, to: &str) -> bool {
+    if !library.is_object() {
+        return false;
+    }
+    let first = first_author(library);
+    let listed = library["shelves"].is_array();
+    if !listed {
+        library["shelves"] = json!([]);
+    }
+    let Some(all) = library["shelves"].as_array_mut() else {
+        return false;
+    };
+    let has = |shelf: &Value| {
+        let books = shelf["bookIds"].as_array();
+        books.is_some_and(|books| books.iter().any(|id| id == folder))
+    };
+    let from: Vec<_> = all.iter().filter(|shelf| has(shelf)).collect();
+    if listed && from.is_empty() || from.iter().any(|s| s["binding"]["bound"] == true) {
+        return false;
+    }
+    let of = from
+        .first()
+        .map_or(&first[..], |shelf| author(shelf, &first));
+    let of = of.to_owned();
+    let named = from.first().map_or(Value::Null, |s| s["authorId"].clone());
+    for shelf in all.iter_mut() {
+        if let Some(books) = shelf.get_mut("bookIds").and_then(Value::as_array_mut) {
+            books.retain(|id| id != folder);
+        }
+    }
+    let at = shelf_for(all, to, &of, named, &first);
+    put_on(&mut all[at], folder);
+    true
 }
 
 pub fn combine(
@@ -99,6 +200,16 @@ fn named(all: &mut Vec<Combined>, name: &str) -> usize {
     })
 }
 
+pub fn save(dir: &Path, kept: &Kept) -> io::Result<()> {
+    let files: serde_json::Map<String, Value> = kept
+        .files
+        .iter()
+        .map(|(path, name)| (path.to_string_lossy().into_owned(), name.as_str().into()))
+        .collect();
+    let data = json!({ "order": kept.order, "own": kept.own, "files": files });
+    let data = serde_json::to_vec_pretty(&data)?;
+    recovery::replace(&dir.join(FILE), |file| file.write_all(&data))
+}
 // A missing file is the same as an empty one. A damaged one is left alone.
 pub fn load(dir: &Path) -> io::Result<Kept> {
     let data = match fs::read(dir.join(FILE)) {

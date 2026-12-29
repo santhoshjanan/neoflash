@@ -1018,3 +1018,227 @@ fn a_damaged_list_of_shelves_is_said_and_left_alone() {
     let _ = app.view();
     assert_eq!(fs::read_to_string(&list).unwrap(), "{");
 }
+
+fn shift_f10(app: &mut App) {
+    let _ = app.update(Msg::Key(Key::Named(Named::F10), Modifiers::SHIFT, false));
+}
+fn text_of(path: &Path) -> String {
+    fs::read_to_string(path).unwrap()
+}
+// Presses Enter on the named choice, found by the keys.
+fn choose(app: &mut App, name: &str) {
+    let all = labels(app);
+    assert!(all.iter().any(|label| label == name), "{name} in {all:?}");
+    for _ in 0..all.len() {
+        if focused(app) == name {
+            break;
+        }
+        press(app, Named::ArrowDown);
+    }
+    press(app, Named::Enter);
+}
+fn focus_folder(app: &mut App, folder: &str) {
+    assert!(app.focus_on(|msg| matches!(msg, Msg::OpenCopied(_, known) if known == folder)));
+}
+// The name of the shelf a label stands on.
+fn shelf_of(app: &App, label: &str) -> String {
+    let mut shelf = String::new();
+    for (name, msg) in app.controls() {
+        if matches!(msg, Msg::ShelfName(_)) {
+            shelf = name;
+        } else if name == label {
+            return shelf;
+        }
+    }
+    panic!("{label} is on no shelf")
+}
+
+#[test]
+fn a_book_is_marked_completed_by_the_keys_and_nothing_inside_it_changes() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let book = listing(&dir.join("book-sea"));
+    focus_folder(&mut app, "book-sea");
+    let at = app.controls()[app.focus.unwrap()].1.clone();
+    assert!(app.caption(&at).ends_with("Shift+F10 for actions"));
+    shift_f10(&mut app);
+    assert_eq!(labels(&app), ["Mark as completed", "Move to…", "Cancel"]);
+    let _ = app.view();
+    press(&mut app, Named::Enter);
+    assert!(app.ask.is_none() && app.screen == Screen::Shelf);
+    assert_eq!(focused(&app), "The Sea");
+    assert_eq!(shelf_of(&app, "The Sea"), "Completed");
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(shelf_of(&app, "The Sea"), "Completed");
+    assert!(listing(&dir.join("book-sea")) == book);
+    focus_folder(&mut app, "book-sea");
+    shift_f10(&mut app);
+    choose(&mut app, "Return to Works in Progress");
+    assert_eq!(shelf_of(&app, "The Sea"), "Works in Progress");
+}
+#[test]
+fn move_to_lists_the_other_shelves() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    focus_folder(&mut app, "book-sea");
+    press(&mut app, Named::ContextMenu);
+    choose(&mut app, "Move to…");
+    assert_eq!(labels(&app), ["Completed", "The Orchard", "Cancel"]);
+    let _ = app.view();
+    choose(&mut app, "The Orchard");
+    assert!(app.ask.is_none());
+    assert_eq!(shelf_of(&app, "The Sea"), "The Orchard");
+    // Escape leaves the keys on the book.
+    shift_f10(&mut app);
+    press(&mut app, Named::Escape);
+    assert!(app.ask.is_none());
+    assert_eq!(focused(&app), "The Sea");
+}
+#[test]
+fn f10_alone_still_opens_the_menu_bar() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    app.drawn = true;
+    focus_folder(&mut app, "book-sea");
+    press(&mut app, Named::F10);
+    assert!(app.ask.is_none() && app.opened().is_some());
+    press(&mut app, Named::F10);
+    shift_f10(&mut app);
+    assert!(matches!(app.ask, Some(Ask::Actions { .. })) && app.opened().is_none());
+}
+#[test]
+fn what_another_program_wrote_is_kept() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    focus_folder(&mut app, "book-sea");
+    let path = dir.join("library.json");
+    let mut list: serde_json::Value = serde_json::from_str(&text_of(&path)).unwrap();
+    list["shelves"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "s9", "name": "Added meanwhile", "bookIds": []
+        }));
+    list["more"] = 1.into();
+    fs::write(&path, list.to_string()).unwrap();
+    shift_f10(&mut app);
+    press(&mut app, Named::Enter);
+    let now: serde_json::Value = serde_json::from_str(&text_of(&path)).unwrap();
+    assert_eq!(now["more"], 1);
+    assert!(labels(&app).contains(&"Added meanwhile".into()));
+}
+#[test]
+fn a_list_that_cannot_be_written_says_why_and_is_left_alone() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let path = dir.join("library.json");
+    let before = text_of(&path);
+    focus_folder(&mut app, "book-sea");
+    let open = fs::metadata(&path).unwrap().permissions();
+    let mut held = open.clone();
+    held.set_readonly(true);
+    fs::set_permissions(&path, held).unwrap();
+    shift_f10(&mut app);
+    assert_eq!(labels(&app), ["Close"]);
+    assert!(matches!(&app.ask,
+        Some(Ask::Actions { failed: Some(why), .. }) if why.contains("read-only")));
+    let _ = app.view();
+    press(&mut app, Named::Enter);
+    assert_eq!(focused(&app), "The Sea");
+    fs::set_permissions(&path, open).unwrap();
+    assert_eq!(text_of(&path), before);
+
+    // Without NeoFlash's mark it is for reading only.
+    fs::remove_file(dir.join("neoflash-copy.txt")).unwrap();
+    shift_f10(&mut app);
+    assert_eq!(labels(&app), ["Close"]);
+    assert_eq!(text_of(&path), before);
+}
+#[test]
+fn a_book_that_left_the_list_meanwhile_is_not_listed_again() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    focus_folder(&mut app, "book-sea");
+    shift_f10(&mut app);
+    let path = dir.join("library.json");
+    let changed = text_of(&path).replace("\"book-sea\"", "");
+    fs::write(&path, &changed).unwrap();
+    press(&mut app, Named::Enter);
+    assert!(matches!(
+        &app.ask,
+        Some(Ask::Actions {
+            failed: Some(_),
+            ..
+        })
+    ));
+    assert_eq!(text_of(&path), changed);
+}
+#[test]
+fn a_bound_shelf_keeps_its_books() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let path = dir.join("library.json");
+    let mut list: serde_json::Value = serde_json::from_str(&text_of(&path)).unwrap();
+    list["shelves"][1]["binding"] = serde_json::json!({ "bound": true });
+    fs::write(&path, list.to_string()).unwrap();
+    app.enter_shelf();
+    focus_folder(&mut app, "book-sea");
+    shift_f10(&mut app);
+    assert_eq!(labels(&app), ["Close"]);
+}
+#[test]
+fn a_text_file_moves_without_its_file_or_the_list_changing() {
+    let desk = Desk::new();
+    let file = desk.file("one.txt", "1");
+    let mut app = desk.launch();
+    open(&mut app, &file);
+    let _ = app.update(Msg::Shelf);
+    let list = text_of(&desk.settings().join("bookshelf"));
+    shift_f10(&mut app);
+    press(&mut app, Named::Enter);
+    assert_eq!(focused(&app), "one");
+    assert_eq!(shelf_of(&app, "one"), "Completed");
+    assert_eq!(text_of(&file), "1");
+    assert_eq!(text_of(&desk.settings().join("bookshelf")), list);
+    // A file that is gone keeps its shelf and can still be moved.
+    fs::remove_file(&file).unwrap();
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(shelf_of(&app, "one"), "Completed");
+    shift_f10(&mut app);
+    choose(&mut app, "Return to Works in Progress");
+    assert_eq!(shelf_of(&app, "one"), "Works in Progress");
+    assert!(!text_of(&desk.settings().join("shelves")).contains("one.txt"));
+
+    // A damaged list of places is never written over.
+    let places = desk.settings().join("shelves");
+    fs::write(&places, "{").unwrap();
+    shift_f10(&mut app);
+    assert!(matches!(
+        &app.ask,
+        Some(Ask::Actions {
+            failed: Some(_),
+            ..
+        })
+    ));
+    assert_eq!(text_of(&places), "{");
+}
+#[test]
+fn a_second_window_offers_no_move() {
+    let desk = Desk::new();
+    let (_first, ..) = imported(&desk);
+    let mut second = App::detached(Some(&desk.settings()));
+    focus_folder(&mut second, "book-sea");
+    let at = second.controls()[second.focus.unwrap()].1.clone();
+    assert!(!second.caption(&at).contains("Shift+F10"));
+    shift_f10(&mut second);
+    assert!(second.ask.is_none());
+}
+#[test]
+fn malayalam_words_take_the_malayalam_font_wherever_they_are_written() {
+    let rachana = Font::with_name("Rachana");
+    assert_eq!(face("എന്റെ എഴുത്ത്"), Some(rachana));
+    assert_eq!(face("Move to… കവിത"), Some(rachana));
+    assert_eq!(face("Completed"), None);
+}

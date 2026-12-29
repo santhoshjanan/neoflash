@@ -972,3 +972,12 @@ The Bookshelf shows one set of shelves made from every library and the linked te
 - `check.ps1` on Windows: 725 tests passed, 7 ignored, 94.47% line coverage. Ubuntu: 713 passed, 8 ignored. Clippy was clean on both, and the release build for Windows succeeded.
 - By keys in the built program, with two made-up libraries and one text file: each name showed once, covers named their library, a long Malayalam shelf name and book title kept whole letters, and the small window wrapped the covers. New book went on Works in Progress in My Library and the other library was unchanged.
 - Not checked: a screen reader, live Malayalam input, the mouse, and macOS.
+
+## Task 76: moving books · 29 December 2026
+
+Shift+F10, the Menu key or a right-click on a book or text file offers Mark as completed (on Completed, Return to Works in Progress) and Move to….
+
+- `check.ps1` on Windows: 744 tests passed, 7 ignored, 94.40% line coverage. Ubuntu: 731 passed, 8 ignored. Clippy was clean on both, and the release build for Windows succeeded.
+- By keys in the built program, on made-up libraries: a book was completed, offered Return, and moved to a long Malayalam shelf. Its own files were byte for byte unchanged. A text file was completed; the file and the Bookshelf list were unchanged.
+- Found and fixed: after Shift+F10 the Windows menu bar also had the keys, and two presses of Enter closed the program. F10 alone still opens the menu.
+- The keys were posted to the program’s window, not typed on a keyboard. Not checked: a real keyboard, the right mouse button, NEO reading the changed list (Task 79), a screen reader, live Malayalam input and macOS.

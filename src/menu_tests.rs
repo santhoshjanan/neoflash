@@ -490,3 +490,8 @@ fn the_keyboard_list_names_plain_paste() {
     assert_eq!(listed(false).as_deref(), Some("Ctrl+Shift+V"));
     assert_eq!(listed(true).as_deref(), Some("Cmd+Shift+V"));
 }
+#[test]
+fn the_keyboard_list_names_the_actions_key() {
+    let listed = key_names(false).find(|(_, what)| *what == "Actions for a book or a shelf");
+    assert_eq!(listed.map(|(keys, _)| keys).as_deref(), Some("Shift+F10"));
+}

@@ -9,10 +9,14 @@ use iced::window::raw_window_handle::RawWindowHandle;
 mod bar {
     use super::Model;
     use muda::{CheckMenuItem, IsMenuItem, Menu, MenuItem, MenuTheme, Submenu};
-    use std::cell::RefCell;
-    use windows_sys::Win32::Foundation::RECT;
+    use std::cell::{Cell, RefCell};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_F10, VK_SHIFT};
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, SC_KEYMENU, WM_KEYDOWN, WM_SYSCOMMAND, WM_SYSKEYDOWN,
+    };
 
     struct Bar {
         menu: Menu,
@@ -33,6 +37,52 @@ mod bar {
         static BAR: RefCell<Option<Bar>> = const { RefCell::new(None) };
     }
 
+    // Shift+F10 is for the actions of what is focused. Windows also opens the
+    // menu bar when that F10 is let go, so that one request is not passed on.
+    pub fn keeps_menu_shut(
+        held: &mut bool,
+        msg: u32,
+        wparam: usize,
+        lparam: isize,
+        shift: bool,
+    ) -> bool {
+        match msg {
+            WM_KEYDOWN | WM_SYSKEYDOWN if wparam == usize::from(VK_F10) => {
+                // A key held down repeats, and Shift may be gone by then.
+                let repeat = lparam & (1 << 30) != 0;
+                *held = shift || repeat && *held;
+            }
+            WM_KEYDOWN | WM_SYSKEYDOWN if wparam != usize::from(VK_SHIFT) => *held = false,
+            WM_SYSCOMMAND if wparam & 0xFFF0 == SC_KEYMENU as usize && lparam == 0 => {
+                return std::mem::take(held);
+            }
+            _ => {}
+        }
+        false
+    }
+    unsafe extern "system" fn watch(
+        window: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _: usize,
+        _: usize,
+    ) -> LRESULT {
+        thread_local! {
+            static HELD: Cell<bool> = const { Cell::new(false) };
+        }
+        // Asked for while the window's thread is handling its own message.
+        unsafe {
+            let shift = GetKeyState(i32::from(VK_SHIFT)) < 0;
+            let mut held = HELD.get();
+            let shut = keeps_menu_shut(&mut held, msg, wparam, lparam, shift);
+            HELD.set(held);
+            if shut {
+                return 0;
+            }
+            DefSubclassProc(window, msg, wparam, lparam)
+        }
+    }
     // Returns how tall the menu bar is when that has just been seen.
     pub fn show(window: isize, model: &Model) -> muda::Result<Option<f32>> {
         BAR.with_borrow_mut(|held| {
@@ -76,6 +126,8 @@ mod bar {
             // The window handle belongs to the window this thread is showing.
             unsafe {
                 if new {
+                    // Without it only Shift+F10 is affected.
+                    SetWindowSubclass(window as _, Some(watch), 1, 0);
                     bar.menu.init_for_hwnd_with_theme(window, theme)?;
                 } else if bar.night != model.night {
                     bar.menu.set_theme_for_hwnd(window, theme)?;
@@ -233,5 +285,38 @@ mod tests {
         for keys in ["", "F6", "Alt+F4"] {
             assert!(shortcut(keys).is_none(), "{keys}");
         }
+    }
+}
+
+// Windows opens the menu bar when F10 is let go, also after Shift+F10.
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::bar::keeps_menu_shut;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SC_KEYMENU, WM_KEYDOWN, WM_SYSCOMMAND, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    };
+
+    #[test]
+    fn shift_f10_does_not_also_open_the_menu_bar() {
+        const F10: usize = 121;
+        let menu = SC_KEYMENU as usize;
+        let mut held = false;
+        let mut shut =
+            |msg, wparam, lparam, shift| keeps_menu_shut(&mut held, msg, wparam, lparam, shift);
+        // Shift is let go before F10.
+        assert!(!shut(WM_SYSKEYDOWN, F10, 0, true));
+        assert!(!shut(WM_SYSKEYUP, F10, 0, false));
+        assert!(shut(WM_SYSCOMMAND, menu, 0, false));
+        // Once only.
+        assert!(!shut(WM_SYSCOMMAND, menu, 0, false));
+        // F10 alone opens the menu, also after a Shift+F10 that asked for none.
+        assert!(!shut(WM_SYSKEYDOWN, F10, 0, true));
+        assert!(!shut(WM_SYSKEYDOWN, F10, 0, false));
+        assert!(!shut(WM_SYSCOMMAND, menu, 0, false));
+        // Alt and a letter or Space is never held back.
+        assert!(!shut(WM_SYSKEYDOWN, F10, 0, true));
+        assert!(!shut(WM_SYSCOMMAND, menu, ' ' as isize, false));
+        assert!(!shut(WM_KEYDOWN, 65, 0, false));
+        assert!(!shut(WM_SYSCOMMAND, menu, 0, false));
     }
 }

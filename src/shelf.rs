@@ -61,6 +61,13 @@ pub enum Ask {
     // The chosen folder is not a NEO library.
     Refused(String),
     NotMade(String),
+    // What to do with a book, or why nothing can be done.
+    Actions {
+        item: Item,
+        // Whether the shelves to move to are listed.
+        moving: bool,
+        failed: Option<String>,
+    },
     Options {
         // As shown, saved or not.
         architect: bool,
@@ -285,6 +292,143 @@ impl App {
             }
         }
     }
+    // What a cover stands for, where this window can move it.
+    fn item_of(&self, msg: &Msg) -> Option<Item> {
+        self.settings_dir.as_ref()?;
+        match msg {
+            Msg::OpenBook(id) if !self.library.is_copy(*id) => Some(Item::File(*id)),
+            Msg::OpenCopied(id, folder) => Some(Item::Book(*id, folder.clone())),
+            _ => None,
+        }
+    }
+    fn shelf_holding(&self, item: &Item) -> Option<shelves::Combined> {
+        let mut all = self.combined().into_iter();
+        all.find(|shelf| shelf.items.contains(item))
+    }
+    fn cannot_move(&self, item: &Item) -> Option<String> {
+        if self.shelf_holding(item).is_some_and(|shelf| shelf.bound) {
+            return Some(
+                "NEO made one book of this shelf, so its books stay where they are.".into(),
+            );
+        }
+        match item {
+            Item::Book(id, _) => {
+                let dir = self.library.path(*id)?;
+                if !import::is_marked(dir) {
+                    return Some(
+                        "This library is for reading only, so its books stay where they are."
+                            .into(),
+                    );
+                }
+                own::read(dir).err().map(|error| error.to_string())
+            }
+            _ => {
+                let dir = self.settings_dir.as_deref()?;
+                shelves::load(dir).err().map(|error| error.to_string())
+            }
+        }
+    }
+    pub fn open_actions(&mut self, item: Item) {
+        if self.screen != Screen::Shelf || self.ask.is_some() {
+            return;
+        }
+        let failed = self.cannot_move(&item);
+        self.ask = Some(Ask::Actions {
+            item,
+            moving: false,
+            failed,
+        });
+        self.focus = Some(0);
+    }
+    pub fn list_moves(&mut self) {
+        if let Some(Ask::Actions { moving, .. }) = &mut self.ask {
+            *moving = true;
+            self.focus = Some(0);
+        }
+    }
+    // One file is written: the library's list, or NeoFlash's note of text files.
+    pub fn move_to(&mut self, shelf: &str) {
+        let Some(Ask::Actions { item, .. }) = &self.ask else {
+            return;
+        };
+        let item = item.clone();
+        if let Err(why) = self.write_move(&item, shelf) {
+            self.ask = Some(Ask::Actions {
+                item,
+                moving: false,
+                failed: Some(format!("Not moved. {why}")),
+            });
+            self.focus = Some(0);
+            return;
+        }
+        self.enter_shelf();
+        self.focus_item(&item);
+    }
+    fn write_move(&self, item: &Item, shelf: &str) -> Result<(), String> {
+        if let Some(why) = self.cannot_move(item) {
+            return Err(why);
+        }
+        let said = |error: io::Error| error.to_string();
+        match item {
+            Item::File(id) => {
+                let (Some(dir), Some(file)) =
+                    (self.settings_dir.as_deref(), self.library.path(*id))
+                else {
+                    return Err("The file is no longer on the Bookshelf.".into());
+                };
+                let mut kept = shelves::load(dir).map_err(said)?;
+                kept.place(file, shelf);
+                shelves::save(dir, &kept).map_err(said)
+            }
+            Item::Book(id, folder) => {
+                let Some(dir) = self.library.path(*id) else {
+                    return Err("The library is no longer on the Bookshelf.".into());
+                };
+                // Read again, so what another program wrote is kept.
+                let mut list = own::read(dir).map_err(said)?;
+                if !shelves::move_in(&mut list, folder, shelf) {
+                    return Err("The book is no longer on that shelf.".into());
+                }
+                own::write(dir, &list).map_err(said)
+            }
+            Item::Gone(_) => Err("The library was not found.".into()),
+        }
+    }
+    fn focus_item(&mut self, item: &Item) {
+        let wanted = item.clone();
+        let found = self.controls().iter().position(|(_, msg)| {
+            matches!((msg, &wanted), (Msg::OpenBook(a), Item::File(b)) if a == b)
+                || matches!((msg, &wanted), (Msg::OpenCopied(a, f), Item::Book(b, g)) if a == b && f == g)
+        });
+        self.focus = found.or(self.focus);
+    }
+    fn action_choices(&self, item: &Item, moving: bool, failed: bool) -> Vec<(String, Msg)> {
+        let own = |label: &str, msg| (label.to_owned(), msg);
+        if failed {
+            return vec![own("Close", Msg::Stay)];
+        }
+        let now = self.shelf_holding(item).map(|shelf| shelf.name);
+        let now = now.unwrap_or_default();
+        let mut all = Vec::new();
+        if moving {
+            let shelves = self.combined().into_iter();
+            for shelf in shelves.filter(|shelf| !shelf.bound && shelf.name != now) {
+                all.push((shelf.name.clone(), Msg::MoveTo(shelf.name)));
+            }
+        } else {
+            all.push(if now == shelves::DONE {
+                own(
+                    "Return to Works in Progress",
+                    Msg::MoveTo(shelves::PROGRESS.into()),
+                )
+            } else {
+                own("Mark as completed", Msg::MoveTo(shelves::DONE.into()))
+            });
+            all.push(own("Move to…", Msg::MoveList));
+        }
+        all.push(own("Cancel", Msg::Stay));
+        all
+    }
     // The given book or copy, else the first book, else New book.
     fn focus_book(&mut self, id: Option<BookId>) {
         let book = |msg: &Msg| match msg {
@@ -335,6 +479,9 @@ impl App {
             if !page {
                 self.focus_entry(&id);
             }
+        } else if let Some(Ask::Actions { item, .. }) = asked {
+            self.enter_shelf();
+            self.focus_item(&item);
         } else if self.screen != Screen::Shelf {
             self.focus = None;
         } else if let Some(Ask::Missing(id, _)) = asked {
@@ -636,6 +783,11 @@ impl App {
             ) => {
                 vec![own("Close", Msg::Stay)]
             }
+            Some(Ask::Actions {
+                item,
+                moving,
+                failed,
+            }) => self.action_choices(item, *moving, failed.is_some()),
             Some(Ask::Options {
                 architect, failed, ..
             }) => self.options_choices(*architect, failed.is_some()),
@@ -867,6 +1019,16 @@ impl App {
         if on_page && key == Named::Escape {
             self.close_peek();
         }
+        let shelf = self.screen == Screen::Shelf && self.ask.is_none();
+        let asks = key == Named::ContextMenu
+            || key == Named::F10 && modifiers == keyboard::Modifiers::SHIFT;
+        if shelf && asks {
+            let focused = self.focus.and_then(|i| self.controls().into_iter().nth(i));
+            return match focused.and_then(|(_, msg)| self.item_of(&msg)) {
+                Some(item) if !repeat => self.update(Msg::Actions(item)),
+                _ => self.settle(),
+            };
+        }
         let Some(focus) = self.focus else {
             return self.settle();
         };
@@ -974,7 +1136,7 @@ impl App {
     }
     // Typing goes to the page only when nothing else is waiting for a key.
     pub fn settle(&self) -> Task<Msg> {
-        if matches!(self.ask, Some(Ask::Goals { .. })) {
+        if matches!(self.ask, Some(Ask::Goals { .. } | Ask::Actions { .. })) {
             return Task::batch([
                 self.focus_keyboard(),
                 iced::advanced::widget::operate(Reveal::default()),
@@ -1192,7 +1354,7 @@ impl App {
             .map(|(i, (title, msg))| {
                 let focused = focus == Some(i);
                 if focused {
-                    caption = self.location(&msg);
+                    caption = self.caption(&msg);
                 }
                 self.tile(title, msg, focused)
             })
@@ -1219,6 +1381,14 @@ impl App {
         let mut books = found.iter().flat_map(|f| &f.shelves).flat_map(|s| &s.books);
         let book = books.find(|book| book.folder == *folder)?;
         goals::share(book.words, book.goal)
+    }
+    // Where the focused book is, and how to reach what can be done with it.
+    fn caption(&self, msg: &Msg) -> String {
+        let mut told = self.location(msg);
+        if self.item_of(msg).is_some() {
+            told += " · Shift+F10 for actions";
+        }
+        told
     }
     fn location(&self, msg: &Msg) -> String {
         let path = match msg {
@@ -1300,7 +1470,8 @@ impl App {
             Some(_) => CLOTH[shade],
             None => NIGHT,
         };
-        marked(
+        let actions = self.item_of(&msg).map(Msg::Actions);
+        let tile = marked(
             button(content)
                 .width(148)
                 .height(210)
@@ -1323,7 +1494,11 @@ impl App {
                     ..Default::default()
                 }),
             focused,
-        )
+        );
+        match actions {
+            Some(actions) => mouse_area(tile).on_right_press(actions).into(),
+            None => tile,
+        }
     }
     // The fonts and sizes, each a button, with the one in use marked.
     fn font_choices<'a>(&self, look: Look) -> Vec<Element<'a, Msg>> {
@@ -1349,7 +1524,7 @@ impl App {
         ]
     }
     pub fn ask_view<'a>(&self, base: Element<'a, Msg>) -> Element<'a, Msg> {
-        let line = |s: String| text(s).size(15).wrapping(Wrapping::WordOrGlyph);
+        let line = |s: String| worded(s).size(15).wrapping(Wrapping::WordOrGlyph);
         // A question over the page takes the page's colours.
         let look = match self.screen {
             Screen::Page | Screen::Versions | Screen::Darlings | Screen::Notes => {
@@ -1358,6 +1533,7 @@ impl App {
             Screen::Shelf => Look::SHELF,
         };
         let progress = self.goals_title();
+        let title_of_item;
         let (title, lines): (&str, Vec<Element<_>>) = match &self.ask {
             // Always a stack, so the Bookshelf keeps its place under a question.
             None => return stack![base].into(),
@@ -1475,6 +1651,30 @@ impl App {
                 vec![line(problem.clone()).into()],
             ),
             Some(Ask::Outline { .. }) => ("Outline", self.outline_view(look.text, look.ring)),
+            Some(Ask::Actions {
+                item,
+                moving,
+                failed,
+            }) => {
+                let (name, _) = self.on_shelf(item);
+                let now = self.shelf_holding(item).map(|shelf| shelf.name);
+                let lines = match failed {
+                    Some(why) => vec![line(why.clone()).color(ALERT).into()],
+                    // The shelves stand in a column, which scrolls when it is long.
+                    None if *moving => {
+                        let all = self.choices();
+                        let shelves = all.len() - 1;
+                        let all = all.into_iter().take(shelves).enumerate();
+                        all.map(|(i, (label, msg))| {
+                            plain(label, msg, self.focus == Some(i), look)
+                        })
+                        .collect()
+                    }
+                    None => vec![line(format!("On {}", now.unwrap_or_default())).into()],
+                };
+                title_of_item = name;
+                (&title_of_item[..], lines)
+            }
             Some(Ask::Refused(problem)) => (
                 "Import a NEO library",
                 vec![line(problem.clone()).color(ALERT).into()],
@@ -1533,6 +1733,12 @@ impl App {
             _ if fonts => choices.len() - 1,
             // Only Retry and Done.
             Some(Ask::Options { .. }) => options::Part::Footnotes as usize + 1,
+            // Only Cancel. The shelves are in the lines above.
+            Some(Ask::Actions {
+                moving: true,
+                failed: None,
+                ..
+            }) => choices.len() - 1,
             // Skip and Continue, or Back and Start writing.
             Some(Ask::Setup { .. }) => choices.len() - 2,
             Some(Ask::Goals { .. }) => choices.len() - 1 - usize::from(self.goals_failed.is_some()),
@@ -1815,9 +2021,20 @@ impl Look {
         }
     }
 }
+// The font for words that may be in Malayalam, whose letters the others part.
+fn face(words: &str) -> Option<Font> {
+    let indic = words.chars().any(typography::is_indic);
+    indic.then(|| Font::with_name("Rachana"))
+}
+fn worded<'a>(words: String) -> iced::widget::Text<'a> {
+    match face(&words) {
+        Some(font) => text(words).font(font),
+        None => text(words),
+    }
+}
 pub fn plain<'a>(label: String, msg: Msg, focused: bool, look: Look) -> Element<'a, Msg> {
     marked(
-        button(text(label).size(15))
+        button(worded(label).size(15))
             .padding([8, 14])
             .on_press(msg)
             .style(move |_, status| button::Style {

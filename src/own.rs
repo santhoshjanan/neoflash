@@ -96,7 +96,7 @@ fn add(library: &Path) -> io::Result<String> {
     )?;
     let dir = library.join(&id);
     fs::rename(staging.path(), &dir)?;
-    shelve(&mut seed, &id);
+    shelves::shelve(&mut seed, &id);
     if let Err(error) = write(library, &seed) {
         // Nothing lists it, and nobody has written in it.
         let _ = fs::remove_dir_all(&dir);
@@ -122,41 +122,6 @@ pub fn write(library: &Path, seed: &Value) -> io::Result<()> {
         &library.join("library.json"),
         &serde_json::to_vec_pretty(seed)?,
     )
-}
-// On Works in Progress, wherever it stands. NEO gives a new book to the first shelf.
-fn shelve(seed: &mut Value, id: &str) {
-    if !seed["shelves"].is_array() {
-        seed["shelves"] = json!([]);
-    }
-    // The first pen name's shelves need not name it.
-    let home = seed["authors"][0]["id"].as_str().unwrap_or("a1").to_owned();
-    let Some(all) = seed["shelves"].as_array_mut() else {
-        return;
-    };
-    let takes = |shelf: &Value| {
-        neo::trimmed(&shelf["name"]).as_deref() == Some(shelves::PROGRESS)
-            && shelf["binding"]["bound"] != true
-            && (shelf["authorId"].is_null() || shelf["authorId"] == home.as_str())
-    };
-    let at = all.iter().position(takes).unwrap_or_else(|| {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default();
-        let new = if all.is_empty() {
-            "shelf-1".into()
-        } else {
-            chapters::id("shelf", now.as_millis(), 4)
-        };
-        all.push(json!({ "id": new, "name": shelves::PROGRESS, "bookIds": [] }));
-        all.len() - 1
-    });
-    let books = &mut all[at]["bookIds"];
-    if !books.is_array() {
-        *books = json!([]);
-    }
-    if let Some(books) = books.as_array_mut() {
-        books.push(id.into());
-    }
 }
 fn put(path: &Path, data: &[u8]) -> io::Result<()> {
     import::held(|| recovery::replace(path, |file| file.write_all(data)))
