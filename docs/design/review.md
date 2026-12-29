@@ -964,3 +964,11 @@ Footnotes, built as 0.17.0 from Tasks 61 to 65 of the [plan](../superpowers/plan
 **Size and memory** The program is 6,263,808 bytes. A test run used 26 to 28 MB.
 
 **Not checked** Malayalam typing in the box with an input method, the mouse, the wheel, macOS, and Linux by hand. R01 to R03 still need a person.
+
+## Task 75: one set of shelves · 29 December 2026
+
+The Bookshelf shows one set of shelves made from every library and the linked text files. Works in Progress and Completed are always there. A shelf’s name can be focused; its actions come with Tasks 76 and 77, so nothing can be moved yet.
+
+- `check.ps1` on Windows: 725 tests passed, 7 ignored, 94.47% line coverage. Ubuntu: 713 passed, 8 ignored. Clippy was clean on both, and the release build for Windows succeeded.
+- By keys in the built program, with two made-up libraries and one text file: each name showed once, covers named their library, a long Malayalam shelf name and book title kept whole letters, and the small window wrapped the covers. New book went on Works in Progress in My Library and the other library was unchanged.
+- Not checked: a screen reader, live Malayalam input, the mouse, and macOS.

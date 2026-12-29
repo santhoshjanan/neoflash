@@ -1,6 +1,7 @@
 use super::*;
 use crate::menu;
 use crate::neo::Overview;
+use crate::shelves::{self, Item};
 use crate::theme::Palette;
 use crate::typography::{ENGLISH, INDIC, SIZES};
 use iced::advanced::input_method;
@@ -161,6 +162,9 @@ impl App {
             ..Self::default()
         };
         app.save_list();
+        app.shelved = dir
+            .and_then(|dir| shelves::load(dir).ok())
+            .unwrap_or_default();
         app.enter_shelf();
         app
     }
@@ -233,6 +237,7 @@ impl App {
             .copies()
             .map(|(id, dir)| (id, neo::overview(dir).ok()))
             .collect();
+        self.load_shelved();
         let read = self.book.as_ref().map(|o| (o.owner, o.folder.clone()));
         if let Some(read) = read
             && self.focus_on(|msg| {
@@ -245,6 +250,40 @@ impl App {
         let current = self.library.books().find(|(_, known)| Some(*known) == path);
         let current = current.map(|(id, _)| id);
         self.focus_book(current);
+    }
+    // What NeoFlash itself keeps about the shelves.
+    fn load_shelved(&mut self) {
+        let Some(dir) = &self.settings_dir else {
+            return;
+        };
+        let loaded = shelves::load(dir);
+        self.shelves_failed = loaded.is_err().then(|| {
+            format!(
+                "Shelf places could not be read, so linked files are on Works in Progress. The file “shelves” in {} was left unchanged.",
+                dir.display()
+            )
+        });
+        self.shelved = loaded.unwrap_or_default();
+    }
+    // The one set of shelves, from every library and the linked files.
+    fn combined(&self) -> Vec<shelves::Combined> {
+        let files = self.library.books();
+        let files: Vec<_> = files.map(|(id, path)| (id, path.to_owned())).collect();
+        shelves::combine(&self.shelved, &files, &self.copies)
+    }
+    // A cover as the keyboard finds it.
+    fn on_shelf(&self, item: &Item) -> (String, Msg) {
+        match item {
+            Item::File(id) | Item::Gone(id) => (self.library.title(*id), Msg::OpenBook(*id)),
+            Item::Book(id, folder) => {
+                let found = self.copies.iter().filter(|(known, _)| known == id);
+                let shelves = found.flat_map(|(_, found)| found).flat_map(|f| &f.shelves);
+                let mut books = shelves.flat_map(|shelf| &shelf.books);
+                let book = books.find(|book| book.folder == *folder);
+                let title = book.map(|book| book.title.clone()).unwrap_or_default();
+                (title, Msg::OpenCopied(*id, folder.clone()))
+            }
+        }
     }
     // The given book or copy, else the first book, else New book.
     fn focus_book(&mut self, id: Option<BookId>) {
@@ -408,10 +447,6 @@ impl App {
         }
     }
     // Whether this shelf is NeoFlash's own library.
-    fn is_own(&self, id: BookId) -> bool {
-        let own = self.own_home.as_ref().map(|home| home.join(own::FOLDER));
-        own.is_some_and(|own| self.library.path(id) == Some(own.as_path()))
-    }
     pub fn open_copied(&mut self, id: BookId, folder: &str) {
         if self.dirty {
             return self.request_shelf();
@@ -682,17 +717,14 @@ impl App {
             if self.can_retry() {
                 add("Retry", Msg::Retry);
             }
-            for (id, _) in self.library.books() {
-                add(&self.library.title(id), Msg::OpenBook(id));
-            }
-            add("New book", Msg::New);
-            for (id, found) in &self.copies {
-                let Some(found) = found else {
-                    add(&self.library.title(*id), Msg::OpenBook(*id));
-                    continue;
-                };
-                for book in found.shelves.iter().flat_map(|shelf| &shelf.books) {
-                    add(&book.title, Msg::OpenCopied(*id, book.folder.clone()));
+            for shelf in self.combined() {
+                add(&shelf.name, Msg::ShelfName(shelf.name.clone()));
+                for item in &shelf.items {
+                    let (label, msg) = self.on_shelf(item);
+                    add(&label, msg);
+                }
+                if takes_new(&shelf) {
+                    add("New book", Msg::New);
                 }
             }
             return all;
@@ -1093,7 +1125,6 @@ impl App {
         let mut choices = self.controls().into_iter().enumerate();
         let focus = self.focus.filter(|_| self.ask.is_none());
         let (_, (open, msg)) = choices.next().expect("Open is always there");
-        let count = self.library.books().count();
         let import = self.settings_dir.is_some().then(|| {
             let (i, (label, msg)) = choices.next().expect("Import follows Open");
             plain(label, msg, focus == Some(i), Look::SHELF)
@@ -1108,47 +1139,38 @@ impl App {
         .align_y(iced::Center);
         let goals = self.goals_failed.as_ref();
         let goals = goals.map(|why| format!("Goals not saved · {why}"));
-        let problem = self.shelf_problem.clone().or(goals).map(|problem| {
-            let retry = self.can_retry().then(|| {
-                let (i, (label, msg)) = choices.next().expect("Retry comes next");
-                plain(label, msg, focus == Some(i), Look::SHELF)
+        let problem = self.shelf_problem.clone().or(goals);
+        let problem = problem
+            .or_else(|| self.shelves_failed.clone())
+            .map(|problem| {
+                let retry = self.can_retry().then(|| {
+                    let (i, (label, msg)) = choices.next().expect("Retry comes next");
+                    plain(label, msg, focus == Some(i), Look::SHELF)
+                });
+                row![text(problem).size(14).color(ALERT).width(Fill), retry]
+                    .spacing(16)
+                    .align_y(iced::Center)
             });
-            row![text(problem).size(14).color(ALERT).width(Fill), retry]
-                .spacing(16)
-                .align_y(iced::Center)
-        });
-        // New book ends the shelf of linked files.
-        let own = self.rack(choices.by_ref().take(count + 1), focus);
         // Where the book was that a sprint ended in.
         let said = self.said.as_ref();
         let said = said.map(|said| text(said.clone()).size(14).color(SOFT));
-        let mut body = column![
-            column![header, said].spacing(8),
-            problem,
-            shelf_label("Works in Progress", count, None),
-            own
-        ]
-        .spacing(24)
-        .max_width(1010);
-        for (id, found) in &self.copies {
-            let title = self.library.title(*id);
-            let origin = Some(if self.is_own(*id) {
-                title
-            } else {
-                format!("Working copy · {title}")
-            });
-            let Some(found) = found else {
-                let gone = self.rack(choices.by_ref().take(1), focus);
-                body = body.push(gone);
-                continue;
+        let mut body = column![column![header, said].spacing(8), problem]
+            .spacing(24)
+            .max_width(1010);
+        for shelf in self.combined() {
+            let Some((i, (name, msg))) = choices.next() else {
+                break;
             };
-            for shelf in &found.shelves {
-                let books = shelf.books.len();
-                body = body
-                    .push(shelf_label(&shelf.name, books, origin.clone()))
-                    .push(self.rack(choices.by_ref().take(books), focus));
-            }
-            body = body.push(notes(found).map(|note| text(note).size(13).color(SOFT)));
+            let books = shelf.items.len();
+            let tiles = books + usize::from(takes_new(&shelf));
+            body = body
+                .push(shelf_label(name, books, msg, focus == Some(i)))
+                .push(self.rack(choices.by_ref().take(tiles), focus));
+        }
+        for (id, found) in &self.copies {
+            let note = found.as_ref().and_then(notes);
+            let note = note.map(|note| format!("{}: {note}", self.library.title(*id)));
+            body = body.push(note.map(|note| text(note).size(13).color(SOFT)));
         }
         container(scrollable(container(body).center_x(Fill).padding([34, 40])).id("books"))
             .width(Fill)
@@ -1214,13 +1236,24 @@ impl App {
     }
     fn tile(&self, title: String, msg: Msg, focused: bool) -> Element<'_, Msg> {
         // The place is written on the cover only where the shelf does not name it.
-        let (id, shade, place) = match &msg {
-            Msg::OpenBook(id) => (Some(*id), id.shade(CLOTH.len()), self.library.place(*id)),
+        let (id, shade, place, small) = match &msg {
+            Msg::OpenBook(id) => (
+                Some(*id),
+                id.shade(CLOTH.len()),
+                self.library.place(*id),
+                12.,
+            ),
             Msg::OpenCopied(id, folder) => {
                 let sum: usize = folder.bytes().map(usize::from).sum();
-                (Some(*id), sum % CLOTH.len(), String::new())
+                // Books of several libraries stand together.
+                let of = if self.copies.len() > 1 {
+                    self.library.title(*id)
+                } else {
+                    String::new()
+                };
+                (Some(*id), sum % CLOTH.len(), of, 11.)
             }
-            _ => (None, 0, String::new()),
+            _ => (None, 0, String::new(), 12.),
         };
         let missing =
             id.is_some_and(|id| self.missing.contains(&id) || self.copies.contains(&(id, None)));
@@ -1244,8 +1277,8 @@ impl App {
                 space().height(Fill),
                 missing.then(|| text("File not found").size(13).color(GOLD)),
                 container(
-                    text(break_words(&place, 12.))
-                        .size(12)
+                    text(break_words(&place, small))
+                        .size(small)
                         .align_x(iced::Center)
                         .wrapping(Wrapping::Word)
                 )
@@ -1576,22 +1609,44 @@ fn step(size: u16, up: bool) -> u16 {
     };
     SIZES[next]
 }
-fn shelf_label<'a>(name: &str, books: usize, origin: Option<String>) -> Element<'a, Msg> {
+// Where New book stands.
+fn takes_new(shelf: &shelves::Combined) -> bool {
+    shelf.name == shelves::PROGRESS && !shelf.bound
+}
+fn shelf_label<'a>(name: String, books: usize, msg: Msg, focused: bool) -> Element<'a, Msg> {
     let indic = name.chars().any(typography::is_indic);
     let count = match books {
         0 => "No books yet".into(),
         1 => "1 book".into(),
         n => format!("{n} books"),
     };
-    let quiet = |s: String| text(s).size(13).color(SOFT);
-    let name = text(name.to_owned())
+    let words = text(name)
         .font(Font::with_name(if indic { "Rachana" } else { "Georgia" }))
-        .size(23);
-    let origin = origin.map(quiet);
-    row![name, quiet(count), origin]
-        .spacing(13)
-        .align_y(iced::Center)
-        .into()
+        .size(23)
+        .wrapping(Wrapping::WordOrGlyph);
+    let name = button(words)
+        .padding([2, 6])
+        .on_press(msg)
+        .style(move |_, status| button::Style {
+            text_color: CREAM,
+            border: Border {
+                color: if focused || status == button::Status::Hovered {
+                    GOLD
+                } else {
+                    Color::TRANSPARENT
+                },
+                width: if focused { 3. } else { 1. },
+                radius: 4.into(),
+            },
+            ..Default::default()
+        });
+    row![
+        container(marked(name, focused)).max_width(620),
+        text(count).size(13).color(SOFT)
+    ]
+    .spacing(13)
+    .align_y(iced::Center)
+    .into()
 }
 // What the original library held that its shelves do not show.
 fn notes(found: &Overview) -> Option<String> {

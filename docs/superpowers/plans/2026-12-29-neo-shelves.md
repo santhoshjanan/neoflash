@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task. The writer starts each task.
 
-**Status** Written on 29 December 2026. Not yet approved.
+**Status** Written and approved on 29 December 2026. Task 75 is built. Tasks 76–79 are not started.
 
 **Goal:** The Bookshelf shows one set of shelves, with Works in Progress and Completed, and the writer can move books and arrange shelves.
 
@@ -54,20 +54,22 @@
 - In a shelf: linked files first, then each library in turn. A book met twice is shown where it was met first.
 - New book is the last tile of Works in Progress.
 
-- [ ] **Step 1: Failing tests** in `shelves_tests.rs`:
+- [x] **Step 1: Failing tests** in `shelves_tests.rs`:
   - `shelves_of_one_name_are_one`: two libraries each with `Works in Progress` and `Completed`, and one linked file, give two shelves. Items are the file, then library one's, then library two's.
   - `defaults_stand_without_any_book`: `combine` of nothing gives `["Works in Progress", "Completed"]`.
   - `a_bound_shelf_stands_alone`: a bound shelf named `Completed` is a second entry with `bound: true`.
   - `a_book_listed_twice_shows_once`.
   - `the_kept_file_places_files_and_orders_shelves`, including a kept name that nothing has and `own` lacks, which is not shown.
   - `a_damaged_kept_file_is_an_error_and_stays` (bytes unchanged).
-- [ ] **Step 2** `cargo test --locked shelves` fails to build. Implement. It passes.
-- [ ] **Step 3: Failing tests** on the app and on new books:
+- [x] **Step 2** `cargo test --locked shelves` fails to build. Implement. It passes.
+- [x] **Step 3: Failing tests** on the app and on new books:
   - `the_bookshelf_shows_each_name_once` (in `shelf_tests.rs`): `labels(&app)` holds `Works in Progress` once and `Completed` once, with New book after the books of Works in Progress.
   - `a_new_book_goes_to_works_in_progress` (in `own_tests.rs`): with `Completed` as the first shelf of `library.json`, the new ID is on `Works in Progress`. With no such shelf, one is added.
   - A damaged `shelves` file shows the linked files on Works in Progress and a line on the Bookshelf.
-- [ ] **Step 4** Implement the view: one `shelf_label` and `rack` for each `Combined`; the shelf's name is a button; a cover names its library in 11 px type when more than one library is open. `own::shelve` looks for the shelf by name. Update the keyboard test that counts controls.
-- [ ] **Step 5** Run the checks, commit `Show one set of shelves`.
+- [x] **Step 4** Implement the view: one `shelf_label` and `rack` for each `Combined`; the shelf's name is a button; a cover names its library in 11 px type when more than one library is open. `own::shelve` looks for the shelf by name. Update the keyboard test that counts controls.
+- [x] **Step 5** Run the checks, commit `Show one set of shelves`.
+
+**Built on 29 December 2026** with these rulings. `neo::Shelf` gained only `bound`: nothing reads a shelf's pen name yet, so Task 76 adds `author` if it needs it. `shelves::save` waits for Task 76, the first task that writes the file. The field is `App.shelved`, because `App.kept` is already the remembered place. A new book goes on the Works in Progress of the first pen name, or one that names none, and never on a bound shelf.
 
 ### Task 76: Move books
 

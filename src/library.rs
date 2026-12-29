@@ -6,7 +6,7 @@ use std::{
 
 const LIST: &str = "bookshelf";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BookId(u64);
 impl BookId {
     // A steady pick, so a book keeps its cover colour.

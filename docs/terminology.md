@@ -16,6 +16,7 @@ Use this register for interface copy, design reviews, help and tests. Hugh’s t
 
 ## Retained vocabulary
 
+- **Completed** is the shelf of finished books, always shown. It is NeoFlash's own; NEO has no shelf of that name.
 - Keep Works in Progress, Import, Manuscript, Notes, Outline, Darlings and Snapshots. A Darling is a passage deliberately set aside. A snapshot is a historical version.
 - Keep Goals, Daily goal, Book goal, Day ends at, Sprint, Start sprint, End sprint and Today. “Progress” is the book dialog heading. Count chooses Words or Characters in Options.
 - Keep Options, Features, Writing, Language and size and the [twelve feature labels](superpowers/specs/2026-12-23-neoflash-design.md#options--v01). Focus mode dims surrounding prose. Hiding controls while typing is separate.

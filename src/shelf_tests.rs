@@ -261,7 +261,16 @@ fn an_unreadable_book_is_explained_without_offering_to_remove_it() {
 fn the_bookshelf_works_from_the_keyboard() {
     let desk = Desk::new();
     let mut app = desk.launch();
-    assert_eq!(labels(&app), ["Open…", "Import…", "New book"]);
+    assert_eq!(
+        labels(&app),
+        [
+            "Open…",
+            "Import…",
+            "Works in Progress",
+            "New book",
+            "Completed"
+        ]
+    );
     assert_eq!(focused(&app), "New book");
     open(&mut app, &desk.file("one.txt", "1"));
     open(&mut app, &desk.file("two.txt", "2"));
@@ -282,7 +291,10 @@ fn the_bookshelf_works_from_the_keyboard() {
     press(&mut app, Named::Tab);
     assert_eq!(focused(&app), "New book");
     press(&mut app, Named::Tab);
+    assert_eq!(focused(&app), "Completed");
+    press(&mut app, Named::Tab);
     assert_eq!(focused(&app), "Open…");
+    let _ = app.update(Msg::Key(Key::Named(Named::Tab), Modifiers::SHIFT, false));
     let _ = app.update(Msg::Key(Key::Named(Named::Tab), Modifiers::SHIFT, false));
     assert_eq!(focused(&app), "New book");
     // A held Enter opens one thing, once.
@@ -435,15 +447,18 @@ fn import_lists_every_shelf_in_order_after_the_linked_files() {
     let parent = desk.root.path().join("copies");
     import(&mut app, &source, &parent);
     assert!(app.ask.is_none() && app.shelf_problem.is_none());
-    assert_eq!(focused(&app), "Salt and Cedar");
+    assert_eq!(focused(&app), "The Sea");
     let shown = [
         "Open…",
         "Import…",
+        "Works in Progress",
         "one",
+        "The Sea",
         "New book",
+        "Completed",
+        "The Orchard",
         "Salt and Cedar",
         "മഴ",
-        "The Sea",
     ];
     assert_eq!(labels(&app), shown);
     assert!(listing(&source) == before);
@@ -465,7 +480,7 @@ fn import_lists_every_shelf_in_order_after_the_linked_files() {
         copies(&app),
         [parent.join("NEO Library"), parent.join("NEO Library 2")]
     );
-    assert_eq!(app.focus, Some(7));
+    assert_eq!(app.focus, Some(5));
     assert!(import::tests::copied(&parent.join("NEO Library")) == before);
 }
 #[test]
@@ -586,7 +601,7 @@ fn a_published_copy_survives_a_list_that_cannot_be_saved() {
     fs::create_dir(&blocked).unwrap();
     import(&mut app, &source, &parent);
     assert!(app.shelf_problem.is_some() && app.ask.is_none());
-    assert_eq!(focused(&app), "Salt and Cedar");
+    assert_eq!(focused(&app), "The Sea");
     fs::remove_dir(&blocked).unwrap();
     let _ = app.update(Msg::Retry);
     assert!(app.shelf_problem.is_none());
@@ -606,7 +621,14 @@ fn a_missing_copy_can_be_located_or_removed_without_deleting() {
     let mut app = desk_relaunch(&desk, app);
     assert_eq!(
         labels(&app),
-        ["Open…", "Import…", "New book", "NEO Library"]
+        [
+            "Open…",
+            "Import…",
+            "Works in Progress",
+            "NEO Library",
+            "New book",
+            "Completed"
+        ]
     );
     let _ = app.view();
     let id = app.library.copies().next().unwrap().0;
@@ -618,7 +640,7 @@ fn a_missing_copy_can_be_located_or_removed_without_deleting() {
     assert_eq!(copies(&app), std::slice::from_ref(&old));
     app.locate(id, |_| Some(new.clone()));
     assert!(app.ask.is_none() && app.screen == Screen::Shelf);
-    assert_eq!(focused(&app), "Salt and Cedar");
+    assert_eq!(focused(&app), "The Sea");
     let mut app = desk_relaunch(&desk, app);
     assert_eq!(copies(&app), std::slice::from_ref(&new));
 
@@ -627,7 +649,7 @@ fn a_missing_copy_can_be_located_or_removed_without_deleting() {
     app.enter_shelf();
     fs::rename(&old, &new).unwrap();
     let _ = app.update(Msg::OpenBook(id));
-    assert!(app.ask.is_none() && focused(&app) == "Salt and Cedar");
+    assert!(app.ask.is_none() && focused(&app) == "The Sea");
 
     let before = listing(&new);
     let _ = app.update(Msg::Remove(id));
@@ -945,4 +967,54 @@ fn covers_keep_their_size_with_a_bar() {
             assert_eq!(node.size(), iced::Size::new(148., 210.), "{title}");
         }
     }
+}
+
+#[test]
+fn the_bookshelf_shows_each_name_once() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    let own = crate::own::ensure(&desk.root.path().join("home")).unwrap();
+    crate::own::new_book(&own).unwrap();
+    app.library.add_copy(&own).unwrap();
+    app.enter_shelf();
+    let all = labels(&app);
+    let at = |name: &str| {
+        let found: Vec<_> = (0..all.len()).filter(|&i| all[i] == name).collect();
+        assert_eq!(found.len(), 1, "{name} in {all:?}");
+        found[0]
+    };
+    // New book ends Works in Progress, which holds the books of both.
+    assert!(at("Works in Progress") < at("Untitled"));
+    assert!(at("Untitled") < at("New book") && at("New book") < at("Completed"));
+    let _ = app.view();
+    // A shelf's name does nothing yet, and the Bookshelf stays.
+    assert!(app.focus_on(|msg| matches!(msg, Msg::ShelfName(_))));
+    press(&mut app, Named::Enter);
+    assert!(app.screen == Screen::Shelf && app.ask.is_none());
+}
+#[test]
+fn a_text_file_stands_where_the_list_of_shelves_puts_it() {
+    let desk = Desk::new();
+    let file = desk.file("one.txt", "1");
+    let mut app = desk.launch();
+    open(&mut app, &file);
+    let listed = serde_json::json!({ "files": { file.to_str().unwrap(): "Completed" } });
+    fs::write(desk.settings().join("shelves"), listed.to_string()).unwrap();
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    let all = labels(&app);
+    assert_eq!(all[all.len() - 2..], ["Completed", "one"]);
+}
+#[test]
+fn a_damaged_list_of_shelves_is_said_and_left_alone() {
+    let desk = Desk::new();
+    let list = desk.settings().join("shelves");
+    fs::write(&list, "{").unwrap();
+    let mut app = desk.launch();
+    open(&mut app, &desk.file("one.txt", "1"));
+    let _ = app.update(Msg::Shelf);
+    assert!(app.shelves_failed.as_ref().unwrap().contains("shelves"));
+    assert!(labels(&app).contains(&"one".into()));
+    let _ = app.view();
+    assert_eq!(fs::read_to_string(&list).unwrap(), "{");
 }

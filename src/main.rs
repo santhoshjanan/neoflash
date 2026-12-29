@@ -37,6 +37,7 @@ mod removal;
 mod restore;
 mod session;
 mod shelf;
+mod shelves;
 mod snapshots;
 mod sprint;
 mod studio;
@@ -150,6 +151,7 @@ enum Msg {
     ImportCancel,
     Imported(Result<(), String>),
     OpenCopied(BookId, String),
+    ShelfName(String),
     OpenChapter(String),
     BookEdge(bool),
     Retry,
@@ -266,6 +268,8 @@ struct App {
     library: Library,
     missing: Vec<BookId>,
     copies: Vec<(BookId, Option<neo::Overview>)>,
+    shelved: shelves::Kept,
+    shelves_failed: Option<String>,
     // The switch that stops the copy being made now.
     copying: Option<Arc<AtomicBool>>,
     closing: bool,
@@ -379,6 +383,8 @@ impl Default for App {
             library: Library::default(),
             missing: Vec::new(),
             copies: Vec::new(),
+            shelved: Default::default(),
+            shelves_failed: None,
             copying: None,
             closing: false,
             book: None,
@@ -1190,6 +1196,11 @@ impl App {
                 }
             }
             Msg::OpenCopied(id, ref folder) => self.open_copied(id, folder),
+            // Its actions come with the next tasks. A click takes the keys there.
+            Msg::ShelfName(name) => {
+                self.focus_on(|msg| matches!(msg, Msg::ShelfName(known) if *known == name));
+                return self.settle();
+            }
             // The button also reports a click when a drag ends on it.
             Msg::OpenChapter(_) if self.drag.as_ref().is_some_and(|d| d.moving) => {
                 return Task::none();

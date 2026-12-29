@@ -206,7 +206,11 @@ fn a_damaged_list_makes_no_book() {
 fn a_shelf_without_a_book_list_is_given_one() {
     let desk = tempfile::tempdir().unwrap();
     let dir = ensure(desk.path()).unwrap();
-    fs::write(dir.join("library.json"), r#"{"shelves":[{"name":"Mine"}]}"#).unwrap();
+    fs::write(
+        dir.join("library.json"),
+        r#"{"shelves":[{"name":"Works in Progress"}]}"#,
+    )
+    .unwrap();
     let id = new_book(&dir).unwrap();
     let listed = crate::neo::json(&dir, "library.json").unwrap();
     assert_eq!(listed["shelves"][0]["bookIds"], serde_json::json!([id]));
@@ -227,4 +231,43 @@ fn a_book_that_cannot_be_listed_is_taken_away_again() {
     assert!(new_book(&dir).is_err());
     assert_eq!(names(&dir), before);
     drop(held);
+}
+#[test]
+fn a_new_book_goes_to_works_in_progress() {
+    let desk = tempfile::tempdir().unwrap();
+    let dir = ensure(&desk.path().join("NeoFlash")).unwrap();
+    let shelves = |dir: &Path| crate::neo::json(dir, "library.json").unwrap()["shelves"].clone();
+    for listed in [
+        serde_json::json!([
+            { "id": "s2", "name": "Completed", "bookIds": [] },
+            { "id": "s1", "name": "Works in Progress", "bookIds": [] }
+        ]),
+        serde_json::json!([{ "id": "s2", "name": "Completed", "bookIds": [] }]),
+        serde_json::json!([
+            { "id": "s9", "name": "Works in Progress", "bookIds": [], "binding": { "bound": true } }
+        ]),
+    ] {
+        fs::write(
+            dir.join("library.json"),
+            serde_json::json!({ "shelves": listed }).to_string(),
+        )
+        .unwrap();
+        let id = new_book(&dir).unwrap();
+        let now = shelves(&dir);
+        for shelf in now.as_array().unwrap() {
+            let here = shelf["name"] == "Works in Progress" && shelf["binding"].is_null();
+            let listed = shelf["bookIds"]
+                .as_array()
+                .unwrap()
+                .contains(&id.as_str().into());
+            assert_eq!(listed, here, "{shelf}");
+        }
+        let takes = now.as_array().unwrap().iter();
+        assert_eq!(
+            takes
+                .filter(|s| s["bookIds"] != serde_json::json!([]))
+                .count(),
+            1
+        );
+    }
 }

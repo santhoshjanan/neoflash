@@ -1,5 +1,5 @@
 // NeoFlash's own library, in NEO's format, where new books go.
-use crate::{chapters, clock, import, neo, recovery};
+use crate::{chapters, clock, import, neo, recovery, shelves};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -123,15 +123,34 @@ pub fn write(library: &Path, seed: &Value) -> io::Result<()> {
         &serde_json::to_vec_pretty(seed)?,
     )
 }
-// On the first shelf, as NEO places a new book.
+// On Works in Progress, wherever it stands. NEO gives a new book to the first shelf.
 fn shelve(seed: &mut Value, id: &str) {
-    if !seed["shelves"]
-        .as_array()
-        .is_some_and(|all| !all.is_empty())
-    {
-        seed["shelves"] = json!([{ "id": "shelf-1", "name": "Works in Progress", "bookIds": [] }]);
+    if !seed["shelves"].is_array() {
+        seed["shelves"] = json!([]);
     }
-    let books = &mut seed["shelves"][0]["bookIds"];
+    // The first pen name's shelves need not name it.
+    let home = seed["authors"][0]["id"].as_str().unwrap_or("a1").to_owned();
+    let Some(all) = seed["shelves"].as_array_mut() else {
+        return;
+    };
+    let takes = |shelf: &Value| {
+        neo::trimmed(&shelf["name"]).as_deref() == Some(shelves::PROGRESS)
+            && shelf["binding"]["bound"] != true
+            && (shelf["authorId"].is_null() || shelf["authorId"] == home.as_str())
+    };
+    let at = all.iter().position(takes).unwrap_or_else(|| {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        let new = if all.is_empty() {
+            "shelf-1".into()
+        } else {
+            chapters::id("shelf", now.as_millis(), 4)
+        };
+        all.push(json!({ "id": new, "name": shelves::PROGRESS, "bookIds": [] }));
+        all.len() - 1
+    });
+    let books = &mut all[at]["bookIds"];
     if !books.is_array() {
         *books = json!([]);
     }

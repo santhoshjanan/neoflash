@@ -1,0 +1,143 @@
+use super::*;
+use crate::library::Library;
+use std::fs;
+
+fn shelf(name: &str, books: &[&str]) -> neo::Shelf {
+    let books = books.iter().map(|folder| neo::Entry {
+        folder: (*folder).into(),
+        title: (*folder).into(),
+        words: 0,
+        goal: 0,
+    });
+    neo::Shelf {
+        name: name.into(),
+        books: books.collect(),
+        bound: false,
+    }
+}
+fn overview(shelves: Vec<neo::Shelf>) -> Option<neo::Overview> {
+    Some(neo::Overview {
+        shelves,
+        unshelved: 0,
+        missing: 0,
+    })
+}
+// One linked file and two libraries, as the list would hold them.
+fn ids() -> (Vec<(BookId, PathBuf)>, BookId, BookId) {
+    let root = std::env::temp_dir().join("neoflash-shelves-never-made");
+    let mut list = Library::default();
+    list.register(&root.join("one.txt")).unwrap();
+    let one = list.add_copy(&root.join("first")).unwrap();
+    let two = list.add_copy(&root.join("second")).unwrap();
+    let files = list.books().map(|(id, path)| (id, path.to_owned()));
+    (files.collect(), one, two)
+}
+fn names(all: &[Combined]) -> Vec<&str> {
+    all.iter().map(|shelf| &shelf.name[..]).collect()
+}
+fn book(id: BookId, folder: &str) -> Item {
+    Item::Book(id, folder.into())
+}
+
+#[test]
+fn shelves_of_one_name_are_one() {
+    let (files, one, two) = ids();
+    let copies = [
+        (
+            one,
+            overview(vec![shelf(PROGRESS, &["a"]), shelf(DONE, &["b"])]),
+        ),
+        (
+            two,
+            overview(vec![shelf(PROGRESS, &["a"]), shelf(DONE, &["c"])]),
+        ),
+    ];
+    let all = combine(&Kept::default(), &files, &copies);
+    assert_eq!(names(&all), [PROGRESS, DONE]);
+    assert_eq!(
+        all[0].items,
+        [Item::File(files[0].0), book(one, "a"), book(two, "a")]
+    );
+    assert_eq!(all[1].items, [book(one, "b"), book(two, "c")]);
+}
+#[test]
+fn defaults_stand_without_any_book() {
+    let all = combine(&Kept::default(), &[], &[]);
+    assert_eq!(names(&all), [PROGRESS, DONE]);
+    assert!(
+        all.iter()
+            .all(|shelf| shelf.items.is_empty() && !shelf.bound)
+    );
+}
+#[test]
+fn a_bound_shelf_stands_alone() {
+    let (_, one, _) = ids();
+    let mut bound = shelf(DONE, &["part"]);
+    bound.bound = true;
+    let copies = [(one, overview(vec![shelf(DONE, &["a"]), bound]))];
+    let all = combine(&Kept::default(), &[], &copies);
+    assert_eq!(names(&all), [PROGRESS, DONE, DONE]);
+    assert!(!all[1].bound && all[2].bound);
+    assert_eq!(all[2].items, [book(one, "part")]);
+}
+#[test]
+fn a_book_listed_twice_shows_once() {
+    let (_, one, two) = ids();
+    let copies = [
+        (
+            one,
+            overview(vec![shelf(PROGRESS, &["a", "a"]), shelf(DONE, &["a"])]),
+        ),
+        (two, None),
+    ];
+    let all = combine(&Kept::default(), &[], &copies);
+    assert_eq!(all[0].items, [book(one, "a"), Item::Gone(two)]);
+    assert!(all[1].items.is_empty());
+}
+#[test]
+fn the_kept_file_places_files_and_orders_shelves() {
+    let (files, one, _) = ids();
+    let kept = Kept {
+        order: vec![
+            "Poems".into(),
+            DONE.into(),
+            "Gone in NEO".into(),
+            PROGRESS.into(),
+        ],
+        own: vec!["Poems".into()],
+        files: vec![(files[0].1.clone(), DONE.into())],
+    };
+    let copies = [(one, overview(vec![shelf("Novels", &[])]))];
+    let all = combine(&kept, &files, &copies);
+    assert_eq!(names(&all), ["Poems", DONE, PROGRESS, "Novels"]);
+    assert_eq!(all[1].items, [Item::File(files[0].0)]);
+    assert!(all[2].items.is_empty());
+}
+#[test]
+fn the_kept_file_is_read_and_a_missing_one_is_empty() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(load(dir.path()).unwrap(), Kept::default());
+    let path = dir.path().join(FILE);
+    let file = std::env::temp_dir().join("മഴ.txt");
+    let data = serde_json::json!({
+        "order": ["Completed"],
+        "own": ["കവിത"],
+        "files": { file.to_str().unwrap(): "കവിത" }
+    });
+    fs::write(&path, data.to_string()).unwrap();
+    let kept = load(dir.path()).unwrap();
+    assert_eq!(kept.order, ["Completed"]);
+    assert_eq!(kept.own, ["കവിത"]);
+    assert_eq!(kept.files, [(file, "കവിത".into())]);
+}
+#[test]
+fn a_damaged_kept_file_is_an_error_and_stays() {
+    for data in ["{", "[]", "{\"files\":[1]}", "{\"order\":[1]}"] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        fs::write(&path, data).unwrap();
+        let error = load(dir.path()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{data}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), data);
+    }
+}

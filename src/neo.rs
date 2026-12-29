@@ -13,6 +13,8 @@ pub struct Overview {
 pub struct Shelf {
     pub name: String,
     pub books: Vec<Entry>,
+    // NEO made one book of it, so nothing on it is moved.
+    pub bound: bool,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -94,21 +96,22 @@ pub fn overview(dir: &Path) -> io::Result<Overview> {
         .into_iter()
         .filter(|name| name.starts_with("book-") && dir.join(name).is_dir())
         .collect();
-    let listed: Vec<(String, Vec<String>)> = match json(dir, "library.json") {
+    let listed: Vec<(String, bool, Vec<String>)> = match json(dir, "library.json") {
         Some(library) => library["shelves"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|shelf| {
                 let name = trimmed(&shelf["name"]).unwrap_or_else(|| "Untitled".into());
-                (name, strings(&shelf["bookIds"]))
+                let bound = shelf["binding"]["bound"] == true;
+                (name, bound, strings(&shelf["bookIds"]))
             })
             .collect(),
-        None => vec![("Works in Progress".into(), folders.clone())],
+        None => vec![("Works in Progress".into(), false, folders.clone())],
     };
     let mut missing = 0;
     let mut shelves = Vec::new();
-    for (name, ids) in &listed {
+    for (name, bound, ids) in &listed {
         let mut books = Vec::new();
         for folder in ids.iter().filter(|id| inside(id)) {
             match book(dir, folder) {
@@ -124,11 +127,12 @@ pub fn overview(dir: &Path) -> io::Result<Overview> {
         shelves.push(Shelf {
             name: name.clone(),
             books,
+            bound: *bound,
         });
     }
     let unshelved = folders
         .iter()
-        .filter(|folder| !listed.iter().any(|(_, ids)| ids.contains(folder)))
+        .filter(|folder| !listed.iter().any(|(_, _, ids)| ids.contains(folder)))
         .count();
     Ok(Overview {
         shelves,

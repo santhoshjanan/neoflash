@@ -127,7 +127,7 @@ Import a library, then open a book. Its chapters are listed on the left, and one
 **Import…** on the Bookshelf makes a complete, separate copy of a NEO library. NeoFlash only reads the original. Close NEO first: if anything changes during the copy, nothing is imported.
 
 - Choose the folder that contains `library.json`. The copy goes to `NeoFlash` in your home folder, or where you choose with **Change…**. An existing folder is never replaced. A second import becomes "NEO Library 2".
-- Your NEO shelves appear below Works in Progress in NEO's order. Notes are shown from 0.16.0. Covers are kept in the copy but not shown yet.
+- Every library shares one set of shelves. Works in Progress and Completed are always there, shelves of the same name are one, and your other NEO shelves follow in NEO's order. Notes are shown from 0.16.0. Covers are kept in the copy but not shown yet.
 - Later changes in NEO do not reach the copy. Import again for a fresh one.
 - Files that are still only in OneDrive or iCloud stop the import. Make the folder available offline first.
 - Once a library is imported, NeoFlash 0.5.0 reports the Bookshelf list as damaged and leaves it alone.
