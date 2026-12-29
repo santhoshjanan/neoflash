@@ -1012,7 +1012,7 @@ One combined set of shelves, built as 0.18.0 from Tasks 75 to 79. Approved by th
 
 ## Task 83: acceptance of 0.19.0 · 29 December 2026
 
-Classic covers (R23), built as 0.19.0 from Tasks 80 to 83. Not released. Waiting for the writer to try it.
+Classic covers (R23), built as 0.19.0 from Tasks 80 to 83. Approved by the writer on 29 December 2026. Not released.
 
 - `check.ps1` on Windows: 782 tests passed, 9 ignored, 94.31% line coverage. Ubuntu: 769 passed. Clippy was clean on both, and the release build for Windows succeeded.
 - `neoflash.exe` is 6,646,784 bytes, 249,856 more than 0.18.0 (limit 300 KB). 100 covers painted in 48 ms (limit 1 s).
