@@ -1,6 +1,6 @@
 # R23: Classic covers of our own
 
-**Status** Written on 29 December 2026 for [R23](../../review-register.md#bookshelf-queue-after-task-64). The writer chose the approach and kept all eight styles. The design as a whole **waits for approval**.
+**Status** Written on 29 December 2026 for [R23](../../review-register.md#bookshelf-queue-after-task-64). The writer chose the approach and kept all eight styles. **Approved** by the writer on 29 December 2026. The [plan](../plans/2026-12-29-neo-covers.md) follows.
 
 ## Intent
 
@@ -39,7 +39,7 @@ The writer then asked for artwork of our own, not NEO's. So NEO's method is foll
 ## Weight and speed
 
 - Pictures are painted at the size the screen shows, away from the typing thread. The plain colour shows until a picture is ready.
-- Turning on pictures in the interface library adds the `image` crate, without its file formats.
+- Turning on pictures in the interface library adds the `image` crate, without its file formats, and `kamadak-exif`, which the interface library asks for beside it.
 - **Budget**, measured with 100 books at 100% scale: under 20 MB more memory, under 1 second to paint all covers, and under 300 KB more program. A miss is reported before acceptance.
 
 ## Not in this work
