@@ -167,4 +167,3 @@
 - `--shelves` also refuses a shelf without an id, a name or a book list, and two shelves with one id, since NEO's window code would fail on them.
 - Ubuntu's "Recovery is busy" failures were found and fixed here: a program being started holds a copy of the lock file for a moment. Recovery now unlocks when it is closed.
 - 150% scaling was not checked: it needs the writer's display setting changed. A drag was tried with the mouse in Task 78.
-
