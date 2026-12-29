@@ -1,6 +1,6 @@
 # Shelves and Completed: design
 
-**Status** Written on 29 December 2026 for [R24](../../review-register.md#bookshelf-queue-after-task-64). Not yet approved.
+**Status** Written on 29 December 2026 for [R24](../../review-register.md#bookshelf-queue-after-task-64). **Approved** by the writer on 29 December 2026, with its labels.
 
 ## What and why
 
