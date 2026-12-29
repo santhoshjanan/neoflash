@@ -9,6 +9,19 @@ const MARK: &str =
     "<span class=\"fn\" data-note=\"Note\" contenteditable=\"false\">\u{200b}</span>";
 
 #[test]
+#[cfg(windows)]
+fn identical_words_with_a_different_sequence_are_plain() {
+    let desk = Desk::new();
+    let mut app = desk.launch();
+    super::seed_copy(&mut app);
+    let copy = app.carried.as_mut().unwrap();
+    assert!(copy.matches("old"));
+    copy.sequence = std::num::NonZeroU32::new(2);
+    assert!(!copy.matches("old"));
+    copy.sequence = None;
+    assert!(!copy.matches("old"));
+}
+#[test]
 fn a_text_file_gets_plain_words_and_notes_keep_only_styles() {
     let desk = Desk::new();
     let (mut app, id, dir) = imported(&desk);

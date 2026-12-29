@@ -623,6 +623,48 @@ fn cut_words_leave_no_footnote_behind() {
 }
 
 #[test]
+fn plain_paste_skips_notes_without_consuming_the_internal_copy() {
+    let desk = Desk::new();
+    let (mut app, _) = begin(&desk, &format!("<p>a{}</p>", mark("private")));
+    select(&mut app, (0, 0), (0, "a¹".len()));
+    send(&mut app, Msg::Copy);
+    at(&mut app, 0, "a¹".len());
+    let key = crate::binding(text_editor::KeyPress {
+        key: Key::Character("v".into()),
+        modified_key: Key::Character("V".into()),
+        modifiers: M::COMMAND | M::SHIFT,
+        physical_key: Physical::Code(Code::KeyV),
+        text: None,
+        status: text_editor::Status::Focused { is_hovered: true },
+    });
+    assert!(matches!(key, Some(Custom(Msg::PastePlain))));
+    let request = app.choose("Paste as plain te&xt", || false);
+    assert!(request.units() > app.settle().units());
+    send(&mut app, Msg::PlainText(Some("a".into())));
+    assert_eq!(app.editor.text(), "a¹a");
+    for n in 2..=3 {
+        send(&mut app, Msg::Pasted(Some("a".into())));
+        assert_eq!(app.editor.chapter().unwrap().notes().len(), n);
+    }
+}
+#[test]
+fn stale_clipboard_cannot_restore_private_notes() {
+    for replacement in [
+        Msg::Pasted(Some("different".into())),
+        Msg::Pasted(None),
+        Msg::Unfocused,
+    ] {
+        let desk = Desk::new();
+        let (mut app, _) = begin(&desk, &format!("<p>a{}</p>", mark("private")));
+        select(&mut app, (0, 0), (0, "a¹".len()));
+        send(&mut app, Msg::Copy);
+        at(&mut app, 0, "a¹".len());
+        send(&mut app, replacement);
+        send(&mut app, Msg::Pasted(Some("a".into())));
+        assert_eq!(app.editor.chapter().unwrap().notes().len(), 1);
+    }
+}
+#[test]
 fn copied_styles_and_footnotes_paste_into_a_line() {
     let desk = Desk::new();
     let note = mark("One");

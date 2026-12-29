@@ -2,12 +2,9 @@
 use super::*;
 use darlings::{Act, Darling, Edit, Home, home};
 use history::{Caret, Step};
-use iced::{
-    clipboard,
-    widget::{
-        scrollable::AbsoluteOffset,
-        text_editor::{Cursor, Position},
-    },
+use iced::widget::{
+    scrollable::AbsoluteOffset,
+    text_editor::{Cursor, Position},
 };
 use keyboard::{Key, Modifiers, key::Named};
 use markup::{Chapter, Numbers, Passage, Place};
@@ -197,7 +194,7 @@ impl App {
                 let chosen = self.aside.as_ref().and_then(Page::chosen);
                 if let Some(darling) = chosen {
                     let words = darling.whole();
-                    return Task::batch([clipboard::write(words), self.settle()]);
+                    return Task::batch([self.copy_plain(words), self.settle()]);
                 }
             }
             Act::Press => {

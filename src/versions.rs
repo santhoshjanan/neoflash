@@ -1,6 +1,6 @@
 // Earlier versions of the book on the page: taking them, and going back to them.
 use super::*;
-use iced::{clipboard, widget::scrollable::AbsoluteOffset};
+use iced::widget::scrollable::AbsoluteOffset;
 use keyboard::{Key, Modifiers, key::Named};
 use markup::{Chapter, Shown};
 use snapshots::{Kind, Snapshot, Taken, Version};
@@ -394,7 +394,7 @@ impl App {
                 let lines = past.iter().flat_map(|past| &past.lines);
                 let words: Vec<_> = lines.map(|line| line.said()).collect();
                 if !words.is_empty() {
-                    return Task::batch([clipboard::write(words.join("\n")), self.settle()]);
+                    return Task::batch([self.copy_plain(words.join("\n")), self.settle()]);
                 }
             }
             Act::Scroll(down) => {

@@ -230,6 +230,17 @@ impl App {
                 }
                 if writing {
                     all.push(item("&Paste", "Ctrl+V", Msg::Paste));
+                    if self
+                        .carried
+                        .as_ref()
+                        .is_some_and(|copy| copy.passage.is_some())
+                    {
+                        all.push(item(
+                            "Paste as plain te&xt",
+                            "Ctrl+Shift+V",
+                            Msg::PastePlain,
+                        ));
+                    }
                 }
                 if writing && !notes && !jotting && self.footnotes && self.book.is_some() {
                     all.push(item("&Footnote", "Ctrl+Shift+N", Msg::Footnote));
@@ -373,9 +384,7 @@ impl App {
                 let Some(copy) = carried::Carried::selected(self.sheet()) else {
                     return self.settle();
                 };
-                let words = copy.words.clone();
-                self.carried = Some(copy);
-                Task::batch([clipboard::write(words), self.settle()])
+                Task::batch([self.copy_passage(copy), self.settle()])
             }
             Msg::Cut => {
                 let Some(mut copy) = carried::Carried::selected(self.sheet()) else {
@@ -399,22 +408,21 @@ impl App {
                     self.note_cut(&copy.words, had);
                     copy.cut_from_story = copy.passage.is_some();
                 }
-                let words = copy.words.clone();
-                self.carried = Some(copy);
-                Task::batch([task, clipboard::write(words), self.settle()])
+                Task::batch([task, self.copy_passage(copy), self.settle()])
             }
             Msg::Paste => Task::batch([clipboard::read().map(Msg::Pasted), self.settle()]),
+            Msg::PastePlain => Task::batch([clipboard::read().map(Msg::PlainText), self.settle()]),
+            Msg::PlainText(Some(words)) if !words.is_empty() => {
+                let task = self.on_sheet(Action::Edit(Edit::Paste(Arc::new(words))));
+                Task::batch([task, self.settle()])
+            }
             Msg::Pasted(Some(words)) if !words.is_empty() => {
-                let transfer = self
-                    .carried
-                    .as_ref()
-                    .filter(|copy| copy.matches(&words))
-                    .and_then(|copy| {
-                        Some(carried::Transfer::Paste {
-                            passage: copy.passage.clone()?,
-                            moved: copy.cut_from_story,
-                        })
-                    });
+                let transfer = self.carried.as_ref().and_then(|copy| {
+                    Some(carried::Transfer::Paste {
+                        passage: copy.passage.clone()?,
+                        moved: copy.cut_from_story,
+                    })
+                });
                 let paste = Action::Edit(Edit::Paste(Arc::new(words)));
                 let moved = matches!(transfer, Some(carried::Transfer::Paste { moved: true, .. }));
                 let story = self.on_page().is_some()

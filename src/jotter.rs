@@ -131,7 +131,9 @@ impl App {
             | Msg::Cut
             | Msg::Copy
             | Msg::Paste
+            | Msg::PastePlain
             | Msg::Pasted(_)
+            | Msg::PlainText(_)
             | Msg::SelectAll
             | Msg::Composing(_)
             | Msg::Unfocused

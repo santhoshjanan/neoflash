@@ -629,7 +629,9 @@ fn copy_takes_the_words_of_the_open_chapter() {
     assert!(app.may_copy_version());
     let text = app.editor.text();
     let copy = Msg::Key(Key::Character("c".into()), Modifiers::COMMAND, false);
+    crate::carried::seed_copy(&mut app);
     let task = app.update(copy);
+    assert!(app.carried.is_none());
     assert_eq!(task.units(), app.settle().units() + 1);
     assert!(app.screen == Screen::Versions && app.editor.text() == text);
     // The Contents page is built, so it has no words to copy.

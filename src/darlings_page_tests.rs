@@ -631,7 +631,9 @@ fn keys_reach_everything_and_escape_returns_to_the_caret() {
     let about = format!("From Chapter 1 · {date} · 2 words");
     assert!(drawn(&app).contains(&about), "{about} {:?}", drawn(&app));
     press(&mut app, Named::PageDown);
+    crate::carried::seed_copy(&mut app);
     ctrl(&mut app, "c");
+    assert!(app.carried.is_none());
     let names = |app: &App| -> Vec<String> {
         app.darling_choices()
             .into_iter()

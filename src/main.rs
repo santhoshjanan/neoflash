@@ -183,7 +183,9 @@ enum Msg {
     Cut,
     Copy,
     Paste,
+    PastePlain,
     Pasted(Option<String>),
+    PlainText(Option<String>),
     SelectAll,
     Minimize,
     Maximize,
@@ -458,6 +460,7 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
         // By its place on the keyboard when that writes Malayalam.
         let msg = match letter.to_ascii_lowercase() {
             'z' if shift => Msg::Redo,
+            'v' if shift => Msg::PastePlain,
             'z' => Msg::Undo,
             'y' => Msg::Redo,
             'b' => Msg::Style(Style::Bold),
@@ -793,6 +796,18 @@ impl App {
         msg: Msg,
         mut confirm: impl FnMut() -> bool,
     ) -> Task<Msg> {
+        // Even a paste delivered after switching views observes a replacement.
+        match &msg {
+            Msg::Unfocused => self.carried = None,
+            Msg::Pasted(words) | Msg::PlainText(words) => {
+                self.carried = self.carried.take().filter(|copy| {
+                    words
+                        .as_ref()
+                        .is_some_and(|s| !s.is_empty() && copy.matches(s))
+                });
+            }
+            _ => {}
+        }
         // The place is kept before and after anything that may leave it. Typing
         // and pointer movement wait for the next of those.
         let keeps = !matches!(
@@ -1059,7 +1074,13 @@ impl App {
                 self.open_bar(menu);
                 return self.settle();
             }
-            Msg::Cut | Msg::Copy | Msg::Paste | Msg::Pasted(_) | Msg::SelectAll => {
+            Msg::Cut
+            | Msg::Copy
+            | Msg::Paste
+            | Msg::PastePlain
+            | Msg::PlainText(_)
+            | Msg::Pasted(_)
+            | Msg::SelectAll => {
                 return self.edit_command(msg);
             }
             Msg::Minimize => {
