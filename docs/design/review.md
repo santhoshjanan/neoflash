@@ -1045,7 +1045,7 @@ Sticky notes (N02), built as 0.21.0 from Tasks 66 to 69. Approved by the writer 
 
 ## Task 74: acceptance of 0.22.0 · 29 December 2026
 
-EPUB and Word export (X02), built as 0.22.0 from Tasks 70 to 74. Waiting for the writer’s approval. Not released. **No EPUB store, EPUB validator or reading device has been tried.**
+EPUB and Word export (X02), built as 0.22.0 from Tasks 70 to 74. Approved by the writer on 29 December 2026. Not released. **No EPUB store, EPUB validator or reading device has been tried.**
 
 - `check.ps1` on Windows: 907 tests passed, 12 ignored, 94.67% line coverage. Ubuntu: 893 passed, 13 ignored. Clippy was clean on both, and the release build for Windows succeeded.
 - `neoflash.exe` is 7,906,816 bytes, 230,912 more than 0.21.0. It used 25 MB of memory at the Bookshelf with three made-up books, and at most 90 MB while exporting a book of 300,000 words (measured in Task 73).
