@@ -439,7 +439,7 @@ pub enum Run { Text { words: String, bold: bool, italic: bool, under: bool, stri
 - A chapter that cannot be read stops the export: "Chapter 3 cannot be read." with the reason. No cover is used when its name is not NEO's `cover-<number>` with `png`, `jpg` or `webp`, or when the picture is not what its name says.
 - A book without `uuid` gets one, written to `book.json` before the file is made. When the book may not be written, the number is made from its folder's name and its first chapter's id, so it is the same each time.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `no_words_are_lost`: a chapter with a `div`, a table, a list, loose text, `<br>`, an unknown tag and a damaged end. All its words come out in order.
   - `flags_and_gray_lines_stay_home`, `blank_lines_come_out_as_on_the_page`.
   - `emphasis_in_emphasis_is_upright`, `no_break_spaces_of_the_writer_stay`.
@@ -448,8 +448,12 @@ pub enum Run { Text { words: String, bold: bool, italic: bool, under: bool, stri
   - `the_language_follows_the_letters`: English, Malayalam, an English book with one Malayalam paragraph, and `spellLanguage`.
   - `an_unreadable_chapter_stops_the_export`.
   - `the_number_of_a_book_stays`: two exports, and a Reading only book, whose folder is unchanged to the byte.
-- [ ] Implement.
-- [ ] Break four rules on purpose, run the checks on both systems, tick, commit.
+- [x] Implement.
+- [x] Break four rules on purpose, run the checks on both systems, tick, commit.
+
+Done on 29 December 2026. `src/manuscript.rs` has the structures and rules above; `Book::export_source` and `Book::keep_uuid` are in `src/chapters.rs`. Nothing calls them yet, so the program on screen is unchanged and its size is the same 7,675,904 bytes. Checks passed on Windows (873 tests, 94.49% of lines) and Ubuntu (860). Four broken rules were each caught: upright italic, gray section breaks, blank lines at the end, and signed lines under a part's heading.
+
+Where it differs from NEO, so that no word is lost: a block such as a table cell or a list item ends the paragraph, where NEO can run two of them together; an empty line that holds only a footnote is kept, where NEO drops it. A part's title is in `own`, to be shown under its heading. A picture hidden by New cover is still the cover in an export, as in NEO. Named HTML characters other than the four NEO writes, such as `&mdash;` in a file mended by hand, stay as written.
 
 ### Task 71: Write an EPUB
 
