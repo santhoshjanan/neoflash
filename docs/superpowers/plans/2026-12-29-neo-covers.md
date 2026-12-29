@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The writer starts each task.
 
-**Status** Written and approved on 29 December 2026. Task 80 is built. Tasks 81–83 are not started.
+**Status** Written and approved on 29 December 2026. Tasks 80 and 81 are built. Tasks 82 and 83 are not started.
 
 **Goal:** Every book on the Bookshelf has its own offline picture, in one of eight styles of our own, and can be given a new one.
 
@@ -94,18 +94,25 @@ Msg::Scaled(f32)
 - `update` asks `wanted_covers` while the Bookshelf shows, and starts one `Task::perform` for each seed on the thread pool. The scale comes from `window::scale_factor` at start and from `window::Event::Rescaled`.
 - A tile with art: the button has padding 3 and holds `stack![image, words]`, so the gold border still shows. Words from the top: title, author; at the foot: File not found, the place, the goal bar. Each block is on the plate. Until the picture is ready, today's cloth colour shows. Missing files stay grey, and New book is unchanged.
 
-- [ ] Ask the writer before downloading: run `cargo info image@0.25` and `cargo info kamadak-exif@0.6`, then name every crate `cargo fetch` will add. The vendored `iced_graphics` asks for both.
-- [ ] Turn on `image-without-codecs` in `Cargo.toml`, fetch, build. Expected: it builds with no new warnings.
-- [ ] Write the failing tests:
+- [x] Ask the writer before downloading: run `cargo info image@0.25` and `cargo info kamadak-exif@0.6`, then name every crate `cargo fetch` will add. The vendored `iced_graphics` asks for both.
+- [x] Turn on `image-without-codecs` in `Cargo.toml`, fetch, build. Expected: it builds with no new warnings.
+- [x] Write the failing tests:
   - `a_book_tells_its_author_and_its_cover`: an entry has `"Ann Writer"` and `Some("book-a:1")`; a book without them has `""` and `None`.
   - `covers_are_asked_for_once`: on a shelf with two books of one title, `wanted_covers()` returns both folders, different; a second call returns nothing.
   - `a_painted_cover_is_kept_and_an_old_scale_is_not`: `Msg::Painted` at the current scale stores a handle; at another scale it stores nothing and the seed is asked for again.
   - `a_new_scale_paints_again`: after `Msg::Scaled(1.5)` the seeds are wanted again, and the size asked is (213, 306).
   - `a_missing_file_has_no_picture`: `seed` returns `None`.
   - `words_stay_readable_on_any_art`: the contrast of `CREAM` on white under the plate is at least 4.5.
-- [ ] Run them. Expected: fail on the missing fields and functions. Implement. Expected: pass.
-- [ ] Run the built program with a made-up library: covers, focus, hover, drag, a missing file, at the usual size and 780 × 480. Look at screenshots.
-- [ ] `./check.ps1`. Commit: `Show each book's own cover`.
+- [x] Run them. Expected: fail on the missing fields and functions. Implement. Expected: pass.
+- [x] Run the built program with a made-up library: covers, focus, hover, drag, a missing file, at the usual size and 780 × 480. Look at screenshots.
+- [x] `./check.ps1`. Commit: `Show each book's own cover`.
+
+**Built on 29 December 2026.** On Windows 772 tests passed, 9 ignored; Ubuntu passed 759. `neoflash.exe` is 6,622,720 bytes, 225,792 more than 0.18.0. With made-up English and Malayalam books, by keys: covers, bylines, plates, two books with one title, a missing file, the gold focus border, the usual size and 780 × 480.
+
+- The writer approved six packages. The build fetched all 30 that the lock file gained, which the writer then approved. Ubuntu also fetched `parking_lot`, `parking_lot_core`, `lock_api` and `scopeguard`, listed in the lock file before. No graphics-card package was built.
+- Not checked: hover, a click and a drag on a pictured cover with the mouse, and another screen scale in the program.
+- A long author name is cut after two lines.
+- The foot of the Lamp style lies near the goal bar's place and can look like one.
 
 ### Task 82: New cover
 
