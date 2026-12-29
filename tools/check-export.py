@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads an exported book again, without NeoFlash's code.
 
-    python -I tools/check-export.py <file.epub> <book folder>
+    python -I tools/check-export.py <file.epub or .docx> <book folder>
 
 It opens the file with Python's zipfile, reads every part as XML, follows every link and
 compares the words and footnotes with those in the chapter files. It only reads.
@@ -17,6 +17,8 @@ from xml.etree import ElementTree
 
 XHTML = "{http://www.w3.org/1999/xhtml}"
 OPF = "{http://www.idpf.org/2007/opf}"
+WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 EPUB_TYPE = "{http://www.idpf.org/2007/ops}type"
 BLOCKS = set(
     "p div section article header footer main aside nav blockquote figure figcaption "
@@ -144,26 +146,31 @@ def chapter_words(root):
     return words, notes
 
 
+def parts(book, endings):
+    """The names of the parts, and those that are XML, read."""
+    if book.testzip():
+        problem("a part does not match its check number")
+    names = book.namelist()
+    if len(names) != len(set(names)):
+        problem("a part is there twice")
+    roots = {}
+    for name in names:
+        if name.endswith(endings):
+            try:
+                roots[name] = ElementTree.fromstring(book.read(name))
+            except ElementTree.ParseError as error:
+                problem(f"{name} is not XML: {error}")
+    return names, roots
+
+
 def check_epub(path, folder):
     with zipfile.ZipFile(path) as book:
-        if book.testzip():
-            problem("a part does not match its check number")
         first = book.infolist()[0]
         if (first.filename, first.compress_type, first.extra) != ("mimetype", 0, b""):
             problem("mimetype is not first and as it is")
         if book.read("mimetype") != b"application/epub+zip":
             problem("mimetype says something else")
-        names = book.namelist()
-        if len(names) != len(set(names)):
-            problem("a part is there twice")
-
-        roots = {}
-        for name in names:
-            if name.endswith((".xml", ".opf", ".ncx", ".xhtml")):
-                try:
-                    roots[name] = ElementTree.fromstring(book.read(name))
-                except ElementTree.ParseError as error:
-                    problem(f"{name} is not XML: {error}")
+        names, roots = parts(book, (".xml", ".opf", ".ncx", ".xhtml"))
 
         # Every link leads to a part, and to a place in it.
         ids = {
@@ -204,6 +211,11 @@ def check_epub(path, folder):
                 words += said
                 notes += noted
 
+    compare(words, notes, folder)
+    return f"{len(names)} parts, {len(words)} words, {len(notes)} footnotes"
+
+
+def compare(words, notes, folder):
     wanted, wanted_notes = source(folder)
     for what, found, expected in (("word", words, wanted), ("footnote", notes, wanted_notes)):
         if found == expected:
@@ -216,6 +228,94 @@ def check_epub(path, folder):
             f"{what} {at + 1}: the file has {found[at : at + 5]}, the book has "
             f"{expected[at : at + 5]} ({len(found)} and {len(expected)} in all)"
         )
+
+
+def said(paragraph):
+    """The words of a Word paragraph, run by run."""
+    out = ""
+    for run in paragraph.iter(f"{WORD}r"):
+        for child in run:
+            if child.tag == f"{WORD}t":
+                out += child.text or ""
+            elif child.tag == f"{WORD}br":
+                out += " "
+    return out
+
+
+def value(element, path):
+    found = element.find("/".join(WORD + step for step in path.split("/")))
+    return None if found is None else found.get(f"{WORD}val", "")
+
+
+def docx_words(document):
+    """The book's own words, without the title page, headings and contents."""
+    words, contents = [], False
+    for paragraph in document.iter(f"{WORD}p"):
+        style = value(paragraph, "pPr/pStyle")
+        fresh = paragraph.find(f"{WORD}pPr/{WORD}pageBreakBefore") is not None
+        text = said(paragraph)
+        if contents and style is None and not fresh:
+            continue
+        contents = fresh and text == "Contents" and value(paragraph, "pPr/jc") == "center"
+        if contents or style in ("Title", "Subtitle", "Author", "SceneBreak"):
+            continue
+        if style and style.startswith("Heading"):
+            # A part's title is the writer's line, set larger than its number.
+            own = [r for r in paragraph.iter(f"{WORD}r") if value(r, "rPr/sz") == "48"]
+            text = " ".join(r.findtext(f"{WORD}t") or "" for r in own)
+        if set("".join(text.split())) <= STARS:
+            continue
+        words += text.replace("\u200b", " ").split()
+    return words
+
+
+def check_docx(path, folder):
+    with zipfile.ZipFile(path) as book:
+        names, roots = parts(book, (".xml", ".rels"))
+    for name in ("[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml"):
+        if name not in roots:
+            sys.exit(f"{name} is missing")
+
+    # Every part has a kind, every kind a part, and every relationship leads to one.
+    types = roots["[Content_Types].xml"]
+    given = {e.get("PartName", "")[1:] for e in types.iter(f"{TYPES}Override")}
+    endings = {e.get("Extension") for e in types.iter(f"{TYPES}Default")}
+    for name in given - set(names):
+        problem(f"{name} has a kind but is not there")
+    for name in names:
+        if name not in given and name.rpartition(".")[2] not in endings:
+            problem(f"{name} has no kind")
+    for name, root in roots.items():
+        if name.endswith(".rels"):
+            base = posixpath.dirname(posixpath.dirname(name))
+            for link in root:
+                if posixpath.join(base, link.get("Target")) not in names:
+                    problem(f"{name} leads to {link.get('Target')}, which is not there")
+
+    # Every style that is used is there.
+    styles = {e.get(f"{WORD}styleId") for e in roots["word/styles.xml"].iter(f"{WORD}style")}
+    document = roots["word/document.xml"]
+    for element in document.iter():
+        if element.tag in (f"{WORD}pStyle", f"{WORD}rStyle"):
+            if element.get(f"{WORD}val") not in styles:
+                problem(f"the style {element.get(f'{WORD}val')} is used and not there")
+
+    footnotes = {}
+    if "word/footnotes.xml" in roots:
+        for note in roots["word/footnotes.xml"].iter(f"{WORD}footnote"):
+            if note.get(f"{WORD}type") is None:
+                text = " ".join(said(p) for p in note.iter(f"{WORD}p"))
+                footnotes[note.get(f"{WORD}id")] = " ".join(text.split())
+    used = [e.get(f"{WORD}id") for e in document.iter(f"{WORD}footnoteReference")]
+    for number in used:
+        if number not in footnotes:
+            problem(f"footnote {number} is marked in the text and not there")
+    if len(used) != len(set(used)) or set(footnotes) - set(used):
+        problem("a footnote is marked twice or not at all")
+
+    words = docx_words(document)
+    notes = [footnotes.get(number, "") for number in used]
+    compare(words, notes, folder)
     return f"{len(names)} parts, {len(words)} words, {len(notes)} footnotes"
 
 
@@ -224,14 +324,15 @@ def main():
         sys.exit(__doc__)
     sys.stdout.reconfigure(encoding="utf-8")
     path, folder = Path(sys.argv[1]), Path(sys.argv[2])
-    if path.suffix != ".epub":
-        sys.exit("Only EPUB files can be checked so far.")
-    said = check_epub(path, folder)
+    checks = {".epub": check_epub, ".docx": check_docx}
+    if path.suffix not in checks:
+        sys.exit("Only EPUB and Word files can be checked.")
+    found = checks[path.suffix](path, folder)
     for text in problems:
         print(text)
     if problems:
         sys.exit(f"{len(problems)} problems in {path.name}")
-    print(f"{path.name} matches the book: {said}")
+    print(f"{path.name} matches the book: {found}")
 
 
 if __name__ == "__main__":

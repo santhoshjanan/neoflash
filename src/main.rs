@@ -65,6 +65,8 @@ mod setup_view;
 mod versions;
 mod versions_view;
 #[cfg_attr(not(test), allow(dead_code))]
+mod word;
+#[cfg_attr(not(test), allow(dead_code))]
 mod zip;
 use editor::Editor;
 use front::Front;

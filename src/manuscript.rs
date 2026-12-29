@@ -5,6 +5,7 @@ use crate::{
     markup::attribute,
     neo::{self, classes, decode, next_tag},
     pictures,
+    typography::is_indic,
 };
 use std::{collections::BTreeSet, fs, path::Path};
 use unicode_script::{Script, UnicodeScript};
@@ -487,8 +488,76 @@ fn name_languages(book: &mut Manuscript, chosen: Option<String>) {
         }
     }
 }
+// Text as XML holds it, without the characters it cannot hold.
+pub fn xml(words: &str) -> String {
+    let mut out = String::new();
+    for c in words.chars() {
+        match c {
+            '&' => out += "&amp;",
+            '<' => out += "&lt;",
+            '>' => out += "&gt;",
+            '"' => out += "&quot;",
+            '\'' => out += "&apos;",
+            '\t' | '\n' | '\r' => out.push(c),
+            c if c < ' ' || matches!(c, '\u{fffe}' | '\u{ffff}') => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+// A box keeps the writer's columns: every other space of a run, and one at its start.
+pub fn spaced(words: &str) -> String {
+    let mut before = ' ';
+    let all = words.chars().map(|c| {
+        before = if c == ' ' && before == ' ' {
+            '\u{a0}'
+        } else {
+            c
+        };
+        before
+    });
+    all.collect()
+}
+// The language of the first Indic letter.
+pub fn indic_language(words: &str) -> Option<&'static str> {
+    let script = words.chars().find(|c| is_indic(*c))?.script();
+    let known = SCRIPTS.iter().find(|(known, _)| *known == script);
+    known.map(|(_, code)| *code)
+}
+// A line of the contents: which section, what it says and how far in.
+pub struct Listed {
+    pub at: usize,
+    pub label: String,
+    pub level: usize,
+}
+impl Manuscript {
+    // NEO's contents: every section but the pages at the front.
+    pub fn listed(&self) -> Vec<Listed> {
+        let sections = self.sections.iter().enumerate();
+        let listed = sections.filter(|(_, section)| !FRONT.contains(&section.kind));
+        listed
+            .map(|(at, section)| Listed {
+                at,
+                label: match section.kind {
+                    "part" if !section.own.is_empty() => {
+                        format!("{}: {}", section.heading, section.own)
+                    }
+                    _ if section.heading.is_empty() => self.title.clone(),
+                    _ => section.heading.clone(),
+                },
+                level: usize::from(section.in_part),
+            })
+            .collect()
+    }
+}
+impl Para {
+    // Its words alone.
+    pub fn text(&self) -> String {
+        said(&self.runs).trim().to_owned()
+    }
+}
 // A verse or a quote under a part's heading that is signed is not the part's title.
-fn signed(words: &str) -> bool {
+pub fn signed(words: &str) -> bool {
     let after = words.strip_prefix("--").or_else(|| words.strip_prefix('-'));
     words.starts_with(['—', '–']) || after.is_some_and(|rest| rest.starts_with(char::is_whitespace))
 }

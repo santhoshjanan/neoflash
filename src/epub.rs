@@ -1,6 +1,6 @@
 // An EPUB 3 file of a book, laid out as NEO lays it out. Its pages are only written.
 use crate::{
-    manuscript::{Align, Manuscript, Para, Run, Section, Set},
+    manuscript::{Align, Manuscript, Para, Run, Section, Set, signed, spaced, xml as safe},
     neo, zip,
 };
 use std::{borrow::Cow, io};
@@ -60,23 +60,6 @@ const MALAYALAM_STYLE: &str = r#"@font-face { font-family: "Rachana"; src: url("
 p[lang="ml"], h1[lang="ml"], h2[lang="ml"] { font-family: "Rachana", serif; }
 "#;
 
-// Text as XML holds it, without the characters it cannot hold.
-fn safe(words: &str) -> String {
-    let mut out = String::new();
-    for c in words.chars() {
-        match c {
-            '&' => out += "&amp;",
-            '<' => out += "&lt;",
-            '>' => out += "&gt;",
-            '"' => out += "&quot;",
-            '\'' => out += "&apos;",
-            '\t' | '\n' | '\r' => out.push(c),
-            c if c < ' ' || matches!(c, '\u{fffe}' | '\u{ffff}') => {}
-            c => out.push(c),
-        }
-    }
-    out
-}
 fn in_block(c: char) -> bool {
     ('\u{d00}'..='\u{d7f}').contains(&c)
 }
@@ -111,26 +94,6 @@ fn page(language: &str, title: &str, body: &str) -> String {
          <body>{body}</body></html>",
         safe(title)
     )
-}
-// A box keeps the writer's columns: every other space of a run, and one at its start.
-fn spaced(words: &str) -> String {
-    let mut before = ' ';
-    let all = words.chars().map(|c| {
-        before = if c == ' ' && before == ' ' {
-            '\u{a0}'
-        } else {
-            c
-        };
-        before
-    });
-    all.collect()
-}
-fn said(para: &Para) -> String {
-    let all = para.runs.iter().map(|run| match run {
-        Run::Text { words, .. } => &words[..],
-        _ => " ",
-    });
-    all.collect::<String>().trim().to_owned()
 }
 // The footnotes of one chapter. Their numbers run through the book.
 struct Notes {
@@ -208,10 +171,6 @@ fn side(para: &Para) -> &'static str {
         Align::Natural => "",
     }
 }
-fn signed(words: &str) -> bool {
-    let after = words.strip_prefix("--").or_else(|| words.strip_prefix('-'));
-    words.starts_with(['—', '–']) || after.is_some_and(|rest| rest.starts_with(char::is_whitespace))
-}
 // The paragraphs of a section, set as books set them.
 fn lines(section: &Section, book: &str, notes: &mut Notes) -> String {
     let story = [
@@ -262,12 +221,12 @@ fn lines(section: &Section, book: &str, notes: &mut Notes) -> String {
                         classes.push("first");
                         // Speech keeps its indent, in line with the lines that answer it.
                         let dash = ['-', '‐', '‑', '‒', '–', '—', '―'];
-                        if said(para).starts_with(dash) {
+                        if para.text().starts_with(dash) {
                             classes.push("dialogue");
                         }
                     }
                     first &= set == Set::Poetry;
-                } else if section.kind != "copyright" && signed(&said(para)) {
+                } else if section.kind != "copyright" && signed(&para.text()) {
                     classes.insert(0, "attr");
                 }
                 classes.push(side(para));
@@ -351,17 +310,11 @@ struct Item {
 }
 fn contents(book: &Manuscript) -> Vec<Item> {
     let mut roots: Vec<Item> = Vec::new();
-    for (at, section) in book.sections.iter().enumerate() {
-        let label = match section.kind {
-            "copyright" | "dedication" | "epigraph" => continue,
-            "part" if !section.own.is_empty() => format!("{}: {}", section.heading, section.own),
-            _ if section.heading.is_empty() => book.title.clone(),
-            _ => section.heading.clone(),
-        };
+    for listed in book.listed() {
         let item = Item {
-            number: at + 1,
-            label,
-            level: usize::from(section.in_part),
+            number: listed.at + 1,
+            label: listed.label,
+            level: listed.level,
             under: Vec::new(),
         };
         match roots.last_mut().filter(|_| item.level > 0) {
