@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task. The writer starts each task.
 
-**Status** Written and approved on 29 December 2026. Tasks 75 and 76 are built. Tasks 77–79 are not started.
+**Status** Written and approved on 29 December 2026. Tasks 75 to 79 are built, as 0.18.0, which the writer approved on 29 December 2026.
 
 **Goal:** The Bookshelf shows one set of shelves, with Works in Progress and Completed, and the writer can move books and arrange shelves.
 

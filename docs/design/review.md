@@ -1002,6 +1002,8 @@ A cover can be dragged to another shelf, and a shelf by its name to another’s 
 
 ## Task 79: acceptance of 0.18.0 · 29 December 2026
 
+One combined set of shelves, built as 0.18.0 from Tasks 75 to 79. Approved by the writer on 29 December 2026. Not released.
+
 - `check.ps1` on Windows: 761 tests passed, 7 ignored, 94.42% line coverage. Ubuntu: 748 passed, 8 ignored. Clippy was clean on both, and the release build for Windows succeeded. `neoflash.exe` is 6,396,928 bytes and used 24 to 28 MB of memory on the Bookshelf and the page.
 - NEO’s own code (`tools/check-neo-copy.js --shelves`) read the two libraries changed in the walkthrough: every book on exactly one shelf, the new and renamed shelf among them, and nothing changed on reading. It refuses a book listed twice, a book on no shelf and a shelf without an id.
 - By keys in the built program, at 780 × 480 and the usual size, with made-up English and Malayalam books: a book below its goal was completed, edited there, returned and still there after a restart; there was already a Completed shelf; two books had one title; a missing linked file showed File not found; a library for reading only said why its book stays; a shelf was made, renamed, moved and deleted.
