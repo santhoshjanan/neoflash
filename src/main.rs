@@ -15,15 +15,13 @@ use clock::Now;
 mod dialog;
 mod document;
 mod editor;
-#[cfg_attr(not(test), allow(dead_code))]
 mod epub;
+mod export;
 mod history;
 mod icon;
 mod import;
 mod jotter;
 mod library;
-// Used by the exports.
-#[cfg_attr(not(test), allow(dead_code))]
 mod manuscript;
 mod marks;
 mod markup;
@@ -64,9 +62,7 @@ mod setup;
 mod setup_view;
 mod versions;
 mod versions_view;
-#[cfg_attr(not(test), allow(dead_code))]
 mod word;
-#[cfg_attr(not(test), allow(dead_code))]
 mod zip;
 use editor::Editor;
 use front::Front;
@@ -112,7 +108,7 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
 {
     iced::application(App::boot, App::update, App::view)
         .title("NeoFlash  /  Writing studio")
-        .font(include_bytes!("../assets/Rachana-Regular.ttf").as_slice())
+        .font(typography::RACHANA)
         .theme(App::theme)
         .window(window::Settings {
             size: iced::Size::new(1050., 780.),
@@ -169,6 +165,8 @@ enum Msg {
     ImportStart,
     ImportCancel,
     Imported(Result<(), String>),
+    Export(export::Kind),
+    Exported(Result<PathBuf, String>),
     OpenCopied(BookId, String),
     ShelfName(String),
     // Making and arranging shelves.
@@ -314,6 +312,8 @@ struct App {
     copies: Vec<(BookId, Option<neo::Overview>)>,
     shelved: shelves::Kept,
     shelves_failed: Option<String>,
+    // Whether a file is being made for an export.
+    exporting: bool,
     // The switch that stops the copy being made now.
     copying: Option<Arc<AtomicBool>>,
     closing: bool,
@@ -439,6 +439,7 @@ impl Default for App {
             copies: Vec::new(),
             shelved: Default::default(),
             shelves_failed: None,
+            exporting: false,
             copying: None,
             closing: false,
             book: None,
@@ -942,6 +943,11 @@ impl App {
             self.cancel_import();
             return Task::none();
         }
+        // A file that is half made is finished first. The window closes after that.
+        if matches!(msg, Msg::Close) && self.exporting {
+            self.closing = true;
+            return Task::none();
+        }
         if self.screen == Screen::Notes
             && let Some(done) = self.in_notes(&msg, confirm)
         {
@@ -961,7 +967,7 @@ impl App {
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
             Msg::Bar(_) | Msg::Unsaid | Msg::Refocused => false,
-            Msg::Painted(..) | Msg::Scaled(_) => false,
+            Msg::Painted(..) | Msg::Scaled(_) | Msg::Exported(..) => false,
             Msg::Jot(_) | Msg::JotDone | Msg::JotTurn(_) => false,
             _ => true,
         };
@@ -1278,6 +1284,13 @@ impl App {
             Msg::ImportPlace => self.change_place(Self::pick_folder),
             Msg::ImportStart => return self.start_import(),
             Msg::ImportCancel => self.cancel_import(),
+            Msg::Export(kind) => return self.export(kind),
+            Msg::Exported(ref result) => {
+                self.finish_export(result);
+                if std::mem::take(&mut self.closing) {
+                    return Task::batch([Task::done(Msg::Close), self.settle()]);
+                }
+            }
             Msg::Imported(ref result) => {
                 self.finish_import(result);
                 if self.closing {

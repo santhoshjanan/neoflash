@@ -90,7 +90,7 @@ fn seen(app: &App) -> String {
 // These open a window of the computer's own, which a test cannot close.
 fn asks_the_computer(app: &App, msg: &Msg) -> bool {
     let unnamed = app.book.is_none() && app.doc.path.is_none();
-    matches!(msg, Msg::Open | Msg::SaveAs) || matches!(msg, Msg::Save) && unnamed
+    matches!(msg, Msg::Open | Msg::SaveAs | Msg::Export(_)) || matches!(msg, Msg::Save) && unnamed
 }
 #[test]
 fn every_menu_command_works_or_is_absent() {
@@ -113,6 +113,8 @@ fn every_menu_command_works_or_is_absent() {
             "Open…",
             "Save and take snapshot",
             "← Bookshelf",
+            "Export as EPUB…",
+            "Export as Word…",
             "Goals…",
             "Exit"
         ]
@@ -125,7 +127,15 @@ fn every_menu_command_works_or_is_absent() {
     let (_desk, app) = page(Kind::Locked, State::Selected);
     assert_eq!(
         names(&app, File),
-        ["New", "Open…", "← Bookshelf", "Goals…", "Exit"]
+        [
+            "New",
+            "Open…",
+            "← Bookshelf",
+            "Export as EPUB…",
+            "Export as Word…",
+            "Goals…",
+            "Exit"
+        ]
     );
     assert_eq!(names(&app, Edit), ["Copy", "Select all"]);
     assert_eq!(names(&app, Format), ["Typography…"]);

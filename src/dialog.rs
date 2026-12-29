@@ -35,6 +35,20 @@ impl HasDisplayHandle for Owner {
         Ok(DisplayHandle::windows())
     }
 }
+// Asks where to write one kind of file.
+pub fn save_as(
+    (title, kind): (&str, &str),
+    ending: &str,
+    folder: &std::path::Path,
+    name: &str,
+) -> Option<std::path::PathBuf> {
+    files()
+        .set_title(title)
+        .set_directory(folder)
+        .set_file_name(name)
+        .add_filter(kind, &[ending])
+        .save_file()
+}
 pub fn files() -> FileDialog {
     match owner() {
         Some(owner) => FileDialog::new().set_parent(&owner),

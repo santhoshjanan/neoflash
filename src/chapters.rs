@@ -991,7 +991,6 @@ impl Book {
     }
     // What an export reads: the book as its files are now, its own list, the library's
     // list and the book's folder.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn export_source(&self) -> io::Result<(Version, Value, Value, &Path)> {
         let now = self.version()?;
         let (_, meta) = list(&self.dir)?;
@@ -1000,7 +999,6 @@ impl Book {
     }
     // The number an EPUB names the book by. NEO writes it once, and every later export
     // uses it. One that cannot be written is made from names that do not change.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn keep_uuid(&mut self) -> String {
         let listed = list(&self.dir).ok();
         let meta = listed.as_ref().map_or(&self.meta, |(_, meta)| meta);

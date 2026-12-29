@@ -17,6 +17,8 @@ use unicode_segmentation::UnicodeSegmentation;
 
 pub const ENGLISH: [&str; 4] = ["Georgia", "Times New Roman", "Segoe UI", "Nirmala UI"];
 pub const INDIC: [&str; 2] = ["Rachana", "Nirmala UI"];
+// One copy in the program, for the screen and for an EPUB of a Malayalam book.
+pub static RACHANA: &[u8] = include_bytes!("../assets/Rachana-Regular.ttf");
 pub const SIZES: [u16; 8] = [16, 18, 20, 22, 24, 28, 32, 36];
 
 pub fn line_height(english: u16, indic: u16) -> iced::advanced::text::LineHeight {

@@ -433,6 +433,7 @@ impl App {
             | Msg::Minimize
             | Msg::Maximize
             | Msg::Unsaid
+            | Msg::Exported(..)
             | Msg::Stir(_)
             | Msg::Peek(_)
             | Msg::Over(..)

@@ -1,12 +1,11 @@
 // An EPUB 3 file of a book, laid out as NEO lays it out. Its pages are only written.
 use crate::{
     manuscript::{Align, Manuscript, Para, Run, Section, Set, signed, spaced, xml as safe},
-    neo, zip,
+    neo, typography, zip,
 };
 use std::{borrow::Cow, io};
 use unicode_script::{Script, UnicodeScript};
 
-const FONT: &[u8] = include_bytes!("../assets/Rachana-Regular.ttf");
 const LICENSE: &[u8] = include_bytes!("../assets/Rachana-License.txt");
 const PROLOG: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
 const CONTAINER: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -439,7 +438,10 @@ pub fn pack(book: &Manuscript, modified: &str) -> io::Result<Vec<u8>> {
             "text/plain",
             "",
         ));
-        extra.push(("fonts/Rachana-Regular.ttf".into(), Cow::Borrowed(FONT)));
+        extra.push((
+            "fonts/Rachana-Regular.ttf".into(),
+            Cow::Borrowed(typography::RACHANA),
+        ));
         extra.push(("fonts/Rachana-License.txt".into(), Cow::Borrowed(LICENSE)));
     }
     let numbers = 1..=book.sections.len();

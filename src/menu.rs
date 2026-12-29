@@ -226,6 +226,11 @@ impl App {
                 } else if self.settings_dir.is_some() {
                     all.push(item("&Import…", "", Msg::Import));
                 }
+                if self.may_export() {
+                    let export = |kind| Msg::Export(kind);
+                    all.push(item("&Export as EPUB…", "", export(export::Kind::Epub)));
+                    all.push(item("Export as &Word…", "", export(export::Kind::Word)));
+                }
                 if !notes && (self.own_home.is_some() || page && self.book.is_some()) {
                     all.push(item("&Goals…", "Ctrl+,", Msg::Goals));
                 }

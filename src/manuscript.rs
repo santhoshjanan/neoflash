@@ -5,9 +5,15 @@ use crate::{
     markup::attribute,
     neo::{self, classes, decode, next_tag},
     pictures,
+    snapshots::Version,
     typography::is_indic,
 };
-use std::{collections::BTreeSet, fs, path::Path};
+use serde_json::Value;
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 use unicode_script::{Script, UnicodeScript};
 
 pub struct Manuscript {
@@ -571,14 +577,41 @@ fn cover(dir: &Path, name: &str) -> Option<(Vec<u8>, &'static str)> {
         .flatten()
         .map(|data| (data, kind))
 }
+// A book's files as they were read, to be made into its sections.
+pub struct Source {
+    now: Version,
+    meta: Value,
+    library: Value,
+    dir: PathBuf,
+}
 impl Book {
-    // The whole book for an export, as its files are now.
+    pub fn source(&self) -> Result<Source, String> {
+        let read = self.export_source().map_err(|error| error.to_string())?;
+        let (now, meta, library, dir) = read;
+        Ok(Source {
+            now,
+            meta,
+            library,
+            dir: dir.to_owned(),
+        })
+    }
+    #[cfg(test)]
     pub fn manuscript(&self, uuid: String) -> Result<Manuscript, String> {
-        let source = self.export_source().map_err(|error| error.to_string())?;
-        let (now, meta, library, dir) = source;
+        Ok(self.source()?.manuscript(uuid))
+    }
+}
+impl Source {
+    // The whole book for an export, as its files were read.
+    pub fn manuscript(&self, uuid: String) -> Manuscript {
+        let Self {
+            now,
+            meta,
+            library,
+            dir,
+        } = self;
         let chosen = neo::trimmed(&library["spellLanguage"]);
         let titles_alone = library["exportCustomChapterTitles"] == true;
-        let headings = neo::chapters(&meta);
+        let headings = neo::chapters(meta);
         let keys: Vec<_> = headings
             .iter()
             .map(|heading| {
@@ -592,7 +625,7 @@ impl Book {
         // A book of one chapter has no heading.
         let solo = keys.iter().filter(|key| story(key)).eq(["chapter"].iter());
         let mut book = Manuscript {
-            title: neo::title(&meta),
+            title: neo::title(meta),
             subtitle: neo::trimmed(&meta["subtitle"]).unwrap_or_default(),
             author: neo::trimmed(&meta["author"]).unwrap_or_else(|| "Anonymous".into()),
             language: String::new(),
@@ -681,7 +714,7 @@ impl Book {
         for section in &mut book.sections {
             section.heading = section.heading.replacen('\u{0}', dash, 1);
         }
-        Ok(book)
+        book
     }
 }
 #[cfg(test)]
