@@ -15,6 +15,8 @@ use clock::Now;
 mod dialog;
 mod document;
 mod editor;
+#[cfg_attr(not(test), allow(dead_code))]
+mod epub;
 mod history;
 mod icon;
 mod import;
@@ -62,6 +64,8 @@ mod setup;
 mod setup_view;
 mod versions;
 mod versions_view;
+#[cfg_attr(not(test), allow(dead_code))]
+mod zip;
 use editor::Editor;
 use front::Front;
 use history::History;
