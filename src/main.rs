@@ -152,6 +152,13 @@ enum Msg {
     Imported(Result<(), String>),
     OpenCopied(BookId, String),
     ShelfName(String),
+    // Making and arranging shelves.
+    NewShelf,
+    ShelfNameDone,
+    RenameShelf(String),
+    MoveShelf(String, bool),
+    DeleteShelf(String),
+    DeleteShelfSure,
     // What can be done with a book on the Bookshelf.
     Actions(shelves::Item),
     MoveList,
@@ -1203,11 +1210,13 @@ impl App {
             Msg::Actions(ref item) => self.open_actions(item.clone()),
             Msg::MoveList => self.list_moves(),
             Msg::MoveTo(ref shelf) => self.move_to(shelf),
-            // Its actions come with the next tasks. A click takes the keys there.
-            Msg::ShelfName(name) => {
-                self.focus_on(|msg| matches!(msg, Msg::ShelfName(known) if *known == name));
-                return self.settle();
-            }
+            Msg::ShelfName(ref name) => self.open_shelf_actions(name),
+            Msg::NewShelf => self.ask_new_shelf(),
+            Msg::ShelfNameDone => self.name_shelf(),
+            Msg::RenameShelf(ref name) => self.ask_rename(name),
+            Msg::MoveShelf(ref name, up) => self.move_shelf(name, up),
+            Msg::DeleteShelf(ref name) => self.ask_delete_shelf(name),
+            Msg::DeleteShelfSure => self.delete_shelf(),
             // The button also reports a click when a drag ends on it.
             Msg::OpenChapter(_) if self.drag.as_ref().is_some_and(|d| d.moving) => {
                 return Task::none();

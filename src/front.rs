@@ -175,6 +175,7 @@ impl App {
             return self.front.as_ref().map(|front| FIELDS[front.at].0);
         }
         match self.ask {
+            Some(Ask::ShelfName { .. }) => (self.focus == Some(0)).then_some("shelf-name"),
             Some(Ask::Outline { .. }) => Some("outline-line"),
             Some(Ask::Goals { .. }) => self.goal_field(),
             Some(Ask::Setup { looks: false, .. }) => {
@@ -188,6 +189,10 @@ impl App {
             return self.type_goal(at, text);
         }
         match &mut self.ask {
+            Some(Ask::ShelfName { typed, .. }) => {
+                *typed = text;
+                self.focus = Some(0);
+            }
             Some(Ask::Outline { words, emptied, .. }) => {
                 *emptied = text.is_empty() && !words.is_empty();
                 *words = text;

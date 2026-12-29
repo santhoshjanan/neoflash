@@ -119,15 +119,22 @@
 - Rename and delete write each library that has the name, one by one. After a failure the dialog names the libraries not changed, and doing it again finishes the work.
 - Delete moves each library's books to its Works in Progress, and linked files too. Works in Progress, Completed and bound shelves cannot be renamed or deleted.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - `a_name_in_use_or_empty_is_refused`.
   - `rename_changes_every_library`; with the second read-only, the first changes, the message names the second, and a second try completes.
   - `delete_sends_books_to_works_in_progress`; files and folders on disk are unchanged.
   - `shelf_order_survives_a_restart`.
   - App, by keys: New shelf in the header, type a Malayalam name, Enter; Enter while the input method is composing does not close the box.
   - `Move to…`, then `New shelf`, makes the shelf and moves the book.
-- [ ] **Step 2** Implement. Add `New shelf` to the header. Enter or Shift+F10 on a shelf name opens `ShelfActions`. Delete asks: `Delete the shelf “{name}”?` with `Its books go to Works in Progress. Nothing is removed from disk.`
-- [ ] **Step 3** Run the checks, commit `Arrange the shelves`.
+- [x] **Step 2** Implement. Add `New shelf` to the header. Enter or Shift+F10 on a shelf name opens `ShelfActions`. Delete asks: `Delete the shelf “{name}”?` with `Its books go to Works in Progress. Nothing is removed from disk.`
+- [x] **Step 3** Run the checks, commit `Arrange the shelves`.
+
+**Built on 29 December 2026** with these rulings.
+
+- `ShelfActions` and `DeleteShelf` also carry why something failed. `New shelf` joins the `Move to…` list here.
+- A rename that does not reach every library is remembered in the shelves file (`renaming`), so the same rename may be done again, also after a restart. Both names show side by side until then.
+- A library whose folder is away, or whose list cannot be read, shows no shelves and is left out of a rename or delete. Its old shelf shows again when it returns.
+- A second window offers no shelf action. An unreadable shelves file stops every shelf change and is left as it is.
 
 ### Task 78: Drag books and shelves
 

@@ -38,9 +38,60 @@ pub struct Kept {
     pub own: Vec<String>,
     // Where the linked text files that left Works in Progress are.
     pub files: Vec<(PathBuf, String)>,
+    // A rename that has not reached every library, which may be done again.
+    pub renaming: Option<(String, String)>,
 }
 
 impl Kept {
+    // Remembers the shelves in the order they are shown.
+    pub fn ordered(&mut self, all: &[Combined]) {
+        let mut order: Vec<String> = Vec::new();
+        let shown = all.iter().map(|shelf| &shelf.name);
+        // A library that is away may still have a shelf remembered here.
+        for name in shown.chain(&self.order) {
+            if !order.contains(name) {
+                order.push(name.clone());
+            }
+        }
+        self.order = order;
+    }
+    pub fn make(&mut self, all: &[Combined], name: &str) {
+        self.ordered(all);
+        self.order.retain(|known| known != name);
+        self.order.push(name.to_owned());
+        self.own.push(name.to_owned());
+    }
+    // Changes places with the shelf before or after. False at either end.
+    pub fn shift(&mut self, all: &[Combined], name: &str, up: bool) -> bool {
+        self.ordered(all);
+        let shown = |known: &String| all.iter().any(|shelf| shelf.name == *known);
+        let Some(at) = self.order.iter().position(|known| known == name) else {
+            return false;
+        };
+        let mut others = (0..self.order.len()).filter(|&i| shown(&self.order[i]));
+        let other = if up {
+            others.rfind(|&i| i < at)
+        } else {
+            others.find(|&i| i > at)
+        };
+        other.map(|other| self.order.swap(at, other)).is_some()
+    }
+    pub fn rename(&mut self, from: &str, to: &str) {
+        self.order.retain(|known| known != to);
+        let names = self.order.iter_mut().chain(&mut self.own);
+        for name in names.chain(self.files.iter_mut().map(|(_, name)| name)) {
+            if name == from {
+                *name = to.to_owned();
+            }
+        }
+        self.renaming = None;
+    }
+    // Its text files go back to Works in Progress.
+    pub fn forget(&mut self, name: &str) {
+        self.order.retain(|known| known != name);
+        self.own.retain(|known| known != name);
+        self.files.retain(|(_, known)| known != name);
+    }
     // Works in Progress is where a text file is without an entry.
     pub fn place(&mut self, file: &Path, shelf: &str) {
         self.files.retain(|(known, _)| known != file);
@@ -58,13 +109,64 @@ fn first_author(library: &Value) -> String {
 fn author<'a>(shelf: &'a Value, first: &'a str) -> &'a str {
     shelf["authorId"].as_str().unwrap_or(first)
 }
+// A bound shelf is one book in NEO, and is never changed here.
+fn is_shelf(shelf: &Value, name: &str) -> bool {
+    shelf["binding"]["bound"] != true && neo::shelf_name(shelf) == name
+}
+pub fn rename_in(library: &mut Value, from: &str, to: &str) -> bool {
+    let all = library.get_mut("shelves").and_then(Value::as_array_mut);
+    let mut changed = false;
+    for shelf in all.into_iter().flatten() {
+        if is_shelf(shelf, from) {
+            shelf["name"] = to.into();
+            changed = true;
+        }
+    }
+    changed
+}
+// The books go to the Works in Progress of the same pen name.
+pub fn delete_in(library: &mut Value, name: &str) -> bool {
+    let first = first_author(library);
+    let Some(all) = library.get_mut("shelves").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    if name == PROGRESS || !all.iter().any(|shelf| is_shelf(shelf, name)) {
+        return false;
+    }
+    let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(all)
+        .into_iter()
+        .partition(|shelf| is_shelf(shelf, name));
+    *all = kept;
+    for shelf in gone {
+        let books = shelf["bookIds"].as_array().into_iter().flatten();
+        for folder in books.filter_map(Value::as_str) {
+            let of = author(&shelf, &first);
+            let named = shelf["authorId"].clone();
+            let at = shelf_for(all, PROGRESS, of, named, &first);
+            let listed = all[at]["bookIds"].as_array();
+            if !listed.is_some_and(|books| books.iter().any(|id| id == folder)) {
+                put_on(&mut all[at], folder);
+            }
+        }
+    }
+    true
+}
+// The name as it will be kept, or why it cannot be.
+pub fn check_name(all: &[Combined], name: &str) -> Result<String, &'static str> {
+    let name = name.trim();
+    if name.is_empty() {
+        Err("A shelf needs a name")
+    } else if all.iter().any(|shelf| shelf.name == name) {
+        Err("There is already a shelf with that name")
+    } else {
+        Ok(name.to_owned())
+    }
+}
 // The unbound shelf of that name and pen name, made if there is none.
 fn shelf_for(all: &mut Vec<Value>, name: &str, of: &str, named: Value, first: &str) -> usize {
-    let found = all.iter().position(|shelf| {
-        neo::trimmed(&shelf["name"]).as_deref() == Some(name)
-            && shelf["binding"]["bound"] != true
-            && author(shelf, first) == of
-    });
+    let found = all
+        .iter()
+        .position(|shelf| is_shelf(shelf, name) && author(shelf, first) == of);
     found.unwrap_or_else(|| {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -206,7 +308,10 @@ pub fn save(dir: &Path, kept: &Kept) -> io::Result<()> {
         .iter()
         .map(|(path, name)| (path.to_string_lossy().into_owned(), name.as_str().into()))
         .collect();
-    let data = json!({ "order": kept.order, "own": kept.own, "files": files });
+    let mut data = json!({ "order": kept.order, "own": kept.own, "files": files });
+    if let Some((from, to)) = &kept.renaming {
+        data["renaming"] = json!([from, to]);
+    }
     let data = serde_json::to_vec_pretty(&data)?;
     recovery::replace(&dir.join(FILE), |file| file.write_all(&data))
 }
@@ -240,7 +345,13 @@ fn parse(data: &[u8]) -> Option<Kept> {
             files.push((PathBuf::from(path), name.as_str()?.to_owned()));
         }
     }
+    let renaming = match names("renaming")?.as_slice() {
+        [] => None,
+        [from, to] => Some((from.clone(), to.clone())),
+        _ => return None,
+    };
     Some(Kept {
+        renaming,
         order: names("order")?,
         own: names("own")?,
         files,

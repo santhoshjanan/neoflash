@@ -107,6 +107,7 @@ fn the_kept_file_places_files_and_orders_shelves() {
         ],
         own: vec!["Poems".into()],
         files: vec![(files[0].1.clone(), DONE.into())],
+        ..Kept::default()
     };
     let copies = [(one, overview(vec![shelf("Novels", &[])]))];
     let all = combine(&kept, &files, &copies);
@@ -243,6 +244,7 @@ fn a_text_files_place_is_kept_and_read_again() {
         order: vec![DONE.into()],
         own: vec!["കവിത".into()],
         files: Vec::new(),
+        ..Kept::default()
     };
     kept.place(&file, DONE);
     kept.place(&file, "കവിത");
@@ -251,4 +253,76 @@ fn a_text_files_place_is_kept_and_read_again() {
     assert_eq!(kept.files, [(file.clone(), "കവിത".into())]);
     kept.place(&file, PROGRESS);
     assert!(kept.files.is_empty());
+}
+#[test]
+fn a_name_in_use_or_empty_is_refused() {
+    let all = combine(&Kept::default(), &[], &[]);
+    assert_eq!(check_name(&all, "  കവിത "), Ok("കവിത".into()));
+    for empty in ["", "   "] {
+        assert_eq!(check_name(&all, empty), Err("A shelf needs a name"));
+    }
+    for taken in [PROGRESS, " Completed "] {
+        assert_eq!(
+            check_name(&all, taken),
+            Err("There is already a shelf with that name")
+        );
+    }
+}
+#[test]
+fn a_rename_touches_only_the_unbound_shelves_of_that_name() {
+    let text = r#"{"shelves":[{"name":" Old ","bookIds":["book-a"],"x":1},{"name":"Old","binding":{"bound":true}},{"name":"Other"}],"last":true}"#;
+    let mut library: Value = serde_json::from_str(text).unwrap();
+    assert!(rename_in(&mut library, "Old", "New"));
+    assert_eq!(library.to_string(), text.replace(r#"" Old ""#, r#""New""#));
+    assert!(!rename_in(&mut library, "Gone", "New"));
+    let mut none = json!({});
+    assert!(!rename_in(&mut none, "Old", "New"));
+    assert_eq!(none.to_string(), "{}");
+}
+#[test]
+fn a_deleted_shelf_sends_its_books_to_works_in_progress() {
+    let mut library = json!({ "shelves": [
+        { "id": "s1", "name": "Works in Progress", "bookIds": ["book-a"] },
+        { "id": "s2", "name": "Old", "bookIds": ["book-b", "book-a"] },
+        { "id": "s3", "name": "Old", "authorId": "a2", "bookIds": ["book-c"] },
+        { "id": "s4", "name": "Old", "bookIds": [], "binding": { "bound": true } }
+    ] });
+    assert!(delete_in(&mut library, "Old"));
+    assert_eq!(
+        listed(&library),
+        [
+            on(PROGRESS, &["book-a", "book-b"]),
+            on("Old", &[]),
+            on(PROGRESS, &["book-c"])
+        ]
+    );
+    assert_eq!(library["shelves"][2]["authorId"], "a2");
+    assert!(!delete_in(&mut library, "Old"));
+    assert!(!delete_in(&mut library, PROGRESS));
+}
+#[test]
+fn shelves_are_moved_renamed_and_forgotten_in_neoflashs_own_note() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = std::env::temp_dir().join("a.txt");
+    let mut kept = Kept::default();
+    kept.make(&combine(&kept, &[], &[]), "Poems");
+    let names = |kept: &Kept| -> Vec<String> {
+        let all = combine(kept, &[], &[]);
+        all.into_iter().map(|shelf| shelf.name).collect()
+    };
+    assert_eq!(names(&kept), [PROGRESS, DONE, "Poems"]);
+    assert!(kept.shift(&combine(&kept, &[], &[]), "Poems", true));
+    assert_eq!(names(&kept), [PROGRESS, "Poems", DONE]);
+    assert!(!kept.shift(&combine(&kept, &[], &[]), PROGRESS, true));
+    kept.place(&file, "Poems");
+    kept.renaming = Some(("Poems".into(), "Verse".into()));
+    save(dir.path(), &kept).unwrap();
+    assert_eq!(load(dir.path()).unwrap(), kept);
+    kept.rename("Poems", "Verse");
+    assert_eq!(names(&kept), [PROGRESS, "Verse", DONE]);
+    assert_eq!(kept.files, [(file, "Verse".into())]);
+    assert_eq!(kept.renaming, None);
+    kept.forget("Verse");
+    assert_eq!(names(&kept), [PROGRESS, DONE]);
+    assert!(kept.files.is_empty() && kept.own.is_empty());
 }

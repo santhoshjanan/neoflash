@@ -981,3 +981,13 @@ Shift+F10, the Menu key or a right-click on a book or text file offers Mark as c
 - By keys in the built program, on made-up libraries: a book was completed, offered Return, and moved to a long Malayalam shelf. Its own files were byte for byte unchanged. A text file was completed; the file and the Bookshelf list were unchanged.
 - Found and fixed: after Shift+F10 the Windows menu bar also had the keys, and two presses of Enter closed the program. F10 alone still opens the menu.
 - The keys were posted to the program’s window, not typed on a keyboard. Not checked: a real keyboard, the right mouse button, NEO reading the changed list (Task 79), a screen reader, live Malayalam input and macOS.
+
+## Task 77: shelves of your own · 29 December 2026
+
+New shelf is in the Bookshelf header and at the end of Move to…. Enter or Shift+F10 on a shelf’s name offers Rename shelf, Move shelf up, Move shelf down and Delete shelf; Works in Progress and Completed offer only the two moves.
+
+- `check.ps1` on Windows: 755 tests passed, 7 ignored, 94.45% line coverage. Ubuntu: 742 passed, 8 ignored. Clippy was clean on both, and the release build for Windows succeeded.
+- By keys in the built program, on made-up libraries: a shelf was made, a book moved to it, the shelf moved up and renamed, the order kept after a restart, and the shelf deleted. The book returned to Works in Progress and its files were byte for byte unchanged. Move to… → New shelf made a shelf and moved the book.
+- A rename stopped by a read-only library, and finished by doing it again, is covered by a test, not tried by hand.
+- Found and fixed: the name box was white in the dark dialog.
+- Malayalam was typed into the name box with posted characters. Not checked: live Malayalam input, a real keyboard, the right mouse button, a screen reader and macOS.

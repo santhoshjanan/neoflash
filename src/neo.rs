@@ -90,6 +90,10 @@ pub fn title(meta: &Value) -> String {
     trimmed(&meta["title"]).unwrap_or_else(|| "Untitled".into())
 }
 
+// A shelf as it is shown, also when NEO gave it no name.
+pub fn shelf_name(shelf: &Value) -> String {
+    trimmed(&shelf["name"]).unwrap_or_else(|| "Untitled".into())
+}
 pub fn overview(dir: &Path) -> io::Result<Overview> {
     recognise(dir)?;
     let folders: Vec<_> = names(dir)?
@@ -102,7 +106,7 @@ pub fn overview(dir: &Path) -> io::Result<Overview> {
             .into_iter()
             .flatten()
             .map(|shelf| {
-                let name = trimmed(&shelf["name"]).unwrap_or_else(|| "Untitled".into());
+                let name = shelf_name(shelf);
                 let bound = shelf["binding"]["bound"] == true;
                 (name, bound, strings(&shelf["bookIds"]))
             })

@@ -266,6 +266,7 @@ fn the_bookshelf_works_from_the_keyboard() {
         [
             "Open…",
             "Import…",
+            "New shelf",
             "Works in Progress",
             "New book",
             "Completed"
@@ -451,6 +452,7 @@ fn import_lists_every_shelf_in_order_after_the_linked_files() {
     let shown = [
         "Open…",
         "Import…",
+        "New shelf",
         "Works in Progress",
         "one",
         "The Sea",
@@ -480,7 +482,7 @@ fn import_lists_every_shelf_in_order_after_the_linked_files() {
         copies(&app),
         [parent.join("NEO Library"), parent.join("NEO Library 2")]
     );
-    assert_eq!(app.focus, Some(5));
+    assert_eq!(app.focus, Some(6));
     assert!(import::tests::copied(&parent.join("NEO Library")) == before);
 }
 #[test]
@@ -624,6 +626,7 @@ fn a_missing_copy_can_be_located_or_removed_without_deleting() {
         [
             "Open…",
             "Import…",
+            "New shelf",
             "Works in Progress",
             "NEO Library",
             "New book",
@@ -987,10 +990,10 @@ fn the_bookshelf_shows_each_name_once() {
     assert!(at("Works in Progress") < at("Untitled"));
     assert!(at("Untitled") < at("New book") && at("New book") < at("Completed"));
     let _ = app.view();
-    // A shelf's name does nothing yet, and the Bookshelf stays.
+    // A shelf's name opens its actions, and the Bookshelf stays.
     assert!(app.focus_on(|msg| matches!(msg, Msg::ShelfName(_))));
     press(&mut app, Named::Enter);
-    assert!(app.screen == Screen::Shelf && app.ask.is_none());
+    assert!(app.screen == Screen::Shelf && matches!(app.ask, Some(Ask::ShelfActions { .. })));
 }
 #[test]
 fn a_text_file_stands_where_the_list_of_shelves_puts_it() {
@@ -1084,7 +1087,10 @@ fn move_to_lists_the_other_shelves() {
     focus_folder(&mut app, "book-sea");
     press(&mut app, Named::ContextMenu);
     choose(&mut app, "Move to…");
-    assert_eq!(labels(&app), ["Completed", "The Orchard", "Cancel"]);
+    assert_eq!(
+        labels(&app),
+        ["Completed", "The Orchard", "New shelf", "Cancel"]
+    );
     let _ = app.view();
     choose(&mut app, "The Orchard");
     assert!(app.ask.is_none());
@@ -1241,4 +1247,209 @@ fn malayalam_words_take_the_malayalam_font_wherever_they_are_written() {
     assert_eq!(face("എന്റെ എഴുത്ത്"), Some(rachana));
     assert_eq!(face("Move to… കവിത"), Some(rachana));
     assert_eq!(face("Completed"), None);
+}
+fn on_shelf_name(app: &mut App, name: &str) {
+    assert!(app.focus_on(|msg| matches!(msg, Msg::ShelfName(known) if known == name)));
+}
+fn shelf_names(app: &App) -> Vec<String> {
+    app.combined().into_iter().map(|shelf| shelf.name).collect()
+}
+fn type_name(app: &mut App, name: &str) {
+    let _ = app.update(Msg::Typed(0, name.into()));
+}
+// Makes a shelf from the button in the header.
+fn new_shelf(app: &mut App, name: &str) {
+    assert!(app.focus_on(|msg| matches!(msg, Msg::NewShelf)));
+    press(app, Named::Enter);
+    type_name(app, name);
+    press(app, Named::Enter);
+}
+fn rename(app: &mut App, from: &str, to: &str) {
+    on_shelf_name(app, from);
+    press(app, Named::Enter);
+    choose(app, "Rename shelf");
+    type_name(app, to);
+    press(app, Named::Enter);
+}
+fn failed_with(app: &App) -> String {
+    match &app.ask {
+        Some(
+            Ask::ShelfName { failed, .. }
+            | Ask::ShelfActions { failed, .. }
+            | Ask::DeleteShelf { failed, .. },
+        ) => failed.clone().unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+#[test]
+fn a_new_shelf_is_made_by_the_keys_and_waits_for_a_composed_name() {
+    let desk = Desk::new();
+    let mut app = desk.launch();
+    let _ = app.update(Msg::Shelf);
+    assert!(app.focus_on(|msg| matches!(msg, Msg::NewShelf)));
+    press(&mut app, Named::Enter);
+    assert_eq!(app.field(), Some("shelf-name"));
+    let _ = app.view();
+    press(&mut app, Named::Enter);
+    assert_eq!(failed_with(&app), "A shelf needs a name");
+    type_name(&mut app, "കവിത");
+    let _ = app.update(Msg::Composing(true));
+    press(&mut app, Named::Enter);
+    assert!(matches!(app.ask, Some(Ask::ShelfName { .. })));
+    let _ = app.update(Msg::Composing(false));
+    press(&mut app, Named::Enter);
+    assert!(app.ask.is_none());
+    assert_eq!(focused(&app), "കവിത");
+    let _ = app.view();
+    assert_eq!(
+        shelf_names(&app),
+        ["Works in Progress", "Completed", "കവിത"]
+    );
+    new_shelf(&mut app, "കവിത");
+    assert_eq!(failed_with(&app), "There is already a shelf with that name");
+    press(&mut app, Named::Escape);
+    assert_eq!(focused(&app), "New shelf");
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(
+        shelf_names(&app),
+        ["Works in Progress", "Completed", "കവിത"]
+    );
+}
+#[test]
+fn move_to_a_new_shelf_makes_it_and_moves_the_book() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let book = listing(&dir.join("book-sea"));
+    focus_folder(&mut app, "book-sea");
+    shift_f10(&mut app);
+    choose(&mut app, "Move to…");
+    assert_eq!(
+        labels(&app),
+        ["Completed", "The Orchard", "New shelf", "Cancel"]
+    );
+    choose(&mut app, "New shelf");
+    type_name(&mut app, "Poems");
+    press(&mut app, Named::Enter);
+    assert!(app.ask.is_none());
+    assert_eq!(focused(&app), "The Sea");
+    assert_eq!(shelf_of(&app, "The Sea"), "Poems");
+    assert!(text_of(&dir.join("library.json")).contains("Poems"));
+    assert!(listing(&dir.join("book-sea")) == book);
+}
+#[test]
+fn the_defaults_are_moved_but_never_renamed_or_deleted() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    on_shelf_name(&mut app, "Works in Progress");
+    shift_f10(&mut app);
+    assert_eq!(labels(&app), ["Move shelf down", "Cancel"]);
+    let _ = app.view();
+    press(&mut app, Named::Escape);
+    assert_eq!(focused(&app), "Works in Progress");
+    on_shelf_name(&mut app, "The Orchard");
+    press(&mut app, Named::Enter);
+    assert_eq!(
+        labels(&app),
+        ["Rename shelf", "Move shelf up", "Delete shelf", "Cancel"]
+    );
+}
+#[test]
+fn shelf_order_survives_a_restart() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    on_shelf_name(&mut app, "The Orchard");
+    shift_f10(&mut app);
+    choose(&mut app, "Move shelf up");
+    assert!(app.ask.is_none());
+    assert_eq!(focused(&app), "The Orchard");
+    let moved = ["Works in Progress", "The Orchard", "Completed"];
+    assert_eq!(shelf_names(&app), moved);
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    assert_eq!(shelf_names(&app), moved);
+}
+#[test]
+fn a_rename_that_reaches_one_library_says_so_and_can_be_finished() {
+    let desk = Desk::new();
+    let (mut app, ..) = imported(&desk);
+    let source = desk.root.path().join("NEO Library");
+    let parent = desk.root.path().join("copies");
+    import(&mut app, &source, &parent);
+    let first = parent.join("NEO Library").join("library.json");
+    let second = parent.join("NEO Library 2").join("library.json");
+    let open = fs::metadata(&second).unwrap().permissions();
+    let mut held = open.clone();
+    held.set_readonly(true);
+    fs::set_permissions(&second, held).unwrap();
+    rename(&mut app, "The Orchard", "Poems");
+    let why = failed_with(&app);
+    assert!(why.contains("NEO Library 2"), "{why}");
+    assert!(text_of(&first).contains("Poems"));
+    assert!(text_of(&second).contains("The Orchard"));
+    press(&mut app, Named::Escape);
+    let names = shelf_names(&app);
+    assert!(names.contains(&"Poems".into()) && names.contains(&"The Orchard".into()));
+    fs::set_permissions(&second, open).unwrap();
+    // Also after a restart, the same rename finishes the work.
+    let mut app = desk_relaunch(&desk, app);
+    let _ = app.update(Msg::Shelf);
+    rename(&mut app, "The Orchard", "Poems");
+    assert!(app.ask.is_none(), "{}", failed_with(&app));
+    assert_eq!(focused(&app), "Poems");
+    assert!(text_of(&second).contains("Poems"));
+    assert!(!shelf_names(&app).contains(&"The Orchard".into()));
+}
+#[test]
+fn a_deleted_shelf_leaves_every_book_and_file_on_disk() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let file = desk.file("one.txt", "1");
+    open(&mut app, &file);
+    let _ = app.update(Msg::Shelf);
+    shift_f10(&mut app);
+    choose(&mut app, "Move to…");
+    choose(&mut app, "The Orchard");
+    let folders = |dir: &Path| {
+        [
+            listing(&dir.join("book-salt")),
+            listing(&dir.join("book-rain")),
+        ]
+    };
+    let before = folders(&dir);
+    on_shelf_name(&mut app, "The Orchard");
+    shift_f10(&mut app);
+    choose(&mut app, "Delete shelf");
+    assert_eq!(labels(&app), ["Cancel", "Delete shelf"]);
+    assert_eq!(focused(&app), "Cancel");
+    let _ = app.view();
+    choose(&mut app, "Delete shelf");
+    assert!(app.ask.is_none(), "{}", failed_with(&app));
+    assert_eq!(shelf_names(&app), ["Works in Progress", "Completed"]);
+    for book in ["one", "Salt and Cedar", "മഴ", "The Sea"] {
+        assert_eq!(shelf_of(&app, book), "Works in Progress");
+    }
+    assert!(folders(&dir) == before);
+    assert_eq!(text_of(&file), "1");
+    assert!(!text_of(&dir.join("library.json")).contains("The Orchard"));
+}
+#[test]
+fn a_damaged_note_or_a_second_window_changes_no_shelf() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let list = text_of(&dir.join("library.json"));
+    let note = desk.settings().join("shelves");
+    fs::write(&note, "{").unwrap();
+    rename(&mut app, "The Orchard", "Poems");
+    assert!(!failed_with(&app).is_empty());
+    assert_eq!(text_of(&note), "{");
+    assert_eq!(text_of(&dir.join("library.json")), list);
+
+    let mut second = App::detached(Some(&desk.settings()));
+    assert!(!labels(&second).contains(&"New shelf".into()));
+    on_shelf_name(&mut second, "The Orchard");
+    press(&mut second, Named::Enter);
+    shift_f10(&mut second);
+    assert!(second.ask.is_none());
 }

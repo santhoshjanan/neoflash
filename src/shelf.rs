@@ -68,6 +68,22 @@ pub enum Ask {
         moving: bool,
         failed: Option<String>,
     },
+    // The name of a new shelf, or a new name for one.
+    ShelfName {
+        from: Option<String>,
+        typed: String,
+        // The book that goes to the new shelf.
+        then: Option<Item>,
+        failed: Option<String>,
+    },
+    ShelfActions {
+        name: String,
+        failed: Option<String>,
+    },
+    DeleteShelf {
+        name: String,
+        failed: Option<String>,
+    },
     Options {
         // As shown, saved or not.
         architect: bool,
@@ -233,18 +249,7 @@ impl App {
         self.screen = Screen::Shelf;
         self.ask = None;
         self.front = None;
-        self.missing = self
-            .library
-            .books()
-            .filter(|(_, path)| !path.is_file())
-            .map(|(id, _)| id)
-            .collect();
-        self.copies = self
-            .library
-            .copies()
-            .map(|(id, dir)| (id, neo::overview(dir).ok()))
-            .collect();
-        self.load_shelved();
+        self.rescan();
         let read = self.book.as_ref().map(|o| (o.owner, o.folder.clone()));
         if let Some(read) = read
             && self.focus_on(|msg| {
@@ -257,6 +262,21 @@ impl App {
         let current = self.library.books().find(|(_, known)| Some(*known) == path);
         let current = current.map(|(id, _)| id);
         self.focus_book(current);
+    }
+    // Looks again at what the shelves hold.
+    fn rescan(&mut self) {
+        self.missing = self
+            .library
+            .books()
+            .filter(|(_, path)| !path.is_file())
+            .map(|(id, _)| id)
+            .collect();
+        self.copies = self
+            .library
+            .copies()
+            .map(|(id, dir)| (id, neo::overview(dir).ok()))
+            .collect();
+        self.load_shelved();
     }
     // What NeoFlash itself keeps about the shelves.
     fn load_shelved(&mut self) {
@@ -426,8 +446,271 @@ impl App {
             });
             all.push(own("Move to…", Msg::MoveList));
         }
+        if moving {
+            all.push(own("New shelf", Msg::NewShelf));
+        }
         all.push(own("Cancel", Msg::Stay));
         all
+    }
+    // Whether the shelf is one of the writer's, whose name can change.
+    fn editable(&self, name: &str) -> bool {
+        let default = name == shelves::PROGRESS || name == shelves::DONE;
+        !default && self.combined().iter().any(|s| !s.bound && s.name == name)
+    }
+    fn focus_shelf(&mut self, name: &str) {
+        self.focus_on(|msg| matches!(msg, Msg::ShelfName(known) if known == name));
+    }
+    pub fn open_shelf_actions(&mut self, name: &str) {
+        if self.screen != Screen::Shelf || self.ask.is_some() {
+            return;
+        }
+        self.focus_shelf(name);
+        // A second window changes nothing.
+        if self.settings_dir.is_some() {
+            self.ask = Some(Ask::ShelfActions {
+                name: name.to_owned(),
+                failed: None,
+            });
+            self.focus = Some(0);
+        }
+    }
+    fn shelf_choices(&self, name: &str, failed: bool) -> Vec<(String, Msg)> {
+        let own = |label: &str, msg| (label.to_owned(), msg);
+        if failed {
+            return vec![own("Close", Msg::Stay)];
+        }
+        let mut names: Vec<_> = self.combined().into_iter().map(|s| s.name).collect();
+        names.dedup();
+        let at = names.iter().position(|known| known == name);
+        let editable = self.editable(name);
+        let mut all = Vec::new();
+        if editable {
+            all.push(own("Rename shelf", Msg::RenameShelf(name.into())));
+        }
+        if at.is_some_and(|at| at > 0) {
+            all.push(own("Move shelf up", Msg::MoveShelf(name.into(), true)));
+        }
+        if at.is_some_and(|at| at + 1 < names.len()) {
+            all.push(own("Move shelf down", Msg::MoveShelf(name.into(), false)));
+        }
+        if editable {
+            all.push(own("Delete shelf", Msg::DeleteShelf(name.into())));
+        }
+        all.push(own("Cancel", Msg::Stay));
+        all
+    }
+    // The field, Cancel and the button that does it.
+    fn name_choices(&self, from: Option<&str>) -> Vec<(String, Msg)> {
+        let done = if from.is_some() {
+            "Rename shelf"
+        } else {
+            "New shelf"
+        };
+        [
+            ("Name", Msg::ShelfNameDone),
+            ("Cancel", Msg::Stay),
+            (done, Msg::ShelfNameDone),
+        ]
+        .map(|(label, msg)| (label.to_owned(), msg))
+        .into()
+    }
+    pub fn ask_new_shelf(&mut self) {
+        if self.screen != Screen::Shelf || self.settings_dir.is_none() {
+            return;
+        }
+        let then = match self.ask.take() {
+            Some(Ask::Actions { item, .. }) => Some(item),
+            _ => None,
+        };
+        self.ask = Some(Ask::ShelfName {
+            from: None,
+            typed: String::new(),
+            then,
+            failed: None,
+        });
+        self.focus = Some(0);
+    }
+    pub fn ask_rename(&mut self, name: &str) {
+        self.ask = Some(Ask::ShelfName {
+            from: Some(name.to_owned()),
+            typed: name.to_owned(),
+            then: None,
+            failed: None,
+        });
+        self.focus = Some(0);
+    }
+    pub fn ask_delete_shelf(&mut self, name: &str) {
+        self.ask = Some(Ask::DeleteShelf {
+            name: name.to_owned(),
+            failed: None,
+        });
+        // Cancel.
+        self.focus = Some(0);
+    }
+    fn kept_shelves(&self) -> Result<(PathBuf, shelves::Kept), String> {
+        let dir = self.settings_dir.clone();
+        let dir = dir.ok_or("This window cannot change the shelves.")?;
+        let kept = shelves::load(&dir).map_err(|error| error.to_string())?;
+        Ok((dir, kept))
+    }
+    // Writes every library that has the shelf, one by one.
+    fn change_libraries(
+        &self,
+        name: &str,
+        change: impl Fn(&mut serde_json::Value) -> bool,
+    ) -> Result<(), String> {
+        let mut missed = Vec::new();
+        for (id, dir) in self.library.copies() {
+            let Ok(found) = neo::overview(dir) else {
+                continue;
+            };
+            if !found.shelves.iter().any(|s| !s.bound && s.name == name) {
+                continue;
+            }
+            let written = import::is_marked(dir)
+                && own::read(dir)
+                    .and_then(|mut list| {
+                        if change(&mut list) {
+                            own::write(dir, &list)?;
+                        }
+                        Ok(())
+                    })
+                    .is_ok();
+            if !written {
+                missed.push(self.library.title(id));
+            }
+        }
+        if missed.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "These libraries could not be written: {}.",
+                missed.join(", ")
+            ))
+        }
+    }
+    pub fn name_shelf(&mut self) {
+        let Some(Ask::ShelfName {
+            from, typed, then, ..
+        }) = self.ask.clone()
+        else {
+            return;
+        };
+        let done = match &from {
+            Some(from) => self.rename_shelf(from, &typed),
+            None => self.make_shelf(&typed),
+        };
+        let name = match done {
+            Ok(name) => name,
+            Err(why) => {
+                self.ask = Some(Ask::ShelfName {
+                    from,
+                    typed,
+                    then,
+                    failed: Some(why),
+                });
+                self.focus = Some(0);
+                // Some libraries may have changed.
+                self.rescan();
+                return;
+            }
+        };
+        self.ask = None;
+        self.enter_shelf();
+        match then {
+            Some(item) => {
+                self.ask = Some(Ask::Actions {
+                    item,
+                    moving: true,
+                    failed: None,
+                });
+                self.move_to(&name);
+            }
+            None => self.focus_shelf(&name),
+        }
+    }
+    fn make_shelf(&self, typed: &str) -> Result<String, String> {
+        let all = self.combined();
+        let name = shelves::check_name(&all, typed)?;
+        let (dir, mut kept) = self.kept_shelves()?;
+        kept.make(&all, &name);
+        shelves::save(&dir, &kept).map_err(|error| error.to_string())?;
+        Ok(name)
+    }
+    fn rename_shelf(&self, from: &str, typed: &str) -> Result<String, String> {
+        let to = typed.trim().to_owned();
+        if to == from {
+            return Ok(to);
+        }
+        let all = self.combined();
+        let (dir, mut kept) = self.kept_shelves()?;
+        // The same rename again finishes one that did not reach every library.
+        let again = Some((from.to_owned(), to.clone()));
+        if kept.renaming != again {
+            shelves::check_name(&all, &to)?;
+        }
+        let changed = self.change_libraries(from, |list| shelves::rename_in(list, from, &to));
+        let save =
+            |kept: &shelves::Kept| shelves::save(&dir, kept).map_err(|error| error.to_string());
+        kept.ordered(&all);
+        match changed {
+            Ok(()) => {
+                kept.rename(from, &to);
+                save(&kept)?;
+                Ok(to)
+            }
+            Err(why) => {
+                // Both names show, side by side.
+                kept.order.retain(|known| *known != to);
+                let at = kept.order.iter().position(|known| known == from);
+                let at = at.map_or(kept.order.len(), |at| at + 1);
+                kept.order.insert(at, to);
+                kept.renaming = again;
+                save(&kept)?;
+                Err(format!("{why} Rename the shelf again to finish."))
+            }
+        }
+    }
+    pub fn move_shelf(&mut self, name: &str, up: bool) {
+        let all = self.combined();
+        let moved = self.kept_shelves().and_then(|(dir, mut kept)| {
+            if kept.shift(&all, name, up) {
+                shelves::save(&dir, &kept).map_err(|error| error.to_string())?;
+            }
+            Ok(())
+        });
+        if let Err(why) = moved {
+            self.ask = Some(Ask::ShelfActions {
+                name: name.to_owned(),
+                failed: Some(format!("Not moved. {why}")),
+            });
+            self.focus = Some(0);
+            return;
+        }
+        self.enter_shelf();
+        self.focus_shelf(name);
+    }
+    pub fn delete_shelf(&mut self) {
+        let Some(Ask::DeleteShelf { name, .. }) = self.ask.clone() else {
+            return;
+        };
+        let done = self.kept_shelves().and_then(|(dir, mut kept)| {
+            self.change_libraries(&name, |list| shelves::delete_in(list, &name))
+                .map_err(|why| format!("{why} Delete the shelf again to finish."))?;
+            kept.forget(&name);
+            shelves::save(&dir, &kept).map_err(|error| error.to_string())
+        });
+        if let Err(why) = done {
+            self.rescan();
+            self.ask = Some(Ask::DeleteShelf {
+                name,
+                failed: Some(why),
+            });
+            self.focus = Some(0);
+            return;
+        }
+        self.enter_shelf();
+        self.focus_shelf(shelves::PROGRESS);
     }
     // The given book or copy, else the first book, else New book.
     fn focus_book(&mut self, id: Option<BookId>) {
@@ -482,6 +765,24 @@ impl App {
         } else if let Some(Ask::Actions { item, .. }) = asked {
             self.enter_shelf();
             self.focus_item(&item);
+        } else if let Some(
+            Ask::ShelfActions { name, .. }
+            | Ask::DeleteShelf { name, .. }
+            | Ask::ShelfName {
+                from: Some(name), ..
+            },
+        ) = asked
+        {
+            self.enter_shelf();
+            self.focus_shelf(&name);
+        } else if let Some(Ask::ShelfName { then, .. }) = asked {
+            self.enter_shelf();
+            match then {
+                Some(item) => self.focus_item(&item),
+                None => {
+                    self.focus_on(|msg| matches!(msg, Msg::NewShelf));
+                }
+            }
         } else if self.screen != Screen::Shelf {
             self.focus = None;
         } else if let Some(Ask::Missing(id, _)) = asked {
@@ -788,6 +1089,12 @@ impl App {
                 moving,
                 failed,
             }) => self.action_choices(item, *moving, failed.is_some()),
+            Some(Ask::ShelfName { from, .. }) => self.name_choices(from.as_deref()),
+            Some(Ask::ShelfActions { name, failed }) => self.shelf_choices(name, failed.is_some()),
+            Some(Ask::DeleteShelf { .. }) => vec![
+                own("Cancel", Msg::Stay),
+                own("Delete shelf", Msg::DeleteShelfSure),
+            ],
             Some(Ask::Options {
                 architect, failed, ..
             }) => self.options_choices(*architect, failed.is_some()),
@@ -865,6 +1172,7 @@ impl App {
             add("Open…", Msg::Open);
             if self.settings_dir.is_some() {
                 add("Import…", Msg::Import);
+                add("New shelf", Msg::NewShelf);
             }
             if self.can_retry() {
                 add("Retry", Msg::Retry);
@@ -998,6 +1306,7 @@ impl App {
                     return self.update(match self.ask {
                         Some(Ask::Goals { .. }) if self.on_sprint() => Msg::SprintStart,
                         Some(Ask::Goals { .. }) => Msg::Stay,
+                        Some(Ask::ShelfName { .. }) => Msg::ShelfNameDone,
                         _ => Msg::SetupNext,
                     });
                 }
@@ -1024,8 +1333,12 @@ impl App {
             || key == Named::F10 && modifiers == keyboard::Modifiers::SHIFT;
         if shelf && asks {
             let focused = self.focus.and_then(|i| self.controls().into_iter().nth(i));
-            return match focused.and_then(|(_, msg)| self.item_of(&msg)) {
-                Some(item) if !repeat => self.update(Msg::Actions(item)),
+            let actions = focused.and_then(|(_, msg)| match msg {
+                Msg::ShelfName(name) => Some(Msg::ShelfName(name)),
+                msg => self.item_of(&msg).map(Msg::Actions),
+            });
+            return match actions {
+                Some(actions) if !repeat => self.update(actions),
                 _ => self.settle(),
             };
         }
@@ -1291,11 +1604,16 @@ impl App {
             let (i, (label, msg)) = choices.next().expect("Import follows Open");
             plain(label, msg, focus == Some(i), Look::SHELF)
         });
+        let new = self.settings_dir.is_some().then(|| {
+            let (i, (label, msg)) = choices.next().expect("New shelf follows Import");
+            plain(label, msg, focus == Some(i), Look::SHELF)
+        });
         let header = row![
             text("Bookshelf").font(Font::with_name("Georgia")).size(36),
             space().width(Fill),
             plain(open, msg, focus == Some(0), Look::SHELF),
             import,
+            new,
         ]
         .spacing(10)
         .align_y(iced::Center);
@@ -1326,7 +1644,13 @@ impl App {
             let books = shelf.items.len();
             let tiles = books + usize::from(takes_new(&shelf));
             body = body
-                .push(shelf_label(name, books, msg, focus == Some(i)))
+                .push(shelf_label(
+                    name,
+                    books,
+                    msg,
+                    focus == Some(i),
+                    self.settings_dir.is_some(),
+                ))
                 .push(self.rack(choices.by_ref().take(tiles), focus));
         }
         for (id, found) in &self.copies {
@@ -1675,6 +1999,55 @@ impl App {
                 title_of_item = name;
                 (&title_of_item[..], lines)
             }
+            Some(Ask::ShelfName {
+                from,
+                typed,
+                failed,
+                ..
+            }) => {
+                let title = match from {
+                    Some(_) => "Rename shelf",
+                    None => "New shelf",
+                };
+                let font = if typed.chars().any(typography::is_indic) {
+                    self.indic
+                } else {
+                    self.font
+                };
+                let field = iced::widget::text_input("", typed)
+                    .id("shelf-name")
+                    .on_input(|words| Msg::Typed(0, words))
+                    .font(Font::with_name(font))
+                    .size(18)
+                    .padding([5, 8])
+                    .style(move |_, _| iced::widget::text_input::Style {
+                        background: look.hover.into(),
+                        border: iced::border::color(look.ring).width(1).rounded(5),
+                        icon: look.text,
+                        placeholder: look.rule,
+                        value: look.text,
+                        selection: look.rule,
+                    });
+                let mut lines = vec![line("Name".into()).size(13).into(), field.into()];
+                if let Some(why) = failed {
+                    lines.push(line(why.clone()).color(ALERT).into());
+                }
+                (title, lines)
+            }
+            Some(Ask::ShelfActions { name, failed }) => {
+                let why = failed.iter();
+                let lines = why.map(|why| line(why.clone()).color(ALERT).into());
+                (&name[..], lines.collect())
+            }
+            Some(Ask::DeleteShelf { name, failed }) => {
+                let told = "Its books go to Works in Progress. Nothing is removed from disk.";
+                let mut lines = vec![line(told.into()).into()];
+                if let Some(why) = failed {
+                    lines.push(line(why.clone()).color(ALERT).into());
+                }
+                title_of_item = format!("Delete the shelf “{name}”?");
+                (&title_of_item[..], lines)
+            }
             Some(Ask::Refused(problem)) => (
                 "Import a NEO library",
                 vec![line(problem.clone()).color(ALERT).into()],
@@ -1739,6 +2112,8 @@ impl App {
                 failed: None,
                 ..
             }) => choices.len() - 1,
+            // Not the field.
+            Some(Ask::ShelfName { .. }) => 1,
             // Skip and Continue, or Back and Start writing.
             Some(Ask::Setup { .. }) => choices.len() - 2,
             Some(Ask::Goals { .. }) => choices.len() - 1 - usize::from(self.goals_failed.is_some()),
@@ -1781,7 +2156,7 @@ impl App {
                     .size(26),
                 // Long paths scroll, so the buttons stay in the smallest window.
                 lines,
-                row(actions).spacing(10)
+                row(actions).spacing(10).wrap()
             ]
             .spacing(20),
         )
@@ -1819,7 +2194,13 @@ fn step(size: u16, up: bool) -> u16 {
 fn takes_new(shelf: &shelves::Combined) -> bool {
     shelf.name == shelves::PROGRESS && !shelf.bound
 }
-fn shelf_label<'a>(name: String, books: usize, msg: Msg, focused: bool) -> Element<'a, Msg> {
+fn shelf_label<'a>(
+    name: String,
+    books: usize,
+    msg: Msg,
+    focused: bool,
+    actions: bool,
+) -> Element<'a, Msg> {
     let indic = name.chars().any(typography::is_indic);
     let count = match books {
         0 => "No books yet".into(),
@@ -1830,6 +2211,8 @@ fn shelf_label<'a>(name: String, books: usize, msg: Msg, focused: bool) -> Eleme
         .font(Font::with_name(if indic { "Rachana" } else { "Georgia" }))
         .size(23)
         .wrapping(Wrapping::WordOrGlyph);
+    let hint = (focused && actions).then(|| text("Shift+F10 for actions").size(13).color(SOFT));
+    let other = actions.then(|| msg.clone());
     let name = button(words)
         .padding([2, 6])
         .on_press(msg)
@@ -1846,9 +2229,15 @@ fn shelf_label<'a>(name: String, books: usize, msg: Msg, focused: bool) -> Eleme
             },
             ..Default::default()
         });
+    let name = marked(name, focused);
+    let name: Element<_> = match other {
+        Some(msg) => mouse_area(name).on_right_press(msg).into(),
+        None => name,
+    };
     row![
-        container(marked(name, focused)).max_width(620),
-        text(count).size(13).color(SOFT)
+        container(name).max_width(620),
+        text(count).size(13).color(SOFT),
+        hint
     ]
     .spacing(13)
     .align_y(iced::Center)
