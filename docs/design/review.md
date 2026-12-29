@@ -1056,3 +1056,13 @@ EPUB and Word export (X02), built as 0.22.0 from Tasks 70 to 74. Approved by the
 - The chapter list draws Malayalam in another font than the page does, and shows ന്റെ the same way as Kartika. This was so before 0.22.0.
 - Word opened all three Word files read-only without showing them: the novel has 9 pages and 3 footnotes.
 - Not checked: the save windows of Linux and macOS, a network drive, Controlled folder access refusing a save, live Malayalam input, a real keyboard, the real mouse and macOS.
+
+## Rachana inside the Word file · 29 December 2026
+
+Asked for by the writer after approving 0.22.0. The version is not changed, and nothing is released.
+
+- A Word file of a book with Malayalam, with Rachana chosen, carries the font, hidden the way Word hides the fonts it embeds. The font carries its own copyright and licence text. Other books, and Nirmala UI, carry no font.
+- **A fault from Task 72 was found and repaired.** Malayalam was named only as a complex script font, and Word did not treat it as one, so it drew Kartika even where the file held Rachana, and would have done so where Rachana was installed. Indic words are now in runs of their own, marked as complex script; English in the same paragraph keeps its font. Task 72’s “the Malayalam in Rachana” and Task 74’s explanation, that the font was missing from the computer, were both incomplete.
+- Word on this computer, without Rachana installed, opened the made-up novel read-only without showing it and saved a PDF: the Malayalam is drawn in the font from the file, with ന്റെ and സ്ത്രീ formed as on the page, bold and italic where marked, and the English in Georgia. The file is 321,862 bytes; before, the same book made about 16,000.
+- `check.ps1` on Windows: 910 tests passed, 12 ignored, 94.68% line coverage. Ubuntu: 896 passed. `neoflash.exe` is 7,912,960 bytes.
+- Not tried: Word on a Mac, Word for the web, LibreOffice and Google Docs, which may ignore an embedded font.

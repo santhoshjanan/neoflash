@@ -36,7 +36,7 @@ Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. 
 - With a book open on its page, File has **Export as EPUB…** and **Export as Word…** (Alt, F, then E or W).
 - The file has the title page, the front pages, parts and chapters, and footnotes as real footnotes. Flags and Outline lines are left out. An EPUB has the cover.
 - The window opens in the folder of the last export, and the first time in `NeoFlash` in your home folder. A file is never written inside a library.
-- A Word file names the Malayalam font and does not carry it. Without Rachana installed, Word shows Malayalam in another font. An EPUB carries Rachana.
+- An EPUB or Word file of a book with Malayalam carries Rachana inside it, so it need not be installed. A Word file of such a book is about 300 KB larger. With Nirmala UI chosen instead, the Word file only names it.
 - No EPUB store or reading device has been tried. Text files cannot be exported.
 
 ## Sticky notes in 0.21.0, not released yet

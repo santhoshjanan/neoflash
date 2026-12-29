@@ -50,6 +50,6 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 |A03|core|Track mobile Pocket behavior separately for later scope review|pocket pocket-page pocket-keyboard-room|Pending|
 |M01|typing|Confirm or cancel Malayalam composition, edit surrounding text and undo exactly once|—|Pending|
 |M02|editor|Verify fallback, conjuncts, chillus, mixed-script wrapping, selection and hit testing|—|Pending|
-|M03|print|Compare Malayalam after save, reopen and export, including chapter openings|—|Partial. EPUB and Word keep the same code points for a chapter title, conjuncts and chillus, and the EPUB looks as the page does. Word uses another font where Rachana is not installed ([0.22.0](design/review.md#task-74-acceptance-of-0220--29-december-2026)). Live input remains to check.|
+|M03|print|Compare Malayalam after save, reopen and export, including chapter openings|—|Partial. EPUB and Word keep the same code points for a chapter title, conjuncts and chillus, and the EPUB looks as the page does. Word draws Malayalam in the Rachana carried inside the file ([results](design/review.md#rachana-inside-the-word-file--29-december-2026)). Live input remains to check.|
 
 For each verified case link the Rust test, manual evidence where needed, platform, NeoFlash revision and upstream revision. Record deliberate improvements with the original behavior and reason for the difference. Reopen affected cases when upstream changes.
