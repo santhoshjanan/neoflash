@@ -77,6 +77,18 @@ impl Editor {
     pub fn text(&self) -> String {
         canonical(&self.content.text())
     }
+    pub fn text_copy(&self) -> String {
+        let mut text = self.text();
+        if let Some(chapter) = self.chapter() {
+            for (at, words) in chapter.notes() {
+                text.push_str("\n\n");
+                text.push_str(&crate::markup::raised(self.number_at(at)));
+                text.push(' ');
+                text.push_str(&words);
+            }
+        }
+        text
+    }
     pub fn can_undo(&self) -> bool {
         !self.past.is_empty()
     }

@@ -261,6 +261,60 @@ fn what_is_typed_in_the_box_is_recovered() {
     assert_eq!(file(&book), whole);
 }
 #[test]
+fn a_text_copy_pairs_each_note_with_its_displayed_number() {
+    let desk = Desk::new();
+    let html = format!("<p>A{} B{}</p>", mark("മഴ"), mark("Rain"));
+    let (mut app, _) = begin(&desk, &html);
+    let path = desk.settings().join("copy.txt");
+    app.file(Msg::SaveAs, |_| Some(path.clone())).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        "A¹ B²\n\n¹ മഴ\n\n² Rain"
+    );
+}
+
+#[test]
+fn recovered_text_copy_keeps_the_rich_draft_until_reconnected() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One <i>two</i></p>");
+    at(&mut app, 0, 3);
+    send(&mut app, Msg::Footnote);
+    jot(&mut app, "മഴ & mist");
+    app.store.as_ref().unwrap().write(&app.draft()).unwrap();
+    let away = book.with_file_name("away");
+    std::fs::rename(&book, &away).unwrap();
+    let mut app = desk_relaunch(&desk, app);
+    let before = app.draft();
+    app.file(Msg::SaveAs, |_| None).unwrap();
+    let taken = desk.file("taken.txt", "keep");
+    assert!(app.file(Msg::SaveAs, |_| Some(taken.clone())).is_err());
+    assert_eq!(std::fs::read_to_string(taken).unwrap(), "keep");
+    assert_eq!(app.store.as_ref().unwrap().read().unwrap(), Some(before));
+    at(&mut app, 0, "One¹ two".len());
+    type_in(&mut app, "!");
+    let expected = app.draft();
+    let path = desk.settings().join("rescue.txt");
+    app.file(Msg::SaveAs, |_| Some(path.clone())).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "One¹ two!\n\n¹ മഴ & mist"
+    );
+    assert!(app.dirty && app.lost.is_some() && app.doc.path.is_none());
+    assert_eq!(
+        app.store.as_ref().unwrap().read().unwrap(),
+        Some(expected.clone())
+    );
+    let mut app = desk_relaunch(&desk, app);
+    assert_eq!(app.draft(), expected);
+    std::fs::rename(&away, &book).unwrap();
+    send(&mut app, Msg::Retry);
+    send(&mut app, Msg::Save);
+    assert!(file(&book).contains("മഴ &amp; mist"));
+    assert!(file(&book).contains("<i>two"));
+    assert!(app.store.as_ref().unwrap().read().unwrap().is_none());
+}
+
+#[test]
 fn breaks_and_tabs_in_a_footnote_are_spaces() {
     let desk = Desk::new();
     let (mut app, _) = begin(&desk, "<p>One</p>");

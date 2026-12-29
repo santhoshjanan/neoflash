@@ -158,6 +158,11 @@ fn notes_without_their_book_are_not_lost() {
     assert!(app.screen == Screen::Page && app.dirty && app.ask.is_none());
     assert_eq!(app.editor.text(), "Meera knows");
     assert_eq!(app.draft(), draft);
+    let path = place.settings().join("notes.txt");
+    app.file(Msg::Save, |_| Some(path.clone())).unwrap();
+    assert_eq!(fs::read_to_string(path).unwrap(), "Meera knows");
+    assert!(app.dirty && app.lost.is_some());
+    assert_eq!(app.store.as_ref().unwrap().read().unwrap(), Some(draft));
     fs::rename(&away, &book).unwrap();
     let _ = app.update(Msg::Retry);
     assert!(app.screen == Screen::Notes && !app.dirty && desk(&app).dirty);

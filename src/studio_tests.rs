@@ -303,7 +303,7 @@ fn a_draft_without_its_book_can_still_be_saved() {
     assert!(!app.dirty && on_disk(&dir, "c1").contains("<i>two</i>"));
     assert!(on_disk(&dir, "c1").contains("പുഴ "));
 
-    // Without its book, the words can become a text file.
+    // A text copy leaves the original draft available for Retry.
     type_in(&mut app, "x");
     app.store.as_ref().unwrap().write(&app.draft()).unwrap();
     let words = app.editor.text();
@@ -311,10 +311,22 @@ fn a_draft_without_its_book_can_still_be_saved() {
     let mut app = desk_relaunch(&desk, app);
     let _ = app.update(Msg::Shelf);
     assert_eq!(app.ask, Some(Ask::Leave));
+    let _ = app.view();
+    assert!(labels(&app).contains(&"Save text copy…".into()));
     let text = desk.root.path().join("words.txt");
     app.leave(|_| Some(text.clone())).unwrap();
+    assert!(app.screen == Screen::Page && app.dirty && drafted(&app));
+    assert_eq!(
+        fs::read_to_string(text).unwrap(),
+        format!("{words}\n\n¹ a > b")
+    );
+    assert!(app.lost.is_some());
+    let _ = app.update(Msg::Shelf);
+    let _ = app.update_with_confirmation(Msg::DiscardRecovered, || false);
+    assert!(app.dirty && drafted(&app) && app.lost.is_some());
+    let _ = app.update_with_confirmation(Msg::DiscardRecovered, || true);
     assert!(app.screen == Screen::Shelf && !app.dirty && !drafted(&app));
-    assert_eq!(fs::read_to_string(text).unwrap(), words);
+    assert!(app.lost.is_none());
 }
 #[test]
 fn a_book_that_cannot_be_written_is_read_only_and_says_why() {

@@ -585,6 +585,11 @@ impl App {
             Some(Ask::Leave) if self.doc.path.is_some() => {
                 vec![own("Keep writing", Msg::Stay), own("Save", Msg::Leave)]
             }
+            Some(Ask::Leave) if self.lost.is_some() => vec![
+                own("Keep writing", Msg::Stay),
+                own("Save text copy…", Msg::Leave),
+                own("Discard draft…", Msg::DiscardRecovered),
+            ],
             Some(Ask::Leave) => vec![own("Keep writing", Msg::Stay), own("Save as…", Msg::Leave)],
             Some(Ask::Missing(id, _)) => vec![
                 own("Locate…", Msg::Locate(*id)),
@@ -879,6 +884,7 @@ impl App {
                             | Msg::Save
                             | Msg::SaveAs
                             | Msg::Leave
+                            | Msg::DiscardRecovered
                             | Msg::Locate(_)
                             | Msg::Import
                             | Msg::ImportPlace
@@ -1329,6 +1335,10 @@ impl App {
             Some(Ask::Leave) if self.doc.path.is_some() => (
                 "Save your changes first?",
                 vec![line("The latest changes are not in the file yet.".into()).into()],
+            ),
+            Some(Ask::Leave) if self.lost.is_some() => (
+                "The book is unavailable",
+                vec![line("A text copy includes footnotes but loses formatting. Keep the draft and use Retry when the book returns, or discard it to leave.".into()).into()],
             ),
             Some(Ask::Leave) => (
                 "Save this draft first?",

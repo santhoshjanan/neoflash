@@ -142,6 +142,7 @@ enum Msg {
     OpenBook(BookId),
     Locate(BookId),
     Leave,
+    DiscardRecovered,
     Remove(BookId),
     Import,
     ImportPlace,
@@ -630,7 +631,7 @@ impl App {
             .unwrap_or("Untitled")
             .into()
     }
-    fn clear_checkpoint(&mut self) {
+    fn clear_checkpoint(&mut self) -> bool {
         self.limit = None;
         self.due = None;
         self.notice = match &self.store {
@@ -638,6 +639,7 @@ impl App {
             Some(store) if store.clear().is_err() => Some("Old recovery copy remains"),
             _ => None,
         };
+        self.notice.is_none()
     }
     // At most one sleeping timer. Later edits move its deadline without
     // polling the event loop or creating a new thread for every keypress.
@@ -748,12 +750,24 @@ impl App {
                     self.keep_snapshot();
                 }
             } else if let Some(path) = choose(false) {
-                Document::default().save(&path, &self.editor.text())?;
+                Document::default().save(&path, &self.editor.text_copy())?;
                 let note = "Text file saved without formatting";
                 match &mut self.failed {
                     Some(why) => *why = note.into(),
                     None => self.notice = Some(note),
                 }
+            }
+        } else if self.lost.is_some() {
+            if let Some(path) = choose(false) {
+                // A text copy cannot replace the structured draft used by Retry.
+                let protected = self.flush();
+                Document::default().save(&path, &self.editor.text_copy())?;
+                self.list(&path);
+                self.notice = Some(if protected {
+                    "Text copy saved · Draft kept for Retry"
+                } else {
+                    "Text copy saved · Recovery failed"
+                });
             }
         } else {
             let path = if matches!(msg, Msg::Save) {
@@ -765,11 +779,6 @@ impl App {
                 self.doc.save(&path, &self.editor.text())?;
                 self.dirty = false;
                 self.clear_checkpoint();
-                if self.lost.take().is_some() {
-                    let editor = Editor::new(&self.editor.text());
-                    self.turn(editor);
-                    self.notice = Some("Text file saved without formatting");
-                }
                 self.list(&path);
             }
         }
@@ -935,10 +944,22 @@ impl App {
                 self.enter_page();
             }
             Msg::Open | Msg::Save | Msg::SaveAs | Msg::Leave => {
+                let recovered = self.lost.is_some();
+                let choose = |open: bool| {
+                    if !open && recovered {
+                        dialog::files()
+                            .set_title("Save a text copy without formatting · Keep recovered draft")
+                            .add_filter("UTF-8 text", &["txt"])
+                            .set_file_name("Untitled.txt")
+                            .save_file()
+                    } else {
+                        Self::pick(open)
+                    }
+                };
                 let result = if matches!(msg, Msg::Leave) {
-                    self.leave(Self::pick)
+                    self.leave(choose)
                 } else {
-                    self.file(msg.clone(), Self::pick)
+                    self.file(msg.clone(), choose)
                 };
                 if let Err(e) = result {
                     dialog::message()
@@ -1161,6 +1182,19 @@ impl App {
                 return Task::none();
             }
             Msg::Stay => self.stay(),
+            Msg::DiscardRecovered => {
+                if self.ask == Some(Ask::Leave) && self.lost.is_some() && confirm() {
+                    self.stay();
+                    if self.clear_checkpoint() {
+                        self.lost = None;
+                        self.dirty = false;
+                        self.history.clear();
+                        self.turn(Editor::default());
+                        self.enter_shelf();
+                        self.welcome();
+                    }
+                }
+            }
             Msg::Released => {
                 self.held = false;
                 self.enter_down = false;

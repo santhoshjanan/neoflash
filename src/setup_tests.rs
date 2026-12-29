@@ -283,6 +283,9 @@ fn setup_follows_a_recovered_draft_with_words() {
     let file = desk.root.path().join("kept.txt");
     app.leave(|_| Some(file.clone())).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), "മഴ");
+    assert!(app.dirty && app.lost.is_some() && app.ask.is_none());
+    let _ = app.update(Msg::Shelf);
+    let _ = app.update_with_confirmation(Msg::DiscardRecovered, || true);
     assert!(matches!(app.ask, Some(Ask::Setup { .. })));
 }
 #[test]

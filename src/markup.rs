@@ -1050,7 +1050,7 @@ impl Chapter {
 }
 #[path = "footnote.rs"]
 mod footnote;
-pub use footnote::{DAGGER, Mark, Numbers, footnotes};
+pub use footnote::{DAGGER, Mark, Numbers, footnotes, raised};
 #[path = "ghosts.rs"]
 mod ghosts;
 #[path = "passage.rs"]
