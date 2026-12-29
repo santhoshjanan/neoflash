@@ -31,10 +31,10 @@ Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. 
 - One set of shelves for every library, with **Works in Progress** and **Completed**. Mark a book as completed, move it, or drag it; make, rename, reorder and delete shelves. How to use them is under the Bookshelf below.
 - NEO reads the changed library, with each book on one shelf.
 
-## Sticky notes, being built for 0.21.0
+## Sticky notes in 0.21.0, not released yet
 
 - Ctrl+Shift+X leaves a flag at the caret and opens its note in a box under the page. Beside a flag it opens that note. Enter or Escape goes back, and Shift+Enter adds a line.
-- Backspace over a flag removes it with its note, and Ctrl+Z brings both back. A cut flag keeps its note, and pasting puts it back. A copy leaves the flag where it is.
+- Backspace over a flag removes it with its note, and Ctrl+Z brings both back. A cut flag keeps its note, and pasting puts it back. A copy leaves the flag where it is. A cut flag pasted twice gets a second note with the same words.
 - Notes are in NEO's `stickies.json` beside the book. They are never counted as words.
 - View, then **Sticky notes**, lists them in the order of the book, each with its chapter and the words around its flag. Enter goes to the flag, Delete resolves the note, Ctrl+Z brings it back and Escape returns to the page. A note whose flag is on no page is under “Not on a page”.
 - The chapter list shows ⚑ after a chapter with a flag. Such a chapter can be joined, folded or removed like any other.

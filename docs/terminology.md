@@ -98,7 +98,7 @@ Added after 0.16.0 with the approved N7 plan: **Footnotes** in Options, **Footno
 
 Added with Task 67, from the same plan: **Sticky note** in Edit (Ctrl+Shift+X) and at the box, “What needs doing here?” in an empty box, “Enter to go back”, “Sticky note removed. Ctrl+Z brings it back.” Added while building and not yet approved: “2 sticky notes removed. Ctrl+Z brings them back.”, “A sticky note goes into the story. Click into a line of it first.” and “Leave a sticky note, or open the one beside the caret” in Keyboard shortcuts.
 
-Added with Task 68, from the same plan: **Sticky notes** in View and at the head of its screen, **Go to**, **Resolve**, **Close** and “Not on a page”. Added while building and not yet approved: “Enter goes to the flag. Delete resolves the note.”, “No sticky notes. Press Ctrl+Shift+X on the page to leave one.”, “It is back.” after an undo there, “In a paragraph that NeoFlash cannot change.” under such a note, and “This chapter has Outline lines and cannot be joined yet.” in place of the message that also named flags. “This chapter has flags from NEO and cannot be removed yet.” is gone.
+Added with Task 68, from the same plan: **Sticky notes** in View and at the head of its screen, **Go to**, **Resolve**, **Close** and “Not on a page”. Added while building and not yet approved: “Enter goes to the flag. Delete resolves the note.”, “No sticky notes. Press Ctrl+Shift+X on the page to leave one.”, “It is back.” after an undo there, “In a paragraph that NeoFlash cannot change.” under such a note, and “This chapter has Outline lines and cannot be joined yet.” in place of the message that also named flags. “This chapter has flags from NEO and cannot be removed yet.” is gone. Task 69 added no labels.
 
 ## Compatibility rule
 

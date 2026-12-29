@@ -1031,3 +1031,14 @@ Custom cover pictures (R25), built as 0.20.0 from Tasks 84 to 87. Approved by th
 - By keys in the built program, with made-up books: a PNG, a JPEG and a WebP were set and replaced; a cancelled file picker changed nothing; a text file named `.png` was refused with the reason; New cover hid the picture; it was still hidden after a restart, and Show your cover art brought it back; Remove cover art asked with Cancel first, and removing it deleted only the copy in the book folder. The Cover… list and the question fit at 780 by 480. A book in a library for reading only showed its picture and offered no change.
 - NEO’s own code (`tools/check-neo-copy.js`) read and wrote back the book with a picture, kept every cover setting and read the same picture (`--covers`), and fails when the picture file is gone. `--shelves` passed and changed nothing.
 - Not checked: 150% scaling, a screen reader, live Malayalam input, a real keyboard, the real mouse and macOS.
+
+## Task 69: acceptance of 0.21.0 · 29 December 2026
+
+Sticky notes (N02), built as 0.21.0 from Tasks 66 to 69. Not yet tried by the writer. Not released.
+
+- `check.ps1` on Windows: 862 tests passed, 10 ignored, 94.42% line coverage. Ubuntu: 849 passed, 11 ignored. Clippy was clean on both, and the release build for Windows succeeded.
+- `neoflash.exe` is 7,675,904 bytes, 18,432 more than after Task 68. It used 27 to 28 MB of memory with a made-up book of three chapters.
+- By keys in the built program, with a made-up English and Malayalam book: three flags were left and written, and were there after a restart; Go to reached each one with its words; a note was resolved and brought back; a chapter with a flag was joined and undone, and removed and undone; a flag cut from one chapter was pasted twice into another, and undo and redo took and returned the copy and its note; with `stickies.json` read-only the line read “Not saved · stickies.json is read-only.”, and saving again after it was opened kept the note.
+- NEO’s own code (`tools/check-neo-copy.js --stickies`) paired the five flags NeoFlash wrote with their notes and found nothing to correct. It then added a note of its own, with its flag, and one from another device; NeoFlash read the same list, showed NEO’s two lines and Malayalam, and listed the note without a flag under “Not on a page”.
+- Found and fixed before the check: a flag cut and pasted into another chapter left the old chapter in its note; pasted twice, two flags shared one id; a flag pasted after its note was gone had none.
+- Not checked: 150% scaling, a screen reader, live Malayalam input, a real keyboard, the real mouse and macOS. Restoring from a snapshot is covered by tests only.

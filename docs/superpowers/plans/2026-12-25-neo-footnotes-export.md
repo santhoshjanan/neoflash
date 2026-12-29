@@ -391,9 +391,11 @@ Tried by keys with 40 made-up notes in 12 chapters at 780 by 480: the list to it
 
 ### Task 69: Accept and record 0.21.0
 
-- [ ] Extend `tools/check-neo-copy.js` with `--stickies <library> <book> <new folder>`. NEO's `mergeSidecar` and `reconcileMarks` find nothing to correct in what NeoFlash wrote, and NeoFlash reads a list that NEO wrote.
-- [ ] Set the version to 0.21.0. Run all checks and rebuild. By keys: leave three flags, write, restart, go to each, resolve one, undo, join and remove a chapter with a flag, undo both, and close `stickies.json` to writing.
-- [ ] Record everything as in Task 65. Commit. Ask the writer to try it.
+- [x] Extend `tools/check-neo-copy.js` with `--stickies <library> <book> <new folder>`. NEO's `mergeSidecar` and `reconcileMarks` find nothing to correct in what NeoFlash wrote, and NeoFlash reads a list that NEO wrote.
+- [x] Set the version to 0.21.0. Run all checks and rebuild. By keys: leave three flags, write, restart, go to each, resolve one, undo, join and remove a chapter with a flag, undo both, and close `stickies.json` to writing.
+- [x] Record everything as in Task 65. Commit. Ask the writer to try it.
+
+Done on 29 December 2026, with [results](../../design/review.md#task-69-acceptance-of-0210--29-december-2026). The check against NEO needed the pairing that Task 67 had left for later, so it was built first, test first: a pasted flag whose id the book already has gets its own id and a copy of the words, a pasted flag without a note gets an empty one, a note’s chapter follows its flag when a chapter is written, and a restored flag that now sits in another chapter gets its own note. `stickies::pair` stays unused.
 
 ## Build 3 · Export (0.22.0)
 
