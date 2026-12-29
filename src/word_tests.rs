@@ -270,7 +270,7 @@ fn bold_malayalam_is_bold() {
     let page = part(&all, "word/document.xml");
     has(
         &page,
-        "<w:rStyle w:val=\"Strong\"/><w:lang w:bidi=\"ml-IN\"/></w:rPr>",
+        "<w:rStyle w:val=\"Strong\"/><w:cs/><w:lang w:bidi=\"ml-IN\"/></w:rPr>",
     );
     has(&page, "<w:rStyle w:val=\"StrongEmphasis\"/></w:rPr>");
 }
@@ -329,6 +329,80 @@ fn the_paper_follows_the_region() {
     assert_eq!(country("de_DE@euro"), "DE");
     assert_eq!(country("C"), "");
     let _ = Paper::here();
+}
+
+// The font as it was before Word's way of hiding its first 32 bytes.
+fn revealed(mut font: Vec<u8>, table: &str) -> Vec<u8> {
+    let (_, key) = table.split_once("w:fontKey=\"{").unwrap();
+    let digits = key.split_once('}').unwrap().0.replace('-', "");
+    let mut key: Vec<u8> = (0..16)
+        .map(|at| u8::from_str_radix(&digits[2 * at..2 * at + 2], 16).unwrap())
+        .collect();
+    key.reverse();
+    for (byte, with) in font[..32].iter_mut().zip(key.iter().cycle()) {
+        *byte ^= with;
+    }
+    font
+}
+#[test]
+fn a_malayalam_book_carries_rachana() {
+    let all = made(&book(vec![section("chapter", "", "<p>മഴ</p>")]));
+    let table = part(&all, "word/fontTable.xml");
+    has(&table, "<w:font w:name=\"Rachana\">");
+    has(&table, "<w:embedRegular r:id=\"rId1\" w:fontKey=\"{");
+    has(
+        &part(&all, "word/_rels/fontTable.xml.rels"),
+        "relationships/font\" Target=\"fonts/font1.odttf\"",
+    );
+    let (_, hidden) = all
+        .iter()
+        .find(|(n, _)| n == "word/fonts/font1.odttf")
+        .unwrap();
+    assert_ne!(hidden.as_slice(), crate::typography::RACHANA);
+    assert!(revealed(hidden.clone(), &table) == crate::typography::RACHANA);
+    has(&part(&all, "word/settings.xml"), "<w:embedTrueTypeFonts/>");
+    let linked = part(&all, "word/_rels/document.xml.rels");
+    has(&linked, "Target=\"settings.xml\"");
+    has(&linked, "Target=\"fontTable.xml\"");
+    let kinds = part(&all, "[Content_Types].xml");
+    has(&kinds, "Extension=\"odttf\"");
+    has(&kinds, "PartName=\"/word/settings.xml\"");
+    has(&kinds, "PartName=\"/word/fontTable.xml\"");
+}
+#[test]
+fn only_a_book_that_needs_it_carries_a_font() {
+    let english = book(vec![section("chapter", "", "<p>rain</p>")]);
+    let malayalam = book(vec![section("chapter", "", "<p>മഴ</p>")]);
+    // Nirmala UI is Windows' own, and is not NeoFlash's to hand out.
+    let other = unpack(&pack(&malayalam, "Georgia", "Nirmala UI", Paper::A4).unwrap());
+    for all in [made(&english), other] {
+        assert!(
+            !all.iter()
+                .any(|(n, _)| n.contains("font") || n.contains("settings"))
+        );
+    }
+}
+
+// Word takes Malayalam from the font for Latin letters unless the run says it is complex script.
+#[test]
+fn indic_words_take_the_indic_font_and_english_keeps_its_own() {
+    let page =
+        one("<p>\u{201c}rain \u{d2e}\u{d34}, \u{d2a}\u{d46}\u{d2f}\u{d4d}\u{d24}\u{d41} now.</p>");
+    let ours = |words: &str| {
+        format!(
+            "<w:r><w:rPr><w:cs/><w:lang w:bidi=\"ml-IN\"/></w:rPr>\
+             <w:t xml:space=\"preserve\">{words}</w:t></w:r>"
+        )
+    };
+    let parts = [
+        text("\u{201c}rain "),
+        ours("\u{d2e}\u{d34}, \u{d2a}\u{d46}\u{d2f}\u{d4d}\u{d24}\u{d41} "),
+        text("now."),
+    ];
+    has(&page, &parts.concat());
+    // A joiner stays with the letters it joins.
+    let joined = "\u{d05}\u{d35}\u{d28}\u{d4d}\u{200d}";
+    has(&one(&format!("<p>{joined}</p>")), &ours(joined));
 }
 
 // For acceptance: makes the Word file of a book in a made-up library.

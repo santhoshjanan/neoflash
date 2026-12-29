@@ -717,6 +717,26 @@ impl Source {
         book
     }
 }
+fn in_block(c: char) -> bool {
+    ('\u{d00}'..='\u{d7f}').contains(&c)
+}
+// Whether there is any Malayalam in it, so that a file of it needs the font.
+pub fn has_malayalam(book: &Manuscript) -> bool {
+    let any = |words: &str| words.chars().any(in_block);
+    let runs = |para: &Para| {
+        para.runs.iter().any(|run| match run {
+            Run::Text { words, .. } | Run::Note(words) => any(words),
+            Run::Line => false,
+        })
+    };
+    let sections = book.sections.iter().any(|section| {
+        any(&section.heading) || any(&section.own) || section.paras.iter().any(runs)
+    });
+    sections
+        || [&book.title, &book.subtitle, &book.author]
+            .into_iter()
+            .any(|w| any(w))
+}
 #[cfg(test)]
 #[path = "manuscript_tests.rs"]
 mod tests;

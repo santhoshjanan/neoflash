@@ -1,7 +1,11 @@
 // A Word file of a book, with NEO's styles. Word sets Malayalam and other Indic scripts
 // with properties of their own, so each of those is said twice.
 use crate::{
-    manuscript::{Align, Manuscript, Para, Run, Section, Set, indic_language, signed, spaced, xml},
+    manuscript::{
+        Align, Manuscript, Para, Run, Section, Set, has_malayalam, indic_language, signed, spaced,
+        xml,
+    },
+    typography::{self, is_indic},
     zip,
 };
 use std::{borrow::Cow, io};
@@ -10,6 +14,8 @@ const PROLOG: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\
 const W: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 const MAIN: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 const RELATIONS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+// Word hides the first 32 bytes of a font it carries with the digits of this key.
+const FONT_KEY: u128 = 0x6E656F66_6C61_7368_8D2F_0D300D1A0D28;
 const INDIC: [&str; 13] = [
     "ml", "hi", "mr", "ne", "sa", "ta", "te", "kn", "bn", "gu", "pa", "or", "si",
 ];
@@ -125,17 +131,43 @@ struct Body {
     out: String,
     notes: Vec<String>,
 }
-fn run(words: &str, mut properties: String) -> String {
-    if let Some(code) = indic_language(words) {
-        properties += &format!("<w:lang w:bidi=\"{}\"/>", tongue(code));
+// Where the words change between an Indic script and any other. Spaces, marks of
+// punctuation and joiners stay with what is before them.
+fn stretches(words: &str) -> Vec<(&str, bool)> {
+    let mut out = Vec::new();
+    let (mut from, mut ours) = (0, None);
+    for (at, c) in words.char_indices() {
+        let now = is_indic(c);
+        if !now && !c.is_alphabetic() {
+            continue;
+        }
+        if let Some(before) = ours.filter(|before| *before != now) {
+            out.push((&words[from..at], before));
+            from = at;
+        }
+        ours = Some(now);
     }
-    if !properties.is_empty() {
-        properties = format!("<w:rPr>{properties}</w:rPr>");
+    out.push((&words[from..], ours == Some(true)));
+    out
+}
+// Word takes Indic letters from the font for Latin ones unless the run is marked as complex
+// script.
+fn run(words: &str, properties: String) -> String {
+    let mut out = String::new();
+    for (words, indic) in stretches(words) {
+        let mut own = properties.clone();
+        if let Some(code) = indic.then(|| indic_language(words)).flatten() {
+            own += &format!("<w:cs/><w:lang w:bidi=\"{}\"/>", tongue(code));
+        }
+        if !own.is_empty() {
+            own = format!("<w:rPr>{own}</w:rPr>");
+        }
+        out += &format!(
+            "<w:r>{own}<w:t xml:space=\"preserve\">{}</w:t></w:r>",
+            xml(words)
+        );
     }
-    format!(
-        "<w:r>{properties}<w:t xml:space=\"preserve\">{}</w:t></w:r>",
-        xml(words)
-    )
+    out
 }
 // The properties that a stretch of words has of its own.
 fn properties(style: &str, caps: Option<bool>, strike: bool, size: u32, under: bool) -> String {
@@ -512,6 +544,35 @@ fn relations(all: &[(&str, &str)]) -> String {
     }
     out + "</Relationships>"
 }
+// Rachana inside the file, so that the Malayalam looks the same where it is not installed.
+fn carried(parts: &mut Vec<(String, Cow<'_, [u8]>)>) {
+    let digits = format!("{FONT_KEY:032X}");
+    let key = format!(
+        "{{{}-{}-{}-{}-{}}}",
+        &digits[..8],
+        &digits[8..12],
+        &digits[12..16],
+        &digits[16..20],
+        &digits[20..]
+    );
+    let mut font = typography::RACHANA.to_vec();
+    // The key's bytes backwards, over and over.
+    let hidden = FONT_KEY.to_le_bytes();
+    for (byte, with) in font.iter_mut().take(32).zip(hidden.iter().cycle()) {
+        *byte ^= with;
+    }
+    let table = format!(
+        "{PROLOG}<w:fonts {W} xmlns:r=\"{RELATIONS}\"><w:font w:name=\"Rachana\">\
+         <w:embedRegular r:id=\"rId1\" w:fontKey=\"{key}\"/></w:font></w:fonts>"
+    );
+    let settings = format!("{PROLOG}<w:settings {W}><w:embedTrueTypeFonts/></w:settings>");
+    let mut add = |name: &str, body: Vec<u8>| parts.push((name.to_owned(), Cow::Owned(body)));
+    add("word/settings.xml", settings.into_bytes());
+    add("word/fontTable.xml", table.into_bytes());
+    let linked = relations(&[("font", "fonts/font1.odttf")]);
+    add("word/_rels/fontTable.xml.rels", linked.into_bytes());
+    add("word/fonts/font1.odttf", font);
+}
 pub fn pack(book: &Manuscript, font: &str, indic: &str, paper: Paper) -> io::Result<Vec<u8>> {
     if book.sections.is_empty() {
         return Err(io::Error::other(
@@ -560,11 +621,22 @@ pub fn pack(book: &Manuscript, font: &str, indic: &str, paper: Paper) -> io::Res
         kinds += &over("footnotes", "footnotes");
         linked.push(("footnotes", "footnotes.xml"));
     }
+    // Only Rachana is NeoFlash's to hand out.
+    let embedded = indic == "Rachana" && has_malayalam(book);
+    let mut odd = "";
+    if embedded {
+        kinds += &over("settings", "settings");
+        kinds += &over("fontTable", "fontTable");
+        linked.push(("settings", "settings.xml"));
+        linked.push(("fontTable", "fontTable.xml"));
+        odd = "<Default Extension=\"odttf\" \
+             ContentType=\"application/vnd.openxmlformats-officedocument.obfuscatedFont\"/>\n";
+    }
     let types = format!(
         "{PROLOG}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n\
          <Default Extension=\"rels\" \
          ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n\
-         <Default Extension=\"xml\" ContentType=\"application/xml\"/>\n{kinds}</Types>"
+         <Default Extension=\"xml\" ContentType=\"application/xml\"/>\n{odd}{kinds}</Types>"
     );
     let text = |name: &str, body: String| (name.to_owned(), Cow::Owned(body.into_bytes()));
     let mut parts: Vec<(String, Cow<'_, [u8]>)> = vec![
@@ -579,6 +651,9 @@ pub fn pack(book: &Manuscript, font: &str, indic: &str, paper: Paper) -> io::Res
     ];
     if noted {
         parts.push(text("word/footnotes.xml", footnotes(&body.notes)));
+    }
+    if embedded {
+        carried(&mut parts);
     }
     zip::pack(&parts)
 }

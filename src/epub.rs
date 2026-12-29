@@ -1,6 +1,8 @@
 // An EPUB 3 file of a book, laid out as NEO lays it out. Its pages are only written.
 use crate::{
-    manuscript::{Align, Manuscript, Para, Run, Section, Set, signed, spaced, xml as safe},
+    manuscript::{
+        Align, Manuscript, Para, Run, Section, Set, has_malayalam, signed, spaced, xml as safe,
+    },
     neo, typography, zip,
 };
 use std::{borrow::Cow, io};
@@ -59,9 +61,6 @@ const MALAYALAM_STYLE: &str = r#"@font-face { font-family: "Rachana"; src: url("
 p[lang="ml"], h1[lang="ml"], h2[lang="ml"] { font-family: "Rachana", serif; }
 "#;
 
-fn in_block(c: char) -> bool {
-    ('\u{d00}'..='\u{d7f}').contains(&c)
-}
 // Whether most of its letters are Malayalam.
 fn malayalam(words: &str) -> bool {
     let letters = words.chars().filter(|c| c.is_alphabetic());
@@ -350,22 +349,6 @@ fn ncx_points(items: &[Item], order: &mut usize) -> String {
         );
     }
     out
-}
-fn has_malayalam(book: &Manuscript) -> bool {
-    let any = |words: &str| words.chars().any(in_block);
-    let runs = |para: &Para| {
-        para.runs.iter().any(|run| match run {
-            Run::Text { words, .. } | Run::Note(words) => any(words),
-            Run::Line => false,
-        })
-    };
-    let sections = book.sections.iter().any(|section| {
-        any(&section.heading) || any(&section.own) || section.paras.iter().any(runs)
-    });
-    sections
-        || [&book.title, &book.subtitle, &book.author]
-            .into_iter()
-            .any(|w| any(w))
 }
 fn item(id: &str, href: &str, kind: &str, more: &str) -> String {
     format!("<item id=\"{id}\" href=\"{href}\" media-type=\"{kind}\"{more}/>")
