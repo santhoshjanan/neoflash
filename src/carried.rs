@@ -46,6 +46,20 @@ impl Carried {
     }
 }
 
+// Puts words on the clipboard and gives the number it has with them.
+#[cfg(windows)]
+fn stamped<Lock>(
+    lock: Option<Lock>,
+    write: impl FnOnce() -> bool,
+    number: impl FnOnce() -> Option<std::num::NonZeroU32>,
+) -> Option<Option<std::num::NonZeroU32>> {
+    let lock = lock?;
+    let written = write();
+    // Windows adds its own formats on closing, so the number is read after it.
+    drop(lock);
+    written.then(number)
+}
+
 #[cfg(windows)]
 fn sequence() -> Option<std::num::NonZeroU32> {
     #[cfg(test)]
@@ -63,12 +77,14 @@ impl crate::App {
     pub fn copy_passage(&mut self, copy: Carried) -> iced::Task<crate::Msg> {
         #[cfg(all(windows, not(test)))]
         {
-            // Capture the sequence while we still hold the clipboard lock.
             let mut copy = copy;
-            if let Ok(_lock) = clipboard_win::Clipboard::new_attempts(10)
-                && clipboard_win::raw::set_string(&copy.words).is_ok()
-            {
-                copy.sequence = sequence();
+            let written = stamped(
+                clipboard_win::Clipboard::new_attempts(10).ok(),
+                || clipboard_win::raw::set_string(&copy.words).is_ok(),
+                sequence,
+            );
+            if let Some(number) = written {
+                copy.sequence = number;
                 self.carried = Some(copy);
                 return iced::Task::none();
             }

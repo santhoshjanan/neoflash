@@ -89,3 +89,23 @@ fn an_imported_note_on_a_notes_page_is_protected_from_cut() {
     assert!(app.refused.is_some());
     assert_eq!(app.sheet().chapter().unwrap().html(), expected);
 }
+
+// Windows adds its own text formats as the clipboard closes, and the number goes up.
+#[cfg(windows)]
+#[test]
+fn a_copy_is_stamped_with_the_number_it_has_once_closed() {
+    use std::{cell::Cell, num::NonZeroU32};
+    struct Lock<'a>(&'a Cell<u32>);
+    impl Drop for Lock<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() + 3);
+        }
+    }
+    let now = Cell::new(113);
+    let number = || NonZeroU32::new(now.get());
+    let found = super::stamped(Some(Lock(&now)), || true, number);
+    assert_eq!(found, Some(NonZeroU32::new(116)));
+    // Nothing is stamped when the clipboard is busy or cannot be written.
+    assert_eq!(super::stamped(None::<Lock>, || true, number), None);
+    assert_eq!(super::stamped(Some(Lock(&now)), || false, number), None);
+}
