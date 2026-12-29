@@ -31,6 +31,12 @@ Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. 
 - One set of shelves for every library, with **Works in Progress** and **Completed**. Mark a book as completed, move it, or drag it; make, rename, reorder and delete shelves. How to use them is under the Bookshelf below.
 - NEO reads the changed library, with each book on one shelf.
 
+## Sticky notes, being built for 0.21.0
+
+- Ctrl+Shift+X leaves a flag at the caret and opens its note in a box under the page. Beside a flag it opens that note. Enter or Escape goes back, and Shift+Enter adds a line.
+- Backspace over a flag removes it with its note, and Ctrl+Z brings both back. A cut flag keeps its note, and pasting puts it back. A copy leaves the flag where it is.
+- Notes are in NEO's `stickies.json` beside the book. They are never counted as words. A list of all notes is still to come.
+
 ## Footnotes in 0.17.0, not released yet
 
 - Ctrl+Shift+N adds a footnote at the caret, or opens the one beside it, in a box under the page. Enter or Escape goes back.
@@ -122,7 +128,7 @@ These follow NEO, and replace the matching lines of 0.10.0 below.
 Import a library, then open a book. Its chapters are listed on the left, and one chapter is on the page at a time. Chapters save by themselves in NEO's format, so NEO can open the copy too.
 
 - Ctrl+B and Ctrl+I make words bold or italic. Undo works while the book is open.
-- Footnotes show as † and flags as ⚑. They are protected, like any paragraph with formatting that NeoFlash does not know. Scripts and damaged chapters are for reading only.
+- Footnotes show as † and flags as ⚑. A chapter with flags cannot be joined or removed yet. A paragraph with formatting that NeoFlash does not know is protected. Scripts and damaged chapters are for reading only.
 - If another program changed the same chapter, both versions are kept. The other one becomes the next chapter, named "(other version)".
 - Copies made with 0.6.0 stay reading only. Import the library again to write in it.
 - F6 and Shift+F6 move between the page, the controls and the chapter list.

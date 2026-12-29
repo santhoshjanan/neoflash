@@ -331,7 +331,7 @@ Windows `./check.ps1` passed 698 tests with 94.56% line coverage. Ubuntu passed 
 - Backspace and Delete at a flag, and any change that takes a flag from the page, drop its note in the same step, with the message. `Msg::Cut` and Move to Darlings leave the note in the list.
 - Removing a flag between two spaces leaves one. A no-break space that NEO put beside it becomes a plain one.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `the_keys_cut_nothing`: Ctrl+Shift+X with a selection.
   - `a_flag_has_the_form_of_neo`, with the space after it.
   - `the_note_is_saved_beside_the_book`, with two lines and Malayalam.
@@ -339,7 +339,17 @@ Windows `./check.ps1` passed 698 tests with 94.56% line coverage. Ubuntu passed 
   - `backspace_on_a_flag_drops_its_note`, `a_cut_flag_keeps_its_note`.
   - `a_note_is_recovered`: stop while typing in the box.
   - `a_list_that_cannot_be_saved_says_so`: the words stay in the box, and Retry works.
-- [ ] Implement. Try it by keys, break three rules on purpose, run the checks, tick, commit.
+- [x] Implement. Try it by keys, break three rules on purpose, run the checks, tick, commit.
+
+**Built on 29 December 2026.** On Windows 837 tests passed, 9 ignored; Ubuntu passed 824. Three rules were broken on purpose (a cut flag dropping its note, spaces not tidied, unsaved words left out of the recovery copy), and a test failed each time. The program is 7,605,760 bytes, 46,592 more than after Task 66.
+
+Tried in the Windows program with made-up books, by keys posted to its window: a flag and two lines, deleted and undone, reopened, Malayalam characters, a read-only list, and restarts after the program was stopped. That found three faults, each repaired with a failing test first: the recovered box closed as the window opened, its caret was at the start, and Retry could not pass the box. Once, after such a restart, the menu bar stayed unpainted until the window was redrawn; it did not happen again. Not tried: a Malayalam keyboard's composition, a real keyboard, 150% scale, a screen reader, macOS.
+
+- Ruling: Ctrl+Shift+X beside a flag, or just past its space, opens that note, as for footnotes.
+- Ruling: only a new flag is a step of the book's undo. Changes to the words of a note are undone in the box.
+- Ruling: a list that cannot be read is left alone. Its flags can still be deleted.
+- Ruling: a box whose words cannot be saved stays open, and other commands wait, except closing the window, Save, Save as and Retry.
+- Left for later: a flag pasted twice, or into another book, has no note of its own until pairing is used.
 
 ### Task 68: The Sticky notes screen, and chapters with flags
 

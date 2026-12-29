@@ -96,6 +96,8 @@ Added in 0.16.0: the labels of Notes are approved in the [plan](superpowers/plan
 
 Added after 0.16.0 with the approved N7 plan: **Footnotes** in Options, **Footnote** in Edit, “Footnote 3” and “Enter to go back” at the box, and the messages in the [plan](superpowers/plans/2026-12-25-neo-footnotes-export.md).
 
+Added with Task 67, from the same plan: **Sticky note** in Edit (Ctrl+Shift+X) and at the box, “What needs doing here?” in an empty box, “Enter to go back”, “Sticky note removed. Ctrl+Z brings it back.” Added while building and not yet approved: “2 sticky notes removed. Ctrl+Z brings them back.”, “A sticky note goes into the story. Click into a line of it first.” and “Leave a sticky note, or open the one beside the caret” in Keyboard shortcuts.
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.
