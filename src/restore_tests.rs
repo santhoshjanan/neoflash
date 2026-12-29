@@ -118,19 +118,30 @@ fn a_chapter_that_left_returns_to_its_place() {
 }
 #[test]
 fn words_left_in_an_unlisted_file_are_set_aside() {
-    let desk = Desk::new();
-    let (mut app, dir) = with_changes(&desk);
-    let old = html(&dir, "c2");
-    put(&dir, "book-salt/chapters/c2.html", "<p>Left behind</p>");
-    restore(&mut app, Some("c2"));
-    assert!(done(&app), "{:?}", app.ask);
-    let files = whole(&dir).1;
-    assert_eq!(files["c2.html"], old);
-    let aside: Vec<_> = files.iter().filter(|(n, _)| n.ends_with(".bak")).collect();
-    assert_eq!(aside.len(), 1);
-    assert!(aside[0].0.starts_with("c2.html.") && aside[0].1 == "<p>Left behind</p>");
-    // No second chapter appears in the book.
-    assert_eq!(order(&dir).len(), 7);
+    for left in [
+        "<p>Left behind</p>",
+        r#"<span class="fn" data-note="മഴ"></span>"#,
+        "!",
+        r#"<span class="ph-mark">⚑</span>"#,
+        r#"<p class="ghost">Plan</p>"#,
+        "",
+    ] {
+        let desk = Desk::new();
+        let (mut app, dir) = with_changes(&desk);
+        let old = html(&dir, "c2");
+        put(&dir, "book-salt/chapters/c2.html", left);
+        restore(&mut app, Some("c2"));
+        assert!(done(&app), "{:?}", app.ask);
+        let files = whole(&dir).1;
+        assert_eq!(files["c2.html"], old);
+        let aside: Vec<_> = files.iter().filter(|(n, _)| n.ends_with(".bak")).collect();
+        assert_eq!(aside.len(), usize::from(!left.is_empty()), "{left}");
+        if !left.is_empty() {
+            assert!(aside[0].0.starts_with("c2.html.") && aside[0].1 == left);
+        }
+        // No second chapter appears in the book.
+        assert_eq!(order(&dir).len(), 7);
+    }
 }
 #[test]
 fn the_whole_book_goes_back() {

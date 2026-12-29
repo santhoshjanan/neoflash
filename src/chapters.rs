@@ -156,9 +156,6 @@ pub fn said(html: &str) -> String {
 pub fn counted(html: &str) -> String {
     Chapter::parse(html).map_or_else(|| shown(html), |chapter| chapter.counted())
 }
-fn has_words(html: &str) -> bool {
-    counted(html).chars().any(char::is_alphanumeric)
-}
 fn writable(path: &Path) -> io::Result<()> {
     if fs::metadata(path).is_ok_and(|data| data.permissions().readonly()) {
         // Short enough to be read in full beside "Not saved".
@@ -534,7 +531,8 @@ impl Book {
                 return Err(io::Error::other("This chapter keeps changing on disk."));
             }
             tries += 1;
-            if has_words(&now)
+            // Even markup with no counted words can be the only copy of a note.
+            if !now.is_empty()
                 && let Some(other) = self.keep_other(id, &now, at)?
             {
                 saved = Saved::KeptBoth { other };
@@ -749,7 +747,7 @@ impl Book {
             }
             Err(error) => return Err(error),
         };
-        if now != html && has_words(&now) {
+        if now != html && !now.is_empty() {
             let aside = format!("{id}.html.{}.bak", random(6));
             let aside = self.dir.join("chapters").join(aside);
             write(&aside, now.as_bytes(), &mut |_| Ok(()))?;

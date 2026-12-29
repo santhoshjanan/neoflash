@@ -43,6 +43,34 @@ fn autosave(app: &mut App) {
 }
 
 #[test]
+fn autosave_preserves_uncounted_external_changes() {
+    for theirs in [
+        r#"<span class="fn" data-note="മഴ"></span>"#,
+        r#"<span class="ph-mark">⚑</span>"#,
+        "...",
+        r#"<p class="ghost">Plan</p>"#,
+        "",
+    ] {
+        let desk = Desk::new();
+        let (mut app, id, dir) = imported(&desk);
+        read(&mut app, id, "book-salt");
+        go(&mut app, "c3");
+        type_in(&mut app, "Mine");
+        let mine = app.editor.chapter().unwrap().html();
+        put(&dir, "book-salt/chapters/c3.html", theirs);
+        autosave(&mut app);
+        assert!(!app.dirty);
+        let app = desk_relaunch(&desk, app);
+        assert_eq!(on_disk(&dir, "c3"), mine);
+        assert_eq!(ids(&app).len(), if theirs.is_empty() { 6 } else { 7 });
+        if !theirs.is_empty() {
+            assert!(ids(&app).iter().any(|id| {
+                fs::read(chapter(&dir, id)).is_ok_and(|bytes| bytes == theirs.as_bytes())
+            }));
+        }
+    }
+}
+#[test]
 fn an_imported_book_can_be_written_and_reopened() {
     let desk = Desk::new();
     let (mut app, id, dir) = imported(&desk);

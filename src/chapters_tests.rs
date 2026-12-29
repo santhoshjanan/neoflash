@@ -168,6 +168,38 @@ fn a_book_that_may_not_be_written_says_why() {
     assert_eq!(text, "One two");
 }
 #[test]
+fn conflicts_preserve_content_without_counted_words() {
+    for theirs in [
+        r#"<span class="fn" data-note="മഴ"></span>"#,
+        r#"<span class="ph-mark" data-sid="s1">⚑</span>"#,
+        "<p>...</p>",
+        r#"<p class="ghost">Plan</p>"#,
+        "",
+    ] {
+        let (_root, copy) = working_copy();
+        let mut book = salt(&copy);
+        book.chapter("c2").unwrap();
+        put(&copy, "book-salt/chapters/c2.html", theirs);
+        let mine = "<p>Mine.</p>";
+        if !theirs.is_empty() {
+            assert!(
+                book.save_with("c2", mine, &mut |_| Err(io::Error::other("full")))
+                    .is_err()
+            );
+            assert_eq!(fs::read(file(&copy, "c2")).unwrap(), theirs.as_bytes());
+        }
+        let saved = book.save("c2", mine).unwrap();
+        let reopened = salt(&copy);
+        assert_eq!(fs::read(file(&copy, "c2")).unwrap(), mine.as_bytes());
+        if let Saved::KeptBoth { other } = saved {
+            assert!(!theirs.is_empty() && reopened.lists(&other));
+            assert_eq!(fs::read(file(&copy, &other)).unwrap(), theirs.as_bytes());
+        } else {
+            assert!(theirs.is_empty(), "{theirs}");
+        }
+    }
+}
+#[test]
 fn a_chapter_changed_elsewhere_keeps_both_versions() {
     let (_root, copy) = working_copy();
     let mut book = salt(&copy);
