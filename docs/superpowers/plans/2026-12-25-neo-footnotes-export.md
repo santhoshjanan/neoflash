@@ -375,7 +375,19 @@ Tried in the Windows program with made-up books, by keys posted to its window: a
   - `joining_takes_the_flags_along`, `removing_and_undoing_pairs_them_again`: compare both files to the byte after undo.
   - `a_restore_with_an_old_flag_loses_nothing`.
   - `an_empty_list_says_so`, `an_unreadable_list_says_so`.
-- [ ] Implement. By keys, with 40 notes in 12 chapters and a window of 780 by 480. Break four rules on purpose, run the checks, tick, commit.
+- [x] Implement. By keys, with 40 notes in 12 chapters and a window of 780 by 480. Break four rules on purpose, run the checks, tick, commit.
+
+**Built** on 2026-12-29. Rulings:
+
+- A flag and its note are matched by the flag's id, not by `chapterId`. A flag without a note is listed with no words.
+- Resolve removes the flag in a chapter that need not be open. When `stickies.json` cannot be written, the flag goes and the note stays under “Not on a page”, with the reason shown, as for Backspace on the page.
+- A flag inside a paragraph that NeoFlash does not know is not read. Its note is listed under its chapter with Go to and no Resolve. Found by a test: it was listed as loose, and Resolve dropped its words while the flag stayed.
+- Undo and redo move notes between chapters and keep the words that they have now.
+- A step that moves no notes no longer needs `stickies.json` to be readable. Before this, a damaged list stopped Move to Darlings.
+- On the list, only steps that change flags and notes alone can be undone.
+- `outline.rs` needed no change: folding goes through the same join.
+
+Tried by keys with 40 made-up notes in 12 chapters at 780 by 480: the list to its last row, Go to, Resolve with undo and redo, a join with undo and redo (files checked), and ⚑ in the chapter list. Removal and restore are covered by tests only. Four rules broken on purpose were each caught. Checks passed on Windows (858 tests) and Ubuntu (845). The release build is 7,657,472 bytes, 51,712 more than Task 67's. One Windows test that makes a folder junction failed once in two of the runs and passed when run again; it is not part of this task.
 
 ### Task 69: Accept and record 0.21.0
 

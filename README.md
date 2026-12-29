@@ -35,7 +35,9 @@ Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. 
 
 - Ctrl+Shift+X leaves a flag at the caret and opens its note in a box under the page. Beside a flag it opens that note. Enter or Escape goes back, and Shift+Enter adds a line.
 - Backspace over a flag removes it with its note, and Ctrl+Z brings both back. A cut flag keeps its note, and pasting puts it back. A copy leaves the flag where it is.
-- Notes are in NEO's `stickies.json` beside the book. They are never counted as words. A list of all notes is still to come.
+- Notes are in NEO's `stickies.json` beside the book. They are never counted as words.
+- View, then **Sticky notes**, lists them in the order of the book, each with its chapter and the words around its flag. Enter goes to the flag, Delete resolves the note, Ctrl+Z brings it back and Escape returns to the page. A note whose flag is on no page is under “Not on a page”.
+- The chapter list shows ⚑ after a chapter with a flag. Such a chapter can be joined, folded or removed like any other.
 
 ## Footnotes in 0.17.0, not released yet
 
@@ -117,7 +119,7 @@ These follow NEO, and replace the matching lines of 0.10.0 below.
 ## Arranging chapters in 0.8.0
 
 - Press Enter once for a paragraph, twice for a section break and three times for a new chapter. Holding Enter only makes paragraphs.
-- Backspace at the very start of a chapter joins it to the one above. A chapter with a title, Outline lines or flags is not joined, and the status line says why. From 0.16.0 its notes go along.
+- Backspace at the very start of a chapter joins it to the one above. A chapter with a title or Outline lines is not joined, and the status line says why. From 0.16.0 its notes go along.
 - Choose the faint **+** between two chapters to add a chapter, part, prologue or other page there.
 - Drag a chapter to move it, or focus it with F6 and press Alt+Up or Alt+Down. Backspace or Delete there removes an entry that is empty. From 0.15.0 it also removes one with writing, after a question.
 - Type a chapter's title above the page.
@@ -128,7 +130,7 @@ These follow NEO, and replace the matching lines of 0.10.0 below.
 Import a library, then open a book. Its chapters are listed on the left, and one chapter is on the page at a time. Chapters save by themselves in NEO's format, so NEO can open the copy too.
 
 - Ctrl+B and Ctrl+I make words bold or italic. Undo works while the book is open.
-- Footnotes show as † and flags as ⚑. A chapter with flags cannot be joined or removed yet. A paragraph with formatting that NeoFlash does not know is protected. Scripts and damaged chapters are for reading only.
+- Footnotes show as † and flags as ⚑. A paragraph with formatting that NeoFlash does not know is protected. Scripts and damaged chapters are for reading only.
 - If another program changed the same chapter, both versions are kept. The other one becomes the next chapter, named "(other version)".
 - Copies made with 0.6.0 stay reading only. Import the library again to write in it.
 - F6 and Shift+F6 move between the page, the controls and the chapter list.
@@ -176,7 +178,7 @@ Ctrl+N starts a book, Ctrl+O opens UTF-8 .txt, Ctrl+S saves, Ctrl+Shift+S saves 
 
 ## Check the build
 
-Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, removal, editor, history, neo, notes, notes_page, notes_view, import, markup, passage, chapters, chart, clock, aside, darlings, darlings_page, footnote, goals, menu, options, outline, own, progress, restore, session, setup, sidecar, snapshots, sprint, stickies, theme, today, versions and carry code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
+Run `./check.ps1` in Windows PowerShell 7 with Rust, rustfmt, Clippy and LLVM tools installed (`rustup component add rustfmt clippy llvm-tools-preview`). It checks formatting and lint, runs the release tests with LLVM instrumentation and writes [coverage](target/coverage/index.html). It enforces 85% overall line coverage and 95% each for document, library, recovery, removal, editor, history, neo, notes, notes_page, notes_view, import, markup, passage, chapters, chart, clock, aside, darlings, darlings_page, footnote, goals, menu, options, outline, own, progress, restore, session, setup, sidecar, snapshots, sprint, stickies, stickies_page, theme, today, versions and carry code. Test files ending in _tests.rs and third-party dependencies are excluded. For tests alone run `cargo test --release --locked`.
 
 The prototype uses bounded whole-text undo snapshots and recounts words after edits. A book of 95,000 words with one 20,000-word chapter was [measured](docs/design/review.md#n3-part-1-native-results--24-december-2026). A single text file of that length was not.
 
