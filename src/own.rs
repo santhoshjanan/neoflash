@@ -164,8 +164,6 @@ fn clear_art(dir: &Path, keep: Option<&str>) {
 }
 // Copies the writer's picture into the book as NEO does. The older ones go
 // only once the list names the new one.
-// Nothing chooses a picture until Task 86.
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn set_art(library: &Path, folder: &str, source: &Path, millis: u128) -> io::Result<()> {
     let (dir, old, mut meta) = open_list(library, folder)?;
     let kind = pictures::check(source).map_err(|why| io::Error::other(why.to_string()))?;
@@ -187,13 +185,11 @@ pub fn set_art(library: &Path, folder: &str, source: &Path, millis: u128) -> io:
     Ok(())
 }
 // Hides the picture or shows it again. The file stays.
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn show_art(library: &Path, folder: &str, shown: bool) -> io::Result<()> {
     let mode = if shown { "image" } else { "abstract" };
     change_meta(library, folder, |meta| meta["coverMode"] = mode.into())
 }
 // Deletes the copy in the book, once the list no longer names it.
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn remove_art(library: &Path, folder: &str) -> io::Result<()> {
     change_meta(library, folder, |meta| meta["coverImage"] = Value::Null)?;
     clear_art(&library.join(folder), None);

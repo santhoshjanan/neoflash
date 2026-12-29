@@ -59,8 +59,6 @@ fn open(path: &Path) -> Result<(impl ImageDecoder, &'static str), Refused> {
 }
 
 // Asked before a chosen file is taken. It gives the ending of its type.
-// Nothing chooses one until Task 86.
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn check(path: &Path) -> Result<&'static str, Refused> {
     open(path).map(|(_, kind)| kind)
 }

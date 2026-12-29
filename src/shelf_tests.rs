@@ -1067,7 +1067,7 @@ fn a_book_is_marked_completed_by_the_keys_and_nothing_inside_it_changes() {
     shift_f10(&mut app);
     assert_eq!(
         labels(&app),
-        ["Mark as completed", "Move to…", "New cover", "Cancel"]
+        ["Mark as completed", "Move to…", "Cover…", "Cancel"]
     );
     let _ = app.view();
     press(&mut app, Named::Enter);
@@ -1666,6 +1666,7 @@ fn seed_of(app: &App, id: BookId, folder: &str) -> String {
 fn new_cover(app: &mut App, folder: &str) {
     focus_folder(app, folder);
     shift_f10(app);
+    choose(app, "Cover…");
     choose(app, "New cover");
 }
 #[test]
@@ -1675,7 +1676,7 @@ fn new_cover_is_offered_where_it_can_be_kept() {
     focus_folder(&mut app, "book-sea");
     shift_f10(&mut app);
     let all = labels(&app);
-    assert_eq!(all[all.len() - 2..], ["New cover", "Cancel"]);
+    assert_eq!(all[all.len() - 2..], ["Cover…", "Cancel"]);
     press(&mut app, Named::Escape);
     // A library for reading only.
     fs::remove_file(dir.join("neoflash-copy.txt")).unwrap();
@@ -1815,4 +1816,153 @@ fn covers_are_made_by_several_workers() {
         };
         assert_eq!(pixels.len(), length, "{key:?}");
     }
+}
+// The labels of a book's Cover… list.
+fn cover_list(app: &mut App, folder: &str) -> Vec<String> {
+    focus_folder(app, folder);
+    shift_f10(app);
+    choose(app, "Cover…");
+    labels(app)
+}
+fn photo(desk: &Desk, name: &str) -> PathBuf {
+    let file = desk.root.path().join(name);
+    ::image::RgbImage::from_pixel(30, 40, ::image::Rgb([0, 0, 200]))
+        .save(&file)
+        .unwrap();
+    file
+}
+fn meta_of(dir: &Path, folder: &str) -> serde_json::Value {
+    serde_json::from_slice(&fs::read(dir.join(folder).join("book.json")).unwrap()).unwrap()
+}
+#[test]
+fn a_book_offers_its_cover_choices() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let none = cover_list(&mut app, "book-sea");
+    assert_eq!(none, ["Set cover art…", "New cover", "Cancel"]);
+    press(&mut app, Named::Escape);
+    assert!(app.ask.is_none());
+    cover_list(&mut app, "book-sea");
+    let source = photo(&desk, "a.png");
+    app.choose_art(|| Some(source.clone()));
+    let shown = cover_list(&mut app, "book-sea");
+    assert_eq!(
+        shown,
+        [
+            "Replace cover art…",
+            "New cover",
+            "Remove cover art",
+            "Cancel"
+        ]
+    );
+    choose(&mut app, "New cover");
+    let hidden = cover_list(&mut app, "book-sea");
+    assert_eq!(
+        hidden,
+        [
+            "Replace cover art…",
+            "New cover",
+            "Show your cover art",
+            "Remove cover art",
+            "Cancel"
+        ]
+    );
+    press(&mut app, Named::Escape);
+    // A library for reading only offers no change.
+    fs::remove_file(dir.join("neoflash-copy.txt")).unwrap();
+    focus_folder(&mut app, "book-sea");
+    shift_f10(&mut app);
+    assert_eq!(labels(&app), ["Close"]);
+}
+#[test]
+fn choosing_a_picture_shows_it_after_restart() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let source = photo(&desk, "a.jpg");
+    cover_list(&mut app, "book-sea");
+    app.choose_art(|| Some(source.clone()));
+    assert!(app.ask.is_none() && app.screen == Screen::Shelf);
+    assert!(matches!(&app.controls()[app.focus.unwrap()].1,
+        Msg::OpenCopied(_, folder) if folder == "book-sea"));
+    let name = meta_of(&dir, "book-sea")["coverImage"].clone();
+    let name = name.as_str().unwrap().to_owned();
+    assert!(
+        name.starts_with("cover-") && name.ends_with(".jpg"),
+        "{name}"
+    );
+    drop(app);
+    let mut app = desk.launch();
+    app.enter_shelf();
+    let keys = asked(&mut app);
+    let file = dir.join("book-sea").join(&name);
+    assert!(keys.contains(&format!("\0{}", file.display())), "{keys:?}");
+}
+#[test]
+fn a_cancelled_or_refused_choice_changes_nothing() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let list = dir.join("book-sea/book.json");
+    let before = text_of(&list);
+    cover_list(&mut app, "book-sea");
+    app.choose_art(|| None);
+    assert!(labels(&app).contains(&"Set cover art…".into()));
+    let words = desk.file("words.png", "words");
+    app.choose_art(|| Some(words.clone()));
+    let failed = match &app.ask {
+        Some(Ask::Actions { failed, .. }) => failed.clone().unwrap(),
+        _ => panic!("no message"),
+    };
+    assert_eq!(
+        failed,
+        "Cover not changed. The file is not a PNG, JPEG or WebP picture."
+    );
+    assert_eq!(text_of(&list), before);
+}
+#[test]
+fn new_cover_hides_and_show_brings_back() {
+    let desk = Desk::new();
+    let (mut app, id, dir) = imported(&desk);
+    let source = photo(&desk, "a.png");
+    cover_list(&mut app, "book-sea");
+    app.choose_art(|| Some(source.clone()));
+    let name = meta_of(&dir, "book-sea")["coverImage"].clone();
+    cover_list(&mut app, "book-sea");
+    choose(&mut app, "New cover");
+    let meta = meta_of(&dir, "book-sea");
+    assert_eq!(meta["coverMode"], "abstract");
+    assert_eq!(meta["coverImage"], name);
+    assert_eq!(meta["neoflashCover"], "book-sea:1");
+    let item = Item::Book(id, "book-sea".into());
+    assert_eq!(app.art_key(&item).unwrap(), "book-sea:1");
+    cover_list(&mut app, "book-sea");
+    choose(&mut app, "Show your cover art");
+    assert_eq!(meta_of(&dir, "book-sea")["coverMode"], "image");
+    assert!(app.art_key(&item).unwrap().starts_with('\0'));
+}
+#[test]
+fn removing_asks_first() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let source = photo(&desk, "a.png");
+    cover_list(&mut app, "book-sea");
+    app.choose_art(|| Some(source.clone()));
+    let name = meta_of(&dir, "book-sea")["coverImage"].clone();
+    let file = dir.join("book-sea").join(name.as_str().unwrap());
+    cover_list(&mut app, "book-sea");
+    choose(&mut app, "Remove cover art");
+    assert_eq!(labels(&app), ["Cancel", "Remove cover art"]);
+    assert_eq!(focused(&app), "Cancel");
+    assert!(crate::studio::tests::drawn(&app).contains(
+        &"Deletes the image from the book folder. Your own file is not touched.".to_string()
+    ));
+    press(&mut app, Named::Enter);
+    assert!(app.ask.is_none() && file.exists());
+    cover_list(&mut app, "book-sea");
+    choose(&mut app, "Remove cover art");
+    choose(&mut app, "Remove cover art");
+    assert!(app.ask.is_none() && !file.exists() && source.exists());
+    assert_eq!(
+        meta_of(&dir, "book-sea")["coverImage"],
+        serde_json::Value::Null
+    );
 }

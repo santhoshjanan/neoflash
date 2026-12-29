@@ -173,6 +173,12 @@ enum Msg {
     ShelfPoint(shelf::Dragged, bool),
     ShelfOver(usize, bool),
     MoveList,
+    // A book's Cover… list and what it offers.
+    CoverList,
+    SetArt,
+    ShowArt,
+    RemoveArt,
+    RemoveArtSure,
     MoveTo(String),
     OpenChapter(String),
     BookEdge(bool),
@@ -1261,6 +1267,11 @@ impl App {
             Msg::Drag(at) if self.shelf_held.is_some() => self.pull(at),
             Msg::Drop if self.shelf_held.is_some() => self.let_go(),
             Msg::MoveList => self.list_moves(),
+            Msg::CoverList => self.list_covers(),
+            Msg::SetArt => self.choose_art(Self::pick_picture),
+            Msg::ShowArt => self.show_art(),
+            Msg::RemoveArt => self.ask_remove_art(),
+            Msg::RemoveArtSure => self.remove_art(),
             Msg::MoveTo(ref shelf) => self.move_to(shelf),
             Msg::ShelfName(ref name) => self.open_shelf_actions(name),
             Msg::NewShelf => self.ask_new_shelf(),
@@ -1381,6 +1392,10 @@ impl App {
         } else {
             dialog.set_file_name("Untitled.txt").save_file()
         }
+    }
+    fn pick_picture() -> Option<PathBuf> {
+        let kinds = ["png", "jpg", "jpeg", "webp"];
+        dialog::files().add_filter("Images", &kinds).pick_file()
     }
     fn pick_folder() -> Option<PathBuf> {
         dialog::files().pick_folder()

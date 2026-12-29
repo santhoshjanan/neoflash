@@ -78,7 +78,7 @@ impl App {
             Dragged::Book(item) => {
                 self.ask = Some(Ask::Actions {
                     item,
-                    moving: true,
+                    list: Choices::Moves,
                     failed: None,
                 });
                 self.move_to(&target.name);

@@ -46,6 +46,14 @@ pub enum Screen {
     Notes,
 }
 // A question that waits in front of the current screen.
+// The list that a book's actions show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choices {
+    Book,
+    // The shelves to move to.
+    Moves,
+    Cover,
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ask {
     Leave,
@@ -65,9 +73,12 @@ pub enum Ask {
     // What to do with a book, or why nothing can be done.
     Actions {
         item: Item,
-        // Whether the shelves to move to are listed.
-        moving: bool,
+        list: Choices,
         failed: Option<String>,
+    },
+    // Asked before the book's copy of a picture is deleted.
+    RemoveArt {
+        item: Item,
     },
     // The name of a new shelf, or a new name for one.
     ShelfName {
@@ -329,7 +340,7 @@ impl App {
         let mut all = self.combined().into_iter();
         all.find(|shelf| shelf.items.contains(item))
     }
-    fn cannot_move(&self, item: &Item) -> Option<String> {
+    pub fn cannot_move(&self, item: &Item) -> Option<String> {
         if self.shelf_holding(item).is_some_and(|shelf| shelf.bound) {
             return Some(
                 "NEO made one book of this shelf, so its books stay where they are.".into(),
@@ -359,14 +370,20 @@ impl App {
         let failed = self.cannot_move(&item);
         self.ask = Some(Ask::Actions {
             item,
-            moving: false,
+            list: Choices::Book,
             failed,
         });
         self.focus = Some(0);
     }
+    pub fn list_covers(&mut self) {
+        if let Some(Ask::Actions { list, .. }) = &mut self.ask {
+            *list = Choices::Cover;
+            self.focus = Some(0);
+        }
+    }
     pub fn list_moves(&mut self) {
-        if let Some(Ask::Actions { moving, .. }) = &mut self.ask {
-            *moving = true;
+        if let Some(Ask::Actions { list, .. }) = &mut self.ask {
+            *list = Choices::Moves;
             self.focus = Some(0);
         }
     }
@@ -379,7 +396,7 @@ impl App {
         if let Err(why) = self.write_move(&item, shelf) {
             self.ask = Some(Ask::Actions {
                 item,
-                moving: false,
+                list: Choices::Book,
                 failed: Some(format!("Not moved. {why}")),
             });
             self.focus = Some(0);
@@ -418,7 +435,7 @@ impl App {
             Item::Gone(_) => Err("The library was not found.".into()),
         }
     }
-    fn focus_item(&mut self, item: &Item) {
+    pub fn focus_item(&mut self, item: &Item) {
         let wanted = item.clone();
         let found = self.controls().iter().position(|(_, msg)| {
             matches!((msg, &wanted), (Msg::OpenBook(a), Item::File(b)) if a == b)
@@ -426,7 +443,7 @@ impl App {
         });
         self.focus = found.or(self.focus);
     }
-    fn action_choices(&self, item: &Item, moving: bool, failed: bool) -> Vec<(String, Msg)> {
+    fn action_choices(&self, item: &Item, list: Choices, failed: bool) -> Vec<(String, Msg)> {
         let own = |label: &str, msg| (label.to_owned(), msg);
         if failed {
             return vec![own("Close", Msg::Stay)];
@@ -434,28 +451,34 @@ impl App {
         let now = self.shelf_holding(item).map(|shelf| shelf.name);
         let now = now.unwrap_or_default();
         let mut all = Vec::new();
-        if moving {
-            let shelves = self.combined().into_iter();
-            for shelf in shelves.filter(|shelf| !shelf.bound && shelf.name != now) {
-                all.push((shelf.name.clone(), Msg::MoveTo(shelf.name)));
+        match list {
+            Choices::Moves => {
+                let shelves = self.combined().into_iter();
+                for shelf in shelves.filter(|shelf| !shelf.bound && shelf.name != now) {
+                    all.push((shelf.name.clone(), Msg::MoveTo(shelf.name)));
+                }
+                all.push(own("New shelf", Msg::NewShelf));
             }
-        } else {
-            all.push(if now == shelves::DONE {
-                own(
-                    "Return to Works in Progress",
-                    Msg::MoveTo(shelves::PROGRESS.into()),
-                )
-            } else {
-                own("Mark as completed", Msg::MoveTo(shelves::DONE.into()))
-            });
-            all.push(own("Move to…", Msg::MoveList));
-            // Only where there is a picture to change.
-            if self.seed(item).is_some() {
-                all.push(own("New cover", Msg::NewCover));
+            Choices::Cover => all = self.cover_choices(item),
+            Choices::Book => {
+                all.push(if now == shelves::DONE {
+                    own(
+                        "Return to Works in Progress",
+                        Msg::MoveTo(shelves::PROGRESS.into()),
+                    )
+                } else {
+                    own("Mark as completed", Msg::MoveTo(shelves::DONE.into()))
+                });
+                all.push(own("Move to…", Msg::MoveList));
+                // Only where there is a picture to change. A text file has
+                // one choice, so it needs no list of its own.
+                if self.seed(item).is_some() {
+                    all.push(match item {
+                        Item::Book(..) => own("Cover…", Msg::CoverList),
+                        _ => own("New cover", Msg::NewCover),
+                    });
+                }
             }
-        }
-        if moving {
-            all.push(own("New shelf", Msg::NewShelf));
         }
         all.push(own("Cancel", Msg::Stay));
         all
@@ -629,7 +652,7 @@ impl App {
             Some(item) => {
                 self.ask = Some(Ask::Actions {
                     item,
-                    moving: true,
+                    list: Choices::Moves,
                     failed: None,
                 });
                 self.move_to(&name);
@@ -770,7 +793,7 @@ impl App {
             if !page {
                 self.focus_entry(&id);
             }
-        } else if let Some(Ask::Actions { item, .. }) = asked {
+        } else if let Some(Ask::Actions { item, .. } | Ask::RemoveArt { item }) = asked {
             self.enter_shelf();
             self.focus_item(&item);
         } else if let Some(
@@ -1098,11 +1121,13 @@ impl App {
             ) => {
                 vec![own("Close", Msg::Stay)]
             }
-            Some(Ask::Actions {
-                item,
-                moving,
-                failed,
-            }) => self.action_choices(item, *moving, failed.is_some()),
+            Some(Ask::Actions { item, list, failed }) => {
+                self.action_choices(item, *list, failed.is_some())
+            }
+            Some(Ask::RemoveArt { .. }) => vec![
+                own("Cancel", Msg::Stay),
+                own("Remove cover art", Msg::RemoveArtSure),
+            ],
             Some(Ask::ShelfName { from, .. }) => self.name_choices(from.as_deref()),
             Some(Ask::ShelfActions { name, failed }) => self.shelf_choices(name, failed.is_some()),
             Some(Ask::DeleteShelf { .. }) => vec![
@@ -2054,7 +2079,7 @@ impl App {
             Some(Ask::Outline { .. }) => ("Outline", self.outline_view(look.text, look.ring)),
             Some(Ask::Actions {
                 item,
-                moving,
+                list,
                 failed,
             }) => {
                 let (name, _) = self.on_shelf(item);
@@ -2062,7 +2087,7 @@ impl App {
                 let lines = match failed {
                     Some(why) => vec![line(why.clone()).color(ALERT).into()],
                     // The shelves stand in a column, which scrolls when it is long.
-                    None if *moving => {
+                    None if *list == Choices::Moves => {
                         let all = self.choices();
                         let shelves = all.len() - 1;
                         let all = all.into_iter().take(shelves).enumerate();
@@ -2076,6 +2101,16 @@ impl App {
                 title_of_item = name;
                 (&title_of_item[..], lines)
             }
+            Some(Ask::RemoveArt { .. }) => (
+                "Remove cover art?",
+                vec![
+                    line(
+                        "Deletes the image from the book folder. Your own file is not touched."
+                            .into(),
+                    )
+                    .into(),
+                ],
+            ),
             Some(Ask::ShelfName {
                 from,
                 typed,
@@ -2185,7 +2220,7 @@ impl App {
             Some(Ask::Options { .. }) => options::Part::Footnotes as usize + 1,
             // Only Cancel. The shelves are in the lines above.
             Some(Ask::Actions {
-                moving: true,
+                list: Choices::Moves,
                 failed: None,
                 ..
             }) => choices.len() - 1,

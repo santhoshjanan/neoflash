@@ -6,6 +6,7 @@ use iced::widget::image::Handle;
 use std::{
     sync::{Arc, Mutex},
     thread,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 // The size of a picture inside its tile, before the screen's scale.
@@ -73,10 +74,81 @@ impl App {
             return;
         };
         let item = item.clone();
-        if let Err(why) = self.write_cover(&item) {
+        let done = self.write_cover(&item);
+        self.cover_changed(item, done);
+    }
+    // What can be done with a book's cover.
+    pub fn cover_choices(&self, item: &Item) -> Vec<(String, Msg)> {
+        let Item::Book(id, folder) = item else {
+            return Vec::new();
+        };
+        let book = self.entry(*id, folder);
+        let hidden = book.is_some_and(|book| book.hidden);
+        let has = hidden || book.is_some_and(|book| book.picture.is_some());
+        let set = if has {
+            "Replace cover art…"
+        } else {
+            "Set cover art…"
+        };
+        let mut all = vec![(set, Msg::SetArt), ("New cover", Msg::NewCover)];
+        if hidden {
+            all.push(("Show your cover art", Msg::ShowArt));
+        }
+        if has {
+            all.push(("Remove cover art", Msg::RemoveArt));
+        }
+        all.into_iter()
+            .map(|(label, msg)| (label.to_owned(), msg))
+            .collect()
+    }
+    // The writer picks a picture for the book in the question.
+    pub fn choose_art(&mut self, choose: impl FnOnce() -> Option<PathBuf>) {
+        if !matches!(self.ask, Some(Ask::Actions { .. })) {
+            return;
+        }
+        let Some(source) = choose() else {
+            return;
+        };
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let millis = now.map_or(0, |now| now.as_millis());
+        self.change_art(|dir, folder| crate::own::set_art(dir, folder, &source, millis));
+    }
+    pub fn show_art(&mut self) {
+        self.change_art(|dir, folder| crate::own::show_art(dir, folder, true));
+    }
+    pub fn ask_remove_art(&mut self) {
+        if let Some(Ask::Actions { item, .. }) = &self.ask {
+            let item = item.clone();
+            self.ask = Some(Ask::RemoveArt { item });
+            self.focus = Some(0);
+        }
+    }
+    pub fn remove_art(&mut self) {
+        if matches!(self.ask, Some(Ask::RemoveArt { .. })) {
+            self.change_art(crate::own::remove_art);
+        }
+    }
+    fn change_art(&mut self, change: impl FnOnce(&Path, &str) -> std::io::Result<()>) {
+        let Some(Ask::Actions { item, .. } | Ask::RemoveArt { item }) = &self.ask else {
+            return;
+        };
+        let item = item.clone();
+        let done = match (self.cannot_move(&item), &item) {
+            (Some(why), _) => Err(why),
+            (None, Item::Book(id, folder)) => match self.library.path(*id) {
+                Some(dir) => change(dir, folder).map_err(|error| error.to_string()),
+                None => Err("The library is no longer on the Bookshelf.".into()),
+            },
+            (None, _) => Err("The book was not found.".into()),
+        };
+        self.cover_changed(item, done);
+    }
+    // Back on the book, or told why its cover is as it was.
+    fn cover_changed(&mut self, item: Item, done: Result<(), String>) {
+        if let Err(why) = done {
             self.ask = Some(Ask::Actions {
                 item,
-                moving: false,
+                list: Choices::Book,
                 failed: Some(format!("Cover not changed. {why}")),
             });
             self.focus = Some(0);
@@ -103,7 +175,11 @@ impl App {
             }
             Item::Book(id, folder) => {
                 let dir = self.library.path(*id).ok_or_else(gone)?;
-                crate::own::set_cover(dir, folder, &seed).map_err(said)
+                crate::own::set_cover(dir, folder, &seed).map_err(said)?;
+                if self.entry(*id, folder).is_some_and(|b| b.picture.is_some()) {
+                    crate::own::show_art(dir, folder, false).map_err(said)?;
+                }
+                Ok(())
             }
             Item::Gone(_) => Err(gone()),
         }
