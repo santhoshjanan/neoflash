@@ -1,17 +1,26 @@
-// The box at the foot of the window where a footnote is written, and what becomes of the
-// words of one that leaves the page.
+// The box at the foot of the window where a footnote or a sticky note is written, and
+// what becomes of one that leaves the page.
 // Rules follow reference/neo at d01b351, app/footnotes.js (MIT, Hugh Howey).
 use super::*;
 use darlings::{Darling, Edit as Move};
 use history::{Caret, Step};
-use markup::{Chapter, DAGGER, Mark, Place};
+use markup::{Chapter, DAGGER, FLAG, Mark, Place};
+use stickies::Sticky;
 use text_editor::{Action, Cursor, Edit, Position};
 
 // The name of its field.
 pub const BOX: &str = "jot";
 // The size of its words, whatever the size of the story's.
 const SIZE: u16 = 17;
+// The box with these words, and the caret after them.
+fn written(words: &str) -> Editor {
+    let last = words.split('\n').count() - 1;
+    let end = words.len() - words.rfind('\n').map_or(0, |at| at + 1);
+    studio::at(Editor::new(words), last, end)
+}
+
 const WHERE: &str = "A footnote goes into the story. Click into a line of it first.";
+const UNFLAGGED: &str = "A sticky note goes into the story. Click into a line of it first.";
 
 pub struct Jotter {
     // Just before its mark in the chapter.
@@ -23,6 +32,14 @@ pub struct Jotter {
     before: Chapter,
     from: Cursor,
     new: bool,
+    // None for a footnote, whose words are in the chapter.
+    flag: Option<Flag>,
+}
+// A sticky note's words are in the list beside the book.
+struct Flag {
+    sticky: Sticky,
+    // What the list holds now. None until a new one is in it.
+    kept: Option<String>,
 }
 
 // A footnote is one line. Every line break and tab in it is a space.
@@ -76,6 +93,163 @@ impl App {
         self.open_jotter(b, "", before, true);
         Task::batch([self.changed(), self.settle()])
     }
+    // Leaves a flag at the caret, or at the end of the selection. Beside one it opens
+    // that note.
+    pub fn sticky(&mut self) -> Task<Msg> {
+        let page = self.editor.chapter().filter(|_| self.writing());
+        let Some(before) = page.filter(|_| self.book.is_some()).cloned() else {
+            return self.settle();
+        };
+        let (a, b) = self.editor.selected();
+        // Just past a flag, or past the space after it, as the box leaves the caret.
+        let spaced = || {
+            let text = before.text();
+            let line = text.split('\n').nth(b.0)?;
+            line.get(..b.1)?
+                .ends_with(' ')
+                .then(|| before.mark_at((b.0, b.1 - 1)))?
+        };
+        let beside = match before.mark_at(b) {
+            Some((at, Mark::Flag(id))) => Some((at, id)),
+            _ => match spaced() {
+                Some((at, Mark::Flag(id))) => Some((at, id)),
+                _ => None,
+            },
+        };
+        self.refused = None;
+        if a == b
+            && let Some((at, id)) = beside
+        {
+            self.open_flag(at, &id, before, false);
+            return self.settle();
+        }
+        let now = u128::try_from((self.moment)()).unwrap_or_default();
+        let id = chapters::id("s", now, 3);
+        let added = before
+            .add_mark(b, &Mark::Flag(id.clone()))
+            .and_then(|(mut next, past)| {
+                let (_, past) = next.replace(past, past, " ")?;
+                Ok((next, past))
+            });
+        let Ok((next, past)) = added else {
+            self.say(UNFLAGGED.into());
+            return self.settle();
+        };
+        let from = self.editor.cursor();
+        self.editor.become_chapter(next, caret(past));
+        self.open_flag(b, &id, before, true);
+        if let Some(jotter) = &mut self.jotter {
+            jotter.from = from;
+        }
+        Task::batch([self.changed(), self.settle()])
+    }
+    pub fn book_dir(&self) -> Option<PathBuf> {
+        let open = self.book.as_ref()?;
+        Some(open.dir.join(&open.folder))
+    }
+    // The box for the flag at this place, with the words that the list holds for it.
+    fn open_flag(&mut self, at: Place, id: &str, before: Chapter, new: bool) {
+        let chapter = self.on_page().unwrap_or_default().to_owned();
+        let known = match self.book_dir().map(|dir| stickies::list(&dir)) {
+            Some(Ok(all)) => all.into_iter().find(|sticky| sticky.id() == id),
+            // A new one is kept in the box until the list can be written.
+            _ if new => None,
+            Some(Err(error)) => return self.say(error.to_string()),
+            None => None,
+        };
+        // A note that the list does not hold is written when the box closes.
+        let kept = known.as_ref().map(|sticky| sticky.text().to_owned());
+        let sticky = known.unwrap_or_else(|| Sticky::new(id, &chapter));
+        let words = sticky.text().to_owned();
+        self.open_jotter(at, "", before, new);
+        if let Some(jotter) = &mut self.jotter {
+            jotter.page = written(&words);
+            jotter.flag = Some(Flag { sticky, kept });
+        }
+    }
+    // Opens the box again with words that were recovered.
+    pub fn reopen_flag(&mut self, id: &str, words: &str) {
+        let Some(before) = self.editor.chapter().cloned() else {
+            return;
+        };
+        let flag = |(_, mark): &(Place, Mark)| *mark == Mark::Flag(id.into());
+        let Some((at, _)) = before.marks().into_iter().find(flag) else {
+            return;
+        };
+        self.open_flag(at, id, before.clone(), false);
+        if self.jotter.is_none() {
+            self.open_flag(at, id, before, true);
+        }
+        if let Some(jotter) = &mut self.jotter {
+            jotter.page = written(words);
+        }
+    }
+    // The id and words of a note that the list does not hold yet.
+    pub fn unsaved_note(&self) -> Option<(String, String)> {
+        let jotter = self.jotter.as_ref()?;
+        let flag = jotter.flag.as_ref()?;
+        let words = jotter.page.text();
+        (flag.kept.as_ref() != Some(&words)).then(|| (flag.sticky.id().into(), words))
+    }
+    // Writes it into the list. The chapter with its flag is saved first.
+    pub fn save_note(&mut self) -> Result<(), String> {
+        if self.unsaved_note().is_none() {
+            return Ok(());
+        }
+        let Some(open) = &self.book else {
+            return Err("The book cannot be reached.".into());
+        };
+        let (dir, ready) = (open.dir.join(&open.folder), open.book.ready());
+        let Some(jotter) = &mut self.jotter else {
+            return Ok(());
+        };
+        let words = jotter.page.text();
+        let Some(flag) = &mut jotter.flag else {
+            return Ok(());
+        };
+        let sticky = flag.sticky.clone().with_text(&words);
+        let edit = stickies::Edit::Put {
+            at: usize::MAX,
+            sticky: sticky.clone(),
+        };
+        ready
+            .and_then(|()| stickies::change(&dir, &[edit], &mut |_| Ok(())))
+            .map_err(|error| error.to_string())?;
+        (flag.sticky, flag.kept) = (sticky, Some(words));
+        Ok(())
+    }
+    pub fn write_stickies(&mut self, edits: &[stickies::Edit]) {
+        let Some(dir) = self.book_dir().filter(|_| !edits.is_empty()) else {
+            return;
+        };
+        if let Err(error) = stickies::change(&dir, edits, &mut |_| Ok(())) {
+            self.refused = Some(error.to_string());
+        }
+    }
+    // Flags that an edit took off the page take their notes along, in the same step.
+    // The page is saved first.
+    pub fn drop_notes(&mut self, flags: Vec<String>) {
+        let Some(dir) = self.book_dir().filter(|_| !flags.is_empty()) else {
+            return;
+        };
+        let drops: Vec<_> = flags
+            .iter()
+            .map(|id| stickies::Edit::Drop { id: id.clone() })
+            .collect();
+        // A list that cannot be read is left as it is, and the flag still goes.
+        let Ok(back) = stickies::undo(&dir, &drops) else {
+            return;
+        };
+        if self.modified() && !self.save_book() {
+            return;
+        }
+        self.write_stickies(&drops);
+        self.history.noted(drops, back);
+        self.say(match flags.len() {
+            1 => "Sticky note removed. Ctrl+Z brings it back.".into(),
+            n => format!("{n} sticky notes removed. Ctrl+Z brings them back."),
+        });
+    }
     fn open_jotter(&mut self, at: Place, words: &str, before: Chapter, new: bool) {
         let first = one_line(words);
         self.jotter = Some(Jotter {
@@ -85,6 +259,7 @@ impl App {
             before,
             from: self.editor.cursor(),
             new,
+            flag: None,
         });
         self.focus = None;
         self.held = false;
@@ -112,7 +287,10 @@ impl App {
             }
             // These are for the words of the story.
             Msg::Style(_) | Msg::Darling(darlings::Act::Move) => {}
-            Msg::JotDone | Msg::Footnote | Msg::Key(Key::Named(Named::Escape), ..) => {
+            Msg::JotDone
+            | Msg::Footnote
+            | Msg::Sticky
+            | Msg::Key(Key::Named(Named::Escape), ..) => {
                 // The input method keeps its own Enter and Escape.
                 if self.composing {
                     return Some(Task::none());
@@ -127,6 +305,9 @@ impl App {
             }
             Msg::Edit(Action::Scroll { .. })
             | Msg::Save
+            // The buttons beside "Not saved". The box stays for them.
+            | Msg::SaveAs
+            | Msg::Retry
             | Msg::Wake
             | Msg::Cut
             | Msg::Copy
@@ -138,6 +319,8 @@ impl App {
             | Msg::Composing(_)
             | Msg::Unfocused
             | Msg::Refocused
+            // Sent as the window opens, over a box that was recovered.
+            | Msg::Scaled(_)
             | Msg::Opened(_)
             | Msg::Chosen(_)
             | Msg::Bar(_)
@@ -157,6 +340,11 @@ impl App {
             | Msg::Key(Key::Named(Named::Alt | Named::F10), ..) => return None,
             _ => {
                 self.close_jotter();
+                // A note that could not be saved keeps its box. Closing the window goes
+                // on, and asks as for any other unsaved words.
+                if self.jotter.is_some() && !matches!(msg, Msg::Close) {
+                    return Some(self.settle());
+                }
                 self.dirty = self.modified();
                 return None;
             }
@@ -168,9 +356,13 @@ impl App {
             return Task::none();
         };
         let editing = action.is_edit();
+        // A footnote is one line. A sticky note may have more.
+        let one = jotter.flag.is_none();
         jotter.page.apply(match action {
-            Action::Edit(Edit::Paste(words)) => Action::Edit(Edit::Paste(one_line(&words).into())),
-            Action::Edit(Edit::Enter | Edit::Insert('\n' | '\t')) => {
+            Action::Edit(Edit::Paste(words)) if one => {
+                Action::Edit(Edit::Paste(one_line(&words).into()))
+            }
+            Action::Edit(Edit::Enter | Edit::Insert('\n' | '\t')) if one => {
                 Action::Edit(Edit::Insert(' '))
             }
             action => action,
@@ -186,7 +378,9 @@ impl App {
         let Some((jotter, chapter)) = self.jotter.as_ref().zip(self.editor.chapter()) else {
             return Task::none();
         };
-        if let Some(next) = chapter.set_note(jotter.at, &jotter.page.text()) {
+        if jotter.flag.is_none()
+            && let Some(next) = chapter.set_note(jotter.at, &jotter.page.text())
+        {
             let cursor = self.editor.cursor();
             self.editor.become_chapter(next, cursor);
         }
@@ -195,6 +389,9 @@ impl App {
     // Back to the sentence, just past the number. A footnote without words goes. All that
     // was done in the box is one step.
     fn close_jotter(&mut self) {
+        if self.jotter.as_ref().is_some_and(|j| j.flag.is_some()) {
+            return self.close_flag();
+        }
         let Some(jotter) = self.jotter.take() else {
             return;
         };
@@ -222,6 +419,36 @@ impl App {
             self.editor.become_chapter(next, to);
         }
         self.note(before, from, false);
+    }
+    // The chapter and then the note are saved. The box stays when they cannot be. A new
+    // flag and its note are one step, and an empty note keeps its flag.
+    fn close_flag(&mut self) {
+        if self.modified() && !self.save_book() {
+            return;
+        }
+        let Some(jotter) = self.jotter.take() else {
+            return;
+        };
+        let (Some(chapter), Some(flag)) = (self.editor.chapter(), jotter.flag) else {
+            return;
+        };
+        let past = (jotter.at.0, jotter.at.1 + FLAG.len());
+        let text = chapter.text();
+        let line = text.split('\n').nth(past.0).unwrap_or_default();
+        let space = line.get(past.1..).is_some_and(|rest| rest.starts_with(' '));
+        self.editor
+            .move_to(caret((past.0, past.1 + usize::from(space))));
+        self.reveal = 2;
+        if jotter.new {
+            let id = flag.sticky.id().to_owned();
+            self.note(jotter.before, jotter.from, false);
+            let put = stickies::Edit::Put {
+                at: usize::MAX,
+                sticky: flag.sticky,
+            };
+            self.history
+                .noted(vec![put], vec![stickies::Edit::Drop { id }]);
+        }
     }
     // To the next footnote of the chapter, or back. At the last one nothing happens.
     fn turn_jotter(&mut self, back: bool) {
@@ -329,11 +556,15 @@ impl App {
         let jotter = self.jotter.as_ref()?;
         let colours = self.paint();
         let small = |words: String, colour| text(words).size(14).color(colour);
-        let number = self.editor.number_at(jotter.at);
+        let (label, hint) = match jotter.flag {
+            Some(_) => ("Sticky note".to_owned(), "What needs doing here?"),
+            None => (format!("Footnote {}", self.editor.number_at(jotter.at)), ""),
+        };
         let indic = u32::from(SIZE) * u32::from(self.indic_size) / u32::from(self.size.max(1));
         let indic = u16::try_from(indic).unwrap_or(SIZE);
         let words = text_editor(&jotter.page.content)
             .id(BOX)
+            .placeholder(hint)
             .on_action(Msg::Jot)
             .key_binding(binding)
             .font(Font::with_name(self.font))
@@ -357,7 +588,7 @@ impl App {
                 typography::format,
             );
         let line = row![
-            small(format!("Footnote {number}"), colours.accent),
+            small(label, colours.accent),
             container(words).width(Fill),
             small("Enter to go back".into(), colours.soft),
         ]
@@ -373,6 +604,9 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
     use keyboard::{Key, key::Named};
     let here = matches!(key.status, text_editor::Status::Focused { .. });
     let msg = match key.key {
+        Key::Named(Named::Enter) if key.modifiers.shift() => {
+            return here.then_some(text_editor::Binding::Enter);
+        }
         Key::Named(Named::Enter | Named::Escape) => Msg::JotDone,
         Key::Named(Named::PageUp) => Msg::JotTurn(true),
         Key::Named(Named::PageDown) => Msg::JotTurn(false),

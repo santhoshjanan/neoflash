@@ -162,16 +162,22 @@ fn what_leaves_and_what_stays() {
 }
 #[test]
 fn part_of_what_cannot_be_written_back_stays() {
-    let flag = format!("<p>ab{FLAG}cd</p><p>e</p>");
     let gray = "<p class=\"ghost\">A note</p><p>e</p>";
     let game = "<p class=\"litrpg\">HP</p><p>e</p>";
-    for html in [&flag, gray, game] {
+    for html in [gray, game] {
         let chapter = read(html);
         assert_eq!(chapter.cut((0, 1), (1, 1)), Err(Protected), "{html}");
         let whole = chapter.text().find('\n').unwrap();
         let (_, passage, _) = chapter.cut((0, 0), (0, whole)).unwrap();
         assert_eq!(passage.html, html.strip_suffix("<p>e</p>").unwrap());
     }
+    // A flag goes with the words around it, and a copy leaves it where it is.
+    let chapter = read(&format!("<p>ab{FLAG}cd</p>"));
+    let end = "ab⚑cd".len();
+    let cut = chapter.lifted((0, 0), (0, end), true).unwrap();
+    assert!(cut.html.contains("ph-mark"));
+    let copy = chapter.copied((0, 0), (0, end)).unwrap();
+    assert!(!copy.html.contains("ph-mark"));
 }
 #[test]
 fn a_passage_can_go_where_it_was_not() {

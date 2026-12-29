@@ -12,6 +12,8 @@ pub enum Mark {
 
 // How a footnote stands in a chapter. The page shows its number in the place of this.
 pub const DAGGER: &str = "†";
+// And a sticky note.
+pub const FLAG: &str = "⚑";
 
 // Raised digits, for a footnote on the page.
 pub fn raised(n: usize) -> String {
@@ -346,6 +348,45 @@ impl Chapter {
         let mut pieces = self.paras[i].pieces.clone();
         pieces.remove(k);
         self.with_pieces(i, pieces)
+    }
+    // The ids of the flags, in reading order.
+    pub fn flags(&self) -> Vec<String> {
+        let marks = self.marks().into_iter();
+        let flags = marks.filter_map(|(_, mark)| match mark {
+            Mark::Flag(id) => Some(id),
+            Mark::Note(_) => None,
+        });
+        flags.collect()
+    }
+    // Without the flag that starts here. One space is left where two would meet, and a
+    // no-break space that NEO put beside it becomes a plain one.
+    pub fn without_flag(&self, at: Place) -> Option<Self> {
+        let flag = |(known, mark): &(Place, Mark)| *known == at && matches!(mark, Mark::Flag(_));
+        self.marks().iter().find(|found| flag(found))?;
+        let (i, byte) = self.locate(at);
+        let mut start = 0;
+        let found = self.paras[i].pieces.iter().position(|piece| {
+            let here = start == byte && piece.mark.is_some() && piece.text == FLAG;
+            start += piece.text.len();
+            here
+        });
+        let mut pieces = self.paras[i].pieces.clone();
+        pieces.remove(found?);
+        let mut next = self.with_pieces(i, pieces)?;
+        let beside = |chapter: &Self| {
+            let text = chapter.text();
+            let line = text.split('\n').nth(at.0).unwrap_or_default();
+            let (before, after) = line.split_at_checked(at.1).unwrap_or_default();
+            (before.chars().next_back(), after.chars().next())
+        };
+        const HARD: char = '\u{a0}';
+        if beside(&next).1 == Some(HARD) {
+            next.replace(at, (at.0, at.1 + HARD.len_utf8()), " ").ok()?;
+        }
+        if matches!(beside(&next), (Some(' ' | HARD), Some(' '))) {
+            next.replace(at, (at.0, at.1 + 1), "").ok()?;
+        }
+        Some(next)
     }
     // The mark beside this place. The one before it wins.
     pub fn mark_at(&self, at: Place) -> Option<(Place, Mark)> {

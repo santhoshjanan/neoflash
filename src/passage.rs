@@ -94,8 +94,8 @@ impl Para {
         }
         out
     }
-    fn may_part(&self, range: Range<usize>) -> bool {
-        self.kind == Kind::Prose && self.may_lose(range)
+    fn may_part(&self) -> bool {
+        self.kind == Kind::Prose
     }
 }
 
@@ -103,6 +103,10 @@ impl Chapter {
     // Capture exactly the selection, including line endings and inline styles.
     // Hidden paragraph metadata and sticky flags stay with the source.
     pub fn copied(&self, a: Place, b: Place) -> Option<Passage> {
+        self.lifted(a, b, false)
+    }
+    // For Cut, which takes its flags along.
+    pub fn lifted(&self, a: Place, b: Place, flags: bool) -> Option<Passage> {
         let (first, start) = self.locate(a.min(b));
         let (last, end) = self.locate(a.max(b));
         if (first, start) == (last, end) {
@@ -114,7 +118,7 @@ impl Chapter {
                 let from = if i == first { start } else { 0 };
                 let to = if i == last { end } else { para.text.len() };
                 let mut pieces = cut(&cut(&para.pieces, to).0, from).1;
-                pieces.retain(|p| p.mark.is_none() || p.text == DAGGER);
+                pieces.retain(|p| p.mark.is_none() || flags || p.text == DAGGER);
                 if para.pieces.is_empty() {
                     pieces.push(words(&para.text[from..to], &[]));
                 }
@@ -235,11 +239,7 @@ impl Chapter {
         let (upper, lower) = (&self.paras[first], &self.paras[last]);
         let joins = [start > 0, end < size(last)];
         let one = first == last;
-        let upper_end = if one { end } else { size(first) };
-        let lower_start = if one { start } else { 0 };
-        if joins[0] && !upper.may_part(start..upper_end)
-            || joins[1] && !lower.may_part(lower_start..end)
-        {
+        if joins[0] && !upper.may_part() || joins[1] && !lower.may_part() {
             return Err(Protected);
         }
         let (left, _) = cut(&upper.pieces, start);

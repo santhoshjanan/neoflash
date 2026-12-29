@@ -127,14 +127,27 @@ impl App {
     pub fn modified(&self) -> bool {
         let html = self.editor.chapter().map(Chapter::html);
         match (&self.book, html) {
+            _ if self.unsaved_note().is_some() => true,
             _ if self.lost.is_some() => !self.is_blank(),
             (Some(open), Some(html)) => html != open.saved,
             (Some(_), None) => false,
             (None, _) => self.editor.text() != self.doc.text && !self.is_blank(),
         }
     }
-    // Everything needed to bring back what is on the page.
+    // Everything needed to bring back what is on the page, and a sticky note whose words
+    // are not in its list yet.
     pub fn draft(&self) -> Draft {
+        let page = self.page_draft();
+        match self.unsaved_note() {
+            Some((id, words)) => Draft::Flag {
+                page: Box::new(page),
+                id,
+                words,
+            },
+            None => page,
+        }
+    }
+    fn page_draft(&self) -> Draft {
         let place = self.editor.cursor().position;
         let (line, column) = (place.line, place.column);
         let chapter = self.editor.chapter().map(Chapter::html);
@@ -220,6 +233,12 @@ impl App {
         match open.book.save(&open.current, &html) {
             Ok(saved) => {
                 open.saved = html;
+                // The recovery copy stays until the note is in its list too.
+                if let Err(why) = self.save_note() {
+                    self.failed = Some(why);
+                    self.dirty = true;
+                    return false;
+                }
                 self.dirty = false;
                 self.failed = None;
                 self.clear_checkpoint();
@@ -391,6 +410,11 @@ impl App {
     }
     // Puts an unsaved chapter back on the page. False when its book already has it.
     pub fn recover(&mut self, draft: Draft) -> bool {
+        if let Draft::Flag { page, id, words } = draft {
+            self.recover(*page);
+            self.reopen_flag(&id, &words);
+            return true;
+        }
         if matches!(draft, Draft::Notes { .. }) {
             return self.recover_notes(draft);
         }

@@ -422,19 +422,9 @@ impl Para {
     fn is_verse(&self) -> bool {
         has_class(&self.open, "poetry") || has_class(&self.open, "flush")
     }
-    // A footnote goes whole, and its words are kept in Darlings. A flag cannot go yet.
-    fn may_lose(&self, range: Range<usize>) -> bool {
-        let mut start = 0;
-        self.kind == Kind::Break
-            || matches!(self.kind, Kind::Prose | Kind::Ghost)
-                && self.pieces.iter().all(|piece| {
-                    let at = start;
-                    start += piece.text.len();
-                    piece.mark.is_none()
-                        || piece.text == DAGGER
-                        || start <= range.start
-                        || at >= range.end
-                })
+    // Footnotes and flags go with the words around them.
+    fn may_lose(&self) -> bool {
+        matches!(self.kind, Kind::Break | Kind::Prose | Kind::Ghost)
     }
     // NEO counts UTF-16 units, and nothing for a line break.
     fn byte(&self, mut units: usize) -> usize {
@@ -717,10 +707,7 @@ impl Chapter {
         }
     }
     fn protect_lines(&self, range: &Range<usize>) -> Result<(), Protected> {
-        if self.paras[range.clone()]
-            .iter()
-            .all(|p| p.may_lose(0..p.text.len().max(1)))
-        {
+        if self.paras[range.clone()].iter().all(|p| p.may_lose()) {
             Ok(())
         } else {
             Err(Protected)
@@ -777,12 +764,8 @@ impl Chapter {
         (last, to): (usize, usize),
         lines: Vec<Vec<Piece>>,
     ) -> Result<Self, Protected> {
-        for (i, para) in self.paras.iter().enumerate().take(last + 1).skip(first) {
-            let start = if i == first { from } else { 0 };
-            let end = if i == last { to } else { para.text.len() };
-            if !para.may_lose(start..end) {
-                return Err(Protected);
-            }
+        if !self.paras[first..=last].iter().all(|p| p.may_lose()) {
+            return Err(Protected);
         }
         let (upper, lower) = (&self.paras[first], &self.paras[last]);
         let plain = Para::new("<p>", Vec::new());
@@ -1050,7 +1033,7 @@ impl Chapter {
 }
 #[path = "footnote.rs"]
 mod footnote;
-pub use footnote::{DAGGER, Mark, Numbers, footnotes, raised};
+pub use footnote::{DAGGER, FLAG, Mark, Numbers, footnotes, raised};
 #[path = "ghosts.rs"]
 mod ghosts;
 #[path = "passage.rs"]

@@ -1,4 +1,5 @@
 use super::*;
+use crate::stickies;
 use crate::{
     aside::tests::{caret_of, darlings, file, html, read_only, said, select, set_aside},
     neo::tests::put,
@@ -9,6 +10,7 @@ use keyboard::{
     Key, Modifiers as M,
     key::{Code, Named, Physical},
 };
+use std::fs;
 use text_editor::{Binding::Custom, Motion};
 
 // As NEO writes it. The words are escaped already.
@@ -614,14 +616,18 @@ fn keys_for_the_story_do_nothing_in_the_box() {
     assert!(kept(&book).is_empty());
 }
 #[test]
-fn a_flag_stays_and_so_do_the_footnotes_beside_it() {
+fn a_flag_goes_with_the_footnotes_beside_it_and_comes_back() {
     let desk = Desk::new();
     let start = format!("<p>a{}{FLAG}b</p>", mark("One"));
     let (mut app, book) = begin(&desk, &start);
     send(&mut app, Msg::Edit(Action::SelectAll));
     edit(&mut app, Edit::Delete);
-    assert_eq!((html(&app), app.refused.is_some()), (start, true));
-    assert!(kept(&book).is_empty());
+    assert_eq!(
+        (html(&app), kept(&book)),
+        ("<p><br></p>".into(), vec!["One".into()])
+    );
+    send(&mut app, Msg::Undo);
+    assert_eq!(html(&app), start);
 }
 #[test]
 fn a_passage_takes_its_footnotes_along() {
@@ -975,4 +981,360 @@ fn edit_lists_footnote_only_where_one_can_go() {
     app.footnotes = true;
     send(&mut app, Msg::Notes(notes_page::Act::Open));
     assert!(!listed(&app));
+}
+// A sticky note with these words, from beginning to end.
+fn flagged(app: &mut App, words: &str) {
+    send(app, Msg::Sticky);
+    jot(app, words);
+    done(app);
+}
+fn notes(book: &Path) -> Vec<(String, String)> {
+    let all = stickies::list(book).unwrap();
+    let kept = |s: &stickies::Sticky| (s.chapter().unwrap_or_default().into(), s.text().into());
+    all.iter().map(kept).collect()
+}
+fn flag_id(html: &str) -> String {
+    let after = html.split_once("data-sid=\"").expect("a flag").1;
+    after.split_once('"').unwrap().0.into()
+}
+fn flag(id: &str) -> String {
+    format!("<span class=\"ph-mark\" data-sid=\"{id}\" contenteditable=\"false\">⚑</span>")
+}
+
+#[test]
+fn the_keys_cut_nothing() {
+    let shifted = super::super::binding(text_editor::KeyPress {
+        key: Key::Character("x".into()),
+        modified_key: Key::Character("X".into()),
+        modifiers: M::COMMAND | M::SHIFT,
+        physical_key: Physical::Code(Code::KeyX),
+        text: None,
+        status: text_editor::Status::Focused { is_hovered: true },
+    });
+    assert!(matches!(shifted, Some(Custom(Msg::Sticky))));
+    let desk = Desk::new();
+    let (mut app, _) = begin(&desk, "<p>One two</p>");
+    select(&mut app, (0, 0), (0, 3));
+    send(&mut app, Msg::Sticky);
+    assert_eq!(app.editor.text(), "One⚑  two");
+}
+#[test]
+fn a_flag_has_the_form_of_neo() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 4);
+    flagged(&mut app, "Tide");
+    let id = flag_id(&html(&app));
+    assert!(id.starts_with("s-"), "{id}");
+    assert_eq!(html(&app), format!("<p>One {} two</p>", flag(&id)));
+    assert_eq!(file(&book), html(&app));
+    // Just past the flag and its space.
+    assert_eq!(caret_of(&app), (0, "One ⚑ ".len()));
+    assert!(box_words(&app).is_none());
+}
+#[test]
+fn the_note_is_saved_beside_the_book() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    send(&mut app, Msg::Sticky);
+    assert!(drawn(&app).contains(&"Sticky note".to_string()));
+    jot(&mut app, "Check the tide");
+    send(&mut app, Msg::Jot(Action::Edit(Edit::Enter)));
+    jot(&mut app, "കടൽ");
+    done(&mut app);
+    let words = "Check the tide\nകടൽ".to_string();
+    assert_eq!(notes(&book), [("c3".to_string(), words)]);
+    assert!(!app.dirty);
+    // Beside the flag the same keys open it again, and new words replace the old.
+    at(&mut app, 0, "One⚑".len());
+    send(&mut app, Msg::Sticky);
+    assert_eq!(box_words(&app).unwrap(), "Check the tide\nകടൽ");
+    jot(&mut app, "! ");
+    done(&mut app);
+    assert_eq!(notes(&book).len(), 1);
+    assert_eq!(file(&book).matches("ph-mark").count(), 1);
+}
+#[test]
+fn one_undo_takes_flag_and_note() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    flagged(&mut app, "Tide");
+    let with = html(&app);
+    send(&mut app, Msg::Undo);
+    assert_eq!(html(&app), "<p>One two</p>");
+    assert_eq!(file(&book), "<p>One two</p>");
+    assert!(notes(&book).is_empty());
+    send(&mut app, Msg::Redo);
+    assert_eq!(html(&app), with);
+    assert_eq!(notes(&book), [("c3".to_string(), "Tide".to_string())]);
+    // Words changed since are not lost by going back and forth.
+    at(&mut app, 0, "One⚑".len());
+    flagged(&mut app, "High ");
+    let after = notes(&book);
+    send(&mut app, Msg::Undo);
+    send(&mut app, Msg::Redo);
+    assert_eq!(notes(&book), after);
+}
+#[test]
+fn backspace_on_a_flag_drops_its_note() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 4);
+    flagged(&mut app, "Tide");
+    // The space after it first, then the flag.
+    edit(&mut app, Edit::Backspace);
+    assert_eq!(notes(&book).len(), 1);
+    edit(&mut app, Edit::Backspace);
+    assert_eq!(html(&app), "<p>One two</p>");
+    assert!(notes(&book).is_empty());
+    assert_eq!(said(&app), "Sticky note removed. Ctrl+Z brings it back.");
+    send(&mut app, Msg::Undo);
+    assert_eq!(notes(&book), [("c3".to_string(), "Tide".to_string())]);
+    assert!(html(&app).contains("ph-mark"));
+}
+#[test]
+fn delete_over_a_selection_drops_its_note() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    flagged(&mut app, "Tide");
+    select(&mut app, (0, 0), (0, "One⚑ ".len()));
+    edit(&mut app, Edit::Delete);
+    // The second space stays.
+    assert_eq!(html(&app), "<p> two</p>");
+    assert!(notes(&book).is_empty());
+}
+#[test]
+fn a_cut_flag_keeps_its_note() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    flagged(&mut app, "Tide");
+    select(&mut app, (0, 0), (0, "One⚑ ".len()));
+    send(&mut app, Msg::Cut);
+    assert!(!html(&app).contains("ph-mark"));
+    assert_eq!(notes(&book).len(), 1);
+    // Pasting brings the flag back to its note.
+    let words = app.carried.as_ref().unwrap().words.clone();
+    send(&mut app, Msg::Pasted(Some(words)));
+    assert!(html(&app).contains("ph-mark"));
+    assert_eq!(notes(&book).len(), 1);
+}
+#[test]
+fn a_flag_without_a_note_gets_one_when_its_box_closes() {
+    let desk = Desk::new();
+    let start = "<p>a<span class=\"ph-mark\" data-sid=\"s1\">⚑</span> b</p>";
+    let (mut app, book) = begin(&desk, start);
+    at(&mut app, 0, "a⚑".len());
+    send(&mut app, Msg::Sticky);
+    done(&mut app);
+    assert_eq!(notes(&book), [("c3".to_string(), String::new())]);
+}
+#[test]
+fn a_note_is_recovered() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    send(&mut app, Msg::Sticky);
+    jot(&mut app, "മഴ soon");
+    assert!(app.dirty);
+    // The computer stops here.
+    app.store.as_ref().unwrap().write(&app.draft()).unwrap();
+    let mut app = desk_relaunch(&desk, app);
+    assert_eq!(box_words(&app).unwrap(), "മഴ soon");
+    assert!(app.dirty);
+    // Windows says how large the screen's dots are, as the window opens.
+    send(&mut app, Msg::Scaled(1.5));
+    assert_eq!(box_words(&app).unwrap(), "മഴ soon");
+    // The caret is after the words, ready to go on.
+    jot(&mut app, "!");
+    send(&mut app, Msg::Save);
+    assert_eq!(notes(&book), [("c3".to_string(), "മഴ soon!".to_string())]);
+    assert!(!app.dirty);
+    assert!(file(&book).contains("ph-mark"));
+}
+#[test]
+fn a_list_that_cannot_be_saved_says_so() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    put(&book, "stickies.json", "{");
+    at(&mut app, 0, 3);
+    send(&mut app, Msg::Sticky);
+    jot(&mut app, "Tide");
+    done(&mut app);
+    assert_eq!(box_words(&app).unwrap(), "Tide", "the box stays open");
+    let why = app.failed.clone().unwrap();
+    assert_eq!(why, "Sticky notes cannot be read.");
+    // Going elsewhere does not throw the words away.
+    send(&mut app, Msg::OpenChapter("c1".into()));
+    assert_eq!(app.on_page(), Some("c3"));
+    fs::remove_file(book.join("stickies.json")).unwrap();
+    send(&mut app, Msg::Save);
+    assert_eq!(notes(&book), [("c3".to_string(), "Tide".to_string())]);
+    assert!(app.failed.is_none() && !app.dirty);
+    done(&mut app);
+    assert!(box_words(&app).is_none());
+}
+#[test]
+fn a_flag_taken_from_between_two_spaces_leaves_one() {
+    for (before, after) in [
+        (format!("<p>a {} b</p>", flag("s1")), "<p>a b</p>"),
+        (format!("<p>a {}&nbsp;b</p>", flag("s1")), "<p>a b</p>"),
+        (format!("<p>a{}b</p>", flag("s1")), "<p>ab</p>"),
+    ] {
+        let chapter = Chapter::parse(&before).unwrap();
+        let (at, _) = chapter.marks().remove(0);
+        assert_eq!(chapter.without_flag(at).unwrap().html(), after, "{before}");
+    }
+}
+#[test]
+fn the_keys_open_a_note_from_past_its_space_and_shift_enter_adds_a_line() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    flagged(&mut app, "Tide");
+    at(&mut app, 0, "One⚑ ".len());
+    send(&mut app, Msg::Sticky);
+    assert_eq!(box_words(&app).unwrap(), "Tide");
+    let enter = |modifiers| text_editor::KeyPress {
+        key: Key::Named(Named::Enter),
+        modified_key: Key::Named(Named::Enter),
+        physical_key: Physical::Code(Code::Enter),
+        modifiers,
+        text: None,
+        status: text_editor::Status::Focused { is_hovered: false },
+    };
+    assert!(matches!(
+        super::binding(enter(M::SHIFT)),
+        Some(text_editor::Binding::Enter)
+    ));
+    assert!(matches!(
+        super::binding(enter(M::empty())),
+        Some(Custom(Msg::JotDone))
+    ));
+    // A sticky note has no next one to turn to.
+    send(&mut app, Msg::JotTurn(false));
+    assert_eq!(box_words(&app).unwrap(), "Tide");
+    // The box has its own way back.
+    jot(&mut app, "!");
+    send(&mut app, Msg::Undo);
+    assert_eq!(box_words(&app).unwrap(), "Tide");
+    send(&mut app, Msg::Redo);
+    done(&mut app);
+    assert_eq!(notes(&book)[0].1, "Tide!");
+}
+#[test]
+fn two_flags_taken_at_once_come_back_together() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    flagged(&mut app, "First");
+    at(&mut app, 0, "One⚑ two".len());
+    flagged(&mut app, "Second");
+    let marked = html(&app);
+    send(&mut app, Msg::Edit(Action::SelectAll));
+    edit(&mut app, Edit::Delete);
+    assert!(notes(&book).is_empty());
+    assert_eq!(
+        said(&app),
+        "2 sticky notes removed. Ctrl+Z brings them back."
+    );
+    send(&mut app, Msg::Undo);
+    assert_eq!((html(&app), notes(&book).len()), (marked, 2));
+}
+#[test]
+fn an_unreadable_list_is_left_alone() {
+    let desk = Desk::new();
+    let flag = "<p>a<span class=\"ph-mark\" data-sid=\"s1\">⚑</span> b</p>";
+    let (mut app, book) = begin(&desk, flag);
+    put(&book, "stickies.json", "{");
+    at(&mut app, 0, "a⚑".len());
+    send(&mut app, Msg::Sticky);
+    assert!(box_words(&app).is_none());
+    assert_eq!(said(&app), "Sticky notes cannot be read.");
+    edit(&mut app, Edit::Backspace);
+    assert!(!html(&app).contains("ph-mark"));
+    assert_eq!(fs::read_to_string(book.join("stickies.json")).unwrap(), "{");
+}
+#[test]
+fn a_flag_taken_while_the_list_is_locked_keeps_its_note() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    flagged(&mut app, "Tide");
+    let list = book.join("stickies.json");
+    read_only(&list, true);
+    at(&mut app, 0, "One⚑".len());
+    edit(&mut app, Edit::Backspace);
+    assert!(app.refused.is_some(), "it says why");
+    read_only(&list, false);
+    assert_eq!(notes(&book).len(), 1);
+}
+#[test]
+fn a_note_is_recovered_though_the_list_cannot_be_read() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    send(&mut app, Msg::Sticky);
+    jot(&mut app, "Tide");
+    app.store.as_ref().unwrap().write(&app.draft()).unwrap();
+    put(&book, "stickies.json", "{");
+    let app = desk_relaunch(&desk, app);
+    assert_eq!(box_words(&app).unwrap(), "Tide");
+    assert!(app.dirty);
+}
+#[test]
+fn a_flag_goes_only_into_the_story() {
+    let desk = Desk::new();
+    let start = "<p>One</p><p class=\"ghost\">A hint</p>";
+    let (mut app, _) = begin(&desk, start);
+    at(&mut app, 1, 2);
+    send(&mut app, Msg::Sticky);
+    assert_eq!((html(&app), box_words(&app)), (start.into(), None));
+    assert_eq!(
+        said(&app),
+        "A sticky note goes into the story. Click into a line of it first."
+    );
+    // A text file has none.
+    let desk = Desk::new();
+    let mut app = desk.launch();
+    open(&mut app, &desk.file("page.txt", "Words"));
+    send(&mut app, Msg::Sticky);
+    assert_eq!((app.editor.text(), box_words(&app)), ("Words".into(), None));
+}
+#[test]
+fn a_note_waits_for_a_book_that_cannot_be_found() {
+    let desk = Desk::new();
+    let (mut app, book) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    send(&mut app, Msg::Sticky);
+    jot(&mut app, "Tide");
+    app.store.as_ref().unwrap().write(&app.draft()).unwrap();
+    let away = book.with_extension("away");
+    fs::rename(&book, &away).unwrap();
+    let mut app = desk_relaunch(&desk, app);
+    assert_eq!(box_words(&app).unwrap(), "Tide");
+    // Nothing is written, and the words stay in the box.
+    done(&mut app);
+    assert_eq!(box_words(&app).unwrap(), "Tide");
+    assert!(!book.exists());
+    fs::rename(&away, &book).unwrap();
+    // The button on the status bar, with the box still open.
+    send(&mut app, Msg::Retry);
+    assert_eq!(box_words(&app).unwrap(), "Tide");
+    done(&mut app);
+    assert_eq!(notes(&book), [("c3".to_string(), "Tide".to_string())]);
+}
+#[test]
+fn enter_in_a_footnote_box_stays_on_one_line() {
+    let desk = Desk::new();
+    let (mut app, _) = begin(&desk, "<p>One two</p>");
+    at(&mut app, 0, 3);
+    send(&mut app, Msg::Footnote);
+    jot(&mut app, "A");
+    send(&mut app, Msg::Jot(Action::Edit(Edit::Enter)));
+    jot(&mut app, "B");
+    assert_eq!(box_words(&app).unwrap(), "A B");
 }

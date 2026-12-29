@@ -26,8 +26,6 @@ pub struct Paired {
     // The flags that need another id: the chapter, which of its flags, and the id.
     pub flags: Vec<(String, usize, String)>,
 }
-// Nothing asks for these until Task 67 puts flags on the page.
-#[cfg_attr(not(test), allow(dead_code))]
 impl Sticky {
     pub fn new(id: &str, chapter: &str) -> Self {
         Self(json!({ "id": id, "chapterId": chapter, "text": "", "resolved": false }))
@@ -44,6 +42,12 @@ impl Sticky {
     pub fn text(&self) -> &str {
         self.words("text").unwrap_or_default()
     }
+    pub fn with_text(mut self, text: &str) -> Self {
+        self.0["text"] = text.into();
+        self
+    }
+    // Nothing shows resolved notes until Task 68.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn resolved(&self) -> bool {
         self.0["resolved"] == true
     }
@@ -51,7 +55,6 @@ impl Sticky {
 fn all(book: &Path) -> io::Result<Vec<Value>> {
     sidecar::read(book, LIST, UNREAD)
 }
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn list(book: &Path) -> io::Result<Vec<Sticky>> {
     let known = all(book)?.into_iter().filter(Value::is_object);
     Ok(known.map(Sticky).collect())

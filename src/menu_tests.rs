@@ -80,6 +80,7 @@ fn seen(app: &App) -> String {
             app.dirty,
             // A command that is refused says so.
             app.refused.is_some(),
+            app.said.is_some(),
             app.front.is_some(),
             (app.prefs.night, app.prefs.pinned, app.list_shown()),
             (app.font, app.size, app.indic, app.indic_size),
@@ -116,7 +117,10 @@ fn every_menu_command_works_or_is_absent() {
             "Exit"
         ]
     );
-    assert_eq!(names(&app, Edit), ["Redo", "Paste", "Select all"]);
+    assert_eq!(
+        names(&app, Edit),
+        ["Redo", "Paste", "Sticky note", "Select all"]
+    );
     assert_eq!(names(&app, Format), ["Bold", "Italic", "Typography…"]);
     let (_desk, app) = page(Kind::Locked, State::Selected);
     assert_eq!(
@@ -270,12 +274,12 @@ fn cut_copy_and_paste_follow_the_typing_rules() {
 
     // What cannot be taken out is not copied.
     let (_desk, mut app) = page(Kind::Book, State::Typed);
-    let flag = "<p>a<span class=\"ph-mark\" data-sid=\"s1\">⚑</span></p>";
-    let flagged = crate::markup::Chapter::parse(flag).unwrap();
+    let game = "<p class=\"litrpg\">HP</p><p>e</p>";
+    let flagged = crate::markup::Chapter::parse(game).unwrap();
     app.editor.become_chapter(flagged, app.editor.cursor());
     act(&mut app, Action::SelectAll);
     let words = app.editor.text();
-    assert_eq!(words, "a⚑");
+    assert_eq!(words, "HP\ne");
     let settled = app.settle().units();
     assert_eq!(app.update(Msg::Cut).units(), settled);
     assert_eq!(app.editor.text(), words);

@@ -254,6 +254,8 @@ enum Msg {
     Footnotes(bool),
     // Adds a footnote here, or opens the one beside the caret.
     Footnote,
+    // The same for a sticky note.
+    Sticky,
     // In the box of a footnote: an edit, the way back to the page, and the way to the
     // footnote before or after it.
     Jot(text_editor::Action),
@@ -520,6 +522,7 @@ fn binding(key: text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> {
             's' if shift => Msg::SaveAs,
             's' => Msg::Save,
             'n' if shift => Msg::Footnote,
+            'x' if shift => Msg::Sticky,
             'n' => Msg::New,
             'o' => Msg::Open,
             ',' => Msg::Goals,
@@ -1092,15 +1095,16 @@ impl App {
                 if editing {
                     self.refused = (!done).then(|| FIXED.into());
                 }
-                if editing
-                    && done
-                    && let Some(task) = self.keep_shed()
-                {
-                    return task;
-                }
                 if editing && done {
+                    let flags = std::mem::take(&mut self.editor.unflagged);
+                    if let Some(task) = self.keep_shed() {
+                        self.drop_notes(flags);
+                        return task;
+                    }
                     self.note_step();
-                    return self.changed();
+                    let task = self.changed();
+                    self.drop_notes(flags);
+                    return task;
                 }
                 return Task::none();
             }
@@ -1218,6 +1222,7 @@ impl App {
             Msg::NotesPages(on) => self.set_part(options::Part::Pages, on),
             Msg::Footnotes(on) => self.set_part(options::Part::Footnotes, on),
             Msg::Footnote => return self.footnote(),
+            Msg::Sticky => return self.sticky(),
             Msg::Jot(_) | Msg::JotDone | Msg::JotTurn(_) => return Task::none(),
             Msg::Count(unit) => self.ask_count(unit),
             Msg::CountSure => self.change_count(),

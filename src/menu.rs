@@ -49,6 +49,10 @@ pub const KEYS: &[(&str, &str)] = &[
         "Ctrl+Shift+N",
         "Add a footnote, or open the one beside the caret",
     ),
+    (
+        "Ctrl+Shift+X",
+        "Leave a sticky note, or open the one beside the caret",
+    ),
     ("Ctrl+,", "Goals"),
     (
         "Alt+Up, Alt+Down, Delete",
@@ -247,6 +251,9 @@ impl App {
                 if writing && !notes && !jotting && self.footnotes && self.book.is_some() {
                     all.push(item("&Footnote", "Ctrl+Shift+N", Msg::Footnote));
                 }
+                if writing && !notes && !jotting && self.book.is_some() {
+                    all.push(item("Sticky &note", "Ctrl+Shift+X", Msg::Sticky));
+                }
                 if writing && selected && !notes && !jotting && self.book.is_some() {
                     let msg = Msg::Darling(darlings::Act::Move);
                     all.push(item("Move to &Darlings", "Ctrl+Shift+D", msg));
@@ -397,6 +404,13 @@ impl App {
                 }
                 let had = self.standing();
                 let action = Action::Edit(Edit::Delete);
+                // What is cut takes its flags along. A copy does not.
+                if let Some(chapter) = self.editor.chapter()
+                    && copy.passage.is_some()
+                {
+                    let (a, b) = self.editor.selected();
+                    copy.passage = chapter.lifted(a, b, true);
+                }
                 let task = if copy.passage.is_some() && !copy.words.is_empty() {
                     self.update(Msg::EditCarried(action, carried::Transfer::Cut))
                 } else {

@@ -1,6 +1,7 @@
 // Changing which chapters a book has, from the page and the chapter list.
 // Enter and Backspace follow reference/neo at d01b351, app/typing.js (MIT, Hugh Howey).
 use super::*;
+use crate::stickies;
 use chapters::{Arranged, ListEdit, Obstacle};
 use history::{Caret, Step};
 use iced::widget::scrollable;
@@ -83,6 +84,9 @@ impl App {
         if step.only_darlings() {
             return self.travel_darlings(back);
         }
+        if !step.stickies.is_empty() && step.darlings.is_empty() {
+            return self.travel_noted(back, step);
+        }
         // Typing changes one chapter, on the page. All else is written at once.
         if !step.edits.is_empty() || step.chapters.len() > 1 {
             let mut step = step;
@@ -116,6 +120,7 @@ impl App {
         if !step.darlings.is_empty() {
             let mut step = step;
             if self.move_passage(&mut step, false) {
+                self.write_stickies(&step.stickies);
                 self.history.moved(back);
             }
             return;
@@ -124,6 +129,36 @@ impl App {
         self.editor.become_chapter(after.clone(), place);
         self.count_step(&step, back);
         self.history.moved(back);
+    }
+    // The same for a step with sticky notes. It is written at once, and what the list
+    // holds now is what the way back restores.
+    fn travel_noted(&mut self, back: bool, mut step: Step) {
+        let Some((id, before, _)) = step.chapters.first() else {
+            return;
+        };
+        if self.on_page() != Some(id) {
+            self.open_chapter(id);
+        }
+        if self.on_page() != Some(id) || !self.history.can(back) {
+            return;
+        }
+        let now = self.editor.chapter().map(Chapter::html);
+        if now != before.as_ref().map(Chapter::html) {
+            return self.history.clear();
+        }
+        let Some(dir) = self.book_dir() else {
+            return;
+        };
+        match stickies::undo(&dir, &step.stickies) {
+            Ok(back) => step.stickies_back = back,
+            Err(error) => {
+                self.refused = Some(format!("Not changed · {error}"));
+                return;
+            }
+        }
+        if self.ready_to_arrange() && self.history.can(back) && self.carry_out(&step) {
+            self.history.made(back, step);
+        }
     }
     // Puts the last edit on the page into the history of the book.
     pub fn note_step(&mut self) {

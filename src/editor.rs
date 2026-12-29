@@ -1,3 +1,4 @@
+use crate::markup::FLAG;
 use crate::{
     carried::Transfer,
     document::canonical,
@@ -32,10 +33,19 @@ pub struct Editor {
     pub sheds: bool,
     // The words of those that the last edit took away.
     pub shed: Vec<String>,
+    // The ids of the flags that it took away, other than by a cut.
+    pub unflagged: Vec<String>,
     // Bold and italic as switched for the next words.
     next: Option<(bool, bool)>,
     past: Vec<Snapshot>,
     future: Vec<Snapshot>,
+}
+// The flags of one version of a chapter that the next one does not have.
+fn gone(old: &Chapter, new: &Chapter) -> Vec<String> {
+    let now = new.flags();
+    let mut lost = old.flags();
+    lost.retain(|id| !now.contains(id));
+    lost
 }
 impl Editor {
     pub fn new(s: &str) -> Self {
@@ -318,6 +328,7 @@ impl Editor {
             }
             return true;
         }
+        self.unflagged.clear();
         if let (Some(chapter), Action::Edit(edit)) = (&self.chapter, &action) {
             let chapter = chapter.clone();
             let mut lost = Vec::new();
@@ -328,6 +339,7 @@ impl Editor {
                         return false;
                     }
                     let before = self.snapshot();
+                    self.unflagged = gone(&chapter, &next);
                     self.become_chapter(
                         next,
                         moved(
@@ -394,8 +406,19 @@ impl Editor {
             debug_assert!(from <= (line, column) && (line, column) <= to);
         }
         let (from, to) = self.bare((from, to));
-        let Ok((from, to)) = chapter.replace(from, to, &text) else {
-            return false;
+        // A flag alone takes one of the spaces around it along.
+        let alone = text.is_empty() && from.0 == to.0 && to.1 == from.1 + FLAG.len();
+        let (from, to) = match alone.then(|| chapter.without_flag(from)).flatten() {
+            Some(next) => {
+                chapter = next;
+                (from, from)
+            }
+            None => {
+                let Ok(places) = chapter.replace(from, to, &text) else {
+                    return false;
+                };
+                places
+            }
         };
         if let Some((bold, italic)) = self.next.take()
             && !text.is_empty()
@@ -418,6 +441,9 @@ impl Editor {
             return false;
         }
         let before = self.snapshot();
+        if !cut && let Some(old) = &self.chapter {
+            self.unflagged = gone(old, &chapter);
+        }
         if cut && !shed.is_empty() {
             self.become_chapter(
                 chapter,

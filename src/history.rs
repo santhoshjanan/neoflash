@@ -122,6 +122,12 @@ impl History {
         };
         self.add(last);
     }
+    // The last step also changes these sticky notes.
+    pub fn noted(&mut self, stickies: Vec<stickies::Edit>, back: Vec<stickies::Edit>) {
+        if let Some((step, _)) = self.done.last_mut() {
+            (step.stickies, step.stickies_back) = (stickies, back);
+        }
+    }
     pub fn can(&self, back: bool) -> bool {
         !if back { &self.done } else { &self.undone }.is_empty()
     }

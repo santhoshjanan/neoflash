@@ -173,27 +173,12 @@ fn pasted_markup_is_only_text() {
     assert_eq!(chapter.text(), "[<b>x</b> & y\nz\u{a0}]");
 }
 #[test]
-fn a_flag_cannot_be_lost_and_a_footnote_goes_whole() {
-    let mut chapter = read(&format!("<p>ab{FOOTNOTE}cd</p><p>e</p>"));
-    chapter.replace((0, 1), (0, 6), "x").unwrap();
-    assert_eq!(chapter.html(), "<p>axd</p><p>e</p>");
-    for mark in [FLAG] {
+fn footnotes_and_flags_go_whole_with_the_words_around_them() {
+    for mark in [FOOTNOTE, FLAG] {
         let mut chapter = read(&format!("<p>ab{mark}cd</p><p>e</p>"));
-        let before = chapter.clone();
         // The mark is three bytes long on the page.
-        for (from, to) in [
-            ((0, 1), (0, 6)),
-            ((0, 2), (0, 5)),
-            ((0, 0), (1, 1)),
-            ((0, 0), (1, 0)),
-        ] {
-            assert!(chapter.replace(from, to, "x").is_err() && chapter == before);
-            assert!(chapter.replace(from, to, "").is_err() && chapter == before);
-        }
-        chapter.replace((0, 1), (0, 2), "B").unwrap();
-        chapter.replace((0, 5), (0, 5), "C").unwrap();
-        chapter.replace((0, 2), (0, 2), "\n").unwrap();
-        assert_eq!(chapter.html(), format!("<p>aB</p><p>{mark}Ccd</p><p>e</p>"));
+        chapter.replace((0, 1), (0, 6), "x").unwrap();
+        assert_eq!(chapter.html(), "<p>axd</p><p>e</p>");
     }
 }
 const HIDDEN: &str = "<!-- n -->";
