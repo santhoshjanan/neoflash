@@ -304,3 +304,131 @@ fn a_damaged_or_read_only_book_is_left_alone() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "{}");
     assert!(set_cover(dir.path(), "..", "s").is_err());
 }
+// A book with a list, and a picture of the writer's beside the library.
+fn book_with_picture(dir: &Path) -> (PathBuf, PathBuf) {
+    let book = dir.join("lib/book-a");
+    fs::create_dir_all(&book).unwrap();
+    fs::write(
+        book.join("book.json"),
+        r#"{"title":"A","coverSeed":"s","unknown":[1]}"#,
+    )
+    .unwrap();
+    let source = dir.join("photo.jpeg");
+    image::RgbImage::from_pixel(8, 12, image::Rgb([200, 0, 0]))
+        .save(&source)
+        .unwrap();
+    (book, source)
+}
+fn list(book: &Path) -> Value {
+    serde_json::from_slice(&fs::read(book.join("book.json")).unwrap()).unwrap()
+}
+fn kept(dir: &Path) -> Vec<String> {
+    files(dir).into_iter().map(|(name, _)| name).collect()
+}
+#[test]
+fn setting_copies_then_lists_then_tidies() {
+    let dir = tempfile::tempdir().unwrap();
+    let (book, source) = book_with_picture(dir.path());
+    for name in [
+        "cover-1.png",
+        "cover-2.webp",
+        "art-1.png",
+        "cover-notes.txt",
+    ] {
+        fs::write(book.join(name), "old").unwrap();
+    }
+    let chosen = fs::read(&source).unwrap();
+    set_art(&dir.path().join("lib"), "book-a", &source, 500).unwrap();
+    assert_eq!(
+        kept(&book),
+        [
+            "art-1.png",
+            "book.json",
+            "book.json.bak",
+            "cover-500.jpg",
+            "cover-notes.txt"
+        ]
+    );
+    assert_eq!(fs::read(book.join("cover-500.jpg")).unwrap(), chosen);
+    assert_eq!(fs::read(&source).unwrap(), chosen);
+    let wanted = json!({"title":"A","coverSeed":"s","unknown":[1],
+        "coverImage":"cover-500.jpg","coverMode":"image"});
+    assert_eq!(list(&book), wanted);
+}
+#[test]
+fn the_current_picture_can_be_chosen_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let (book, source) = book_with_picture(dir.path());
+    let library = dir.path().join("lib");
+    set_art(&library, "book-a", &source, 500).unwrap();
+    let current = book.join("cover-500.jpg");
+    let chosen = fs::read(&current).unwrap();
+    // At the same moment too, the old file is never written over.
+    set_art(&library, "book-a", &current, 500).unwrap();
+    assert_eq!(list(&book)["coverImage"], "cover-501.jpg");
+    assert_eq!(fs::read(book.join("cover-501.jpg")).unwrap(), chosen);
+    assert!(!current.exists());
+}
+#[test]
+fn a_refused_or_failed_set_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (book, source) = book_with_picture(dir.path());
+    let library = dir.path().join("lib");
+    set_art(&library, "book-a", &source, 1).unwrap();
+    let before = files(&book);
+    let text = dir.path().join("words.png");
+    fs::write(&text, "words").unwrap();
+    let long = dir.path().join("long.png");
+    fs::File::create(&long)
+        .unwrap()
+        .set_len(31 * 1024 * 1024)
+        .unwrap();
+    for wrong in [&text, &long, &dir.path().join("gone.png")] {
+        assert!(set_art(&library, "book-a", wrong, 2).is_err());
+        assert_eq!(files(&book), before);
+    }
+    assert!(set_art(&library, "..", &source, 2).is_err());
+    let file = book.join("book.json");
+    let mut permissions = fs::metadata(&file).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&file, permissions).unwrap();
+    assert!(set_art(&library, "book-a", &source, 2).is_err());
+    assert!(remove_art(&library, "book-a").is_err());
+    assert!(show_art(&library, "book-a", false).is_err());
+    assert_eq!(files(&book), before);
+}
+#[test]
+fn a_save_that_fails_leaves_no_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let (book, source) = book_with_picture(dir.path());
+    // The spare list cannot be written where a folder has its name.
+    fs::create_dir(book.join("book.json.bak")).unwrap();
+    assert!(set_art(&dir.path().join("lib"), "book-a", &source, 2).is_err());
+    assert_eq!(kept(&book), ["book.json", "book.json.bak"]);
+    assert_eq!(list(&book)["coverImage"], Value::Null);
+}
+#[test]
+fn removing_saves_the_list_before_deleting() {
+    let dir = tempfile::tempdir().unwrap();
+    let (book, source) = book_with_picture(dir.path());
+    let library = dir.path().join("lib");
+    set_art(&library, "book-a", &source, 1).unwrap();
+    fs::write(book.join("art-1.png"), "painted").unwrap();
+    remove_art(&library, "book-a").unwrap();
+    assert_eq!(kept(&book), ["art-1.png", "book.json", "book.json.bak"]);
+    assert_eq!(list(&book).get("coverImage"), Some(&Value::Null));
+    assert!(source.exists());
+}
+#[test]
+fn hiding_keeps_the_picture() {
+    let dir = tempfile::tempdir().unwrap();
+    let (book, source) = book_with_picture(dir.path());
+    let library = dir.path().join("lib");
+    set_art(&library, "book-a", &source, 1).unwrap();
+    for (shown, mode) in [(false, "abstract"), (true, "image")] {
+        show_art(&library, "book-a", shown).unwrap();
+        assert_eq!(list(&book)["coverMode"], mode);
+        assert_eq!(list(&book)["coverImage"], "cover-1.jpg");
+        assert!(book.join("cover-1.jpg").exists());
+    }
+}

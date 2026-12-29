@@ -27,7 +27,7 @@ impl fmt::Display for Refused {
 }
 
 // The file's size, type and dimensions, without unpacking it.
-fn open(path: &Path) -> Result<impl ImageDecoder, Refused> {
+fn open(path: &Path) -> Result<(impl ImageDecoder, &'static str), Refused> {
     let data = fs::metadata(path).map_err(|error| match error.kind() {
         io::ErrorKind::NotFound => Refused::Missing,
         _ => Refused::NotAPicture,
@@ -44,30 +44,30 @@ fn open(path: &Path) -> Result<impl ImageDecoder, Refused> {
     }
     let reader = ImageReader::open(path).and_then(ImageReader::with_guessed_format);
     let reader = reader.map_err(|_| Refused::NotAPicture)?;
-    let known = [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP];
-    if !reader
-        .format()
-        .is_some_and(|format| known.contains(&format))
-    {
-        return Err(Refused::NotAPicture);
-    }
+    let kind = match reader.format() {
+        Some(ImageFormat::Png) => "png",
+        Some(ImageFormat::Jpeg) => "jpg",
+        Some(ImageFormat::WebP) => "webp",
+        _ => return Err(Refused::NotAPicture),
+    };
     let decoder = reader.into_decoder().map_err(|_| Refused::NotAPicture)?;
     let (width, height) = decoder.dimensions();
     if u64::from(width) * u64::from(height) > PIXELS {
         return Err(Refused::TooLarge);
     }
-    Ok(decoder)
+    Ok((decoder, kind))
 }
 
-// Asked before a chosen file is taken. Nothing chooses one until Task 86.
+// Asked before a chosen file is taken. It gives the ending of its type.
+// Nothing chooses one until Task 86.
 #[cfg_attr(not(test), allow(dead_code))]
-pub fn check(path: &Path) -> Result<(), Refused> {
-    open(path).map(|_| ())
+pub fn check(path: &Path) -> Result<&'static str, Refused> {
+    open(path).map(|(_, kind)| kind)
 }
 
 // Opaque RGBA of the size asked: the picture fills it and is trimmed evenly.
 pub fn read(path: &Path, width: u32, height: u32) -> Result<Vec<u8>, Refused> {
-    let mut decoder = open(path)?;
+    let (mut decoder, _) = open(path)?;
     // How a camera says the photo is to be turned.
     let turn = decoder.orientation().ok();
     let mut picture = DynamicImage::from_decoder(decoder).map_err(|_| Refused::NotAPicture)?;

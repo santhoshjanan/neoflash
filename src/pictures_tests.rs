@@ -43,14 +43,14 @@ fn a_see_through_picture_lies_on_the_dark_ground() {
 #[test]
 fn png_jpeg_and_webp_are_read() {
     let dir = tempfile::tempdir().unwrap();
-    for (name, format) in [
-        ("a.png", ImageFormat::Png),
-        ("a.jpg", ImageFormat::Jpeg),
-        ("a.webp", ImageFormat::WebP),
+    for (name, format, kind) in [
+        ("a.png", ImageFormat::Png, "png"),
+        ("a.jpg", ImageFormat::Jpeg, "jpg"),
+        ("a.webp", ImageFormat::WebP, "webp"),
     ] {
         let file = dir.path().join(name);
         made(&file, format, (30, 40), |_, _| RED);
-        assert_eq!(check(&file), Ok(()), "{name}");
+        assert_eq!(check(&file), Ok(kind), "{name}");
         assert!(near(pixel(&read(&file, 15, 20).unwrap(), 15, 7, 7), RED));
     }
 }
@@ -59,7 +59,7 @@ fn the_contents_decide_the_type() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("a.jpg");
     made(&file, ImageFormat::Png, (10, 10), |_, _| RED);
-    assert_eq!(check(&file), Ok(()));
+    assert_eq!(check(&file), Ok("png"));
     for contents in ["not a picture", "GIF89a\x01\0\x01\0\0\0\0;", ""] {
         fs::write(&file, contents).unwrap();
         assert_eq!(check(&file), Err(Refused::NotAPicture), "{contents:?}");

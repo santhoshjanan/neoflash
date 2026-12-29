@@ -572,3 +572,18 @@ fn a_chosen_cover_survives_a_restore() {
     assert!(done(&app), "{:?}", app.ask);
     assert_eq!(whole(&dir).0["neoflashCover"], "book-salt:1");
 }
+#[test]
+fn a_picture_survives_a_restore() {
+    let desk = Desk::new();
+    let (mut app, dir) = with_changes(&desk);
+    let source = desk.root.path().join("photo.png");
+    image::RgbImage::from_pixel(8, 12, image::Rgb([200, 0, 0]))
+        .save(&source)
+        .unwrap();
+    crate::own::set_art(&dir, "book-salt", &source, 7).unwrap();
+    restore(&mut app, None);
+    assert!(done(&app), "{:?}", app.ask);
+    assert_eq!(whole(&dir).0["coverImage"], "cover-7.png");
+    assert_eq!(whole(&dir).0["coverMode"], "image");
+    assert!(dir.join("book-salt/cover-7.png").exists());
+}

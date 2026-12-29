@@ -1,5 +1,5 @@
 // NeoFlash's own library, in NEO's format, where new books go.
-use crate::{chapters, clock, import, neo, recovery, shelves};
+use crate::{chapters, clock, import, neo, pictures, recovery, shelves};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -117,24 +117,87 @@ pub fn read(library: &Path) -> io::Result<Value> {
     }
     Ok(seed)
 }
-// Keeps the chosen cover in the book's own list, changing nothing else there.
-pub fn set_cover(library: &Path, folder: &str, seed: &str) -> io::Result<()> {
+// A book's list, ready to be changed. A damaged or read-only one is refused.
+fn open_list(library: &Path, folder: &str) -> io::Result<(PathBuf, Vec<u8>, Value)> {
     if !neo::inside(folder) {
         return Err(io::Error::other("The book was not found."));
     }
     let dir = library.join(folder);
     let file = dir.join("book.json");
     let old = fs::read(&file)?;
-    let mut meta = serde_json::from_slice::<Value>(&old)
+    let meta = serde_json::from_slice::<Value>(&old)
         .ok()
         .filter(Value::is_object)
         .ok_or_else(|| io::Error::other("The book’s list is damaged."))?;
     if fs::metadata(&file)?.permissions().readonly() {
         return Err(io::Error::other("The book’s list is read-only."));
     }
-    meta["neoflashCover"] = seed.into();
-    put(&dir.join("book.json.bak"), &old)?;
-    put(&file, &serde_json::to_vec_pretty(&meta)?)
+    Ok((dir, old, meta))
+}
+fn save_list(dir: &Path, old: &[u8], meta: &Value) -> io::Result<()> {
+    put(&dir.join("book.json.bak"), old)?;
+    put(&dir.join("book.json"), &serde_json::to_vec_pretty(meta)?)
+}
+// Changes one thing in a book's list and nothing else there.
+fn change_meta(library: &Path, folder: &str, change: impl FnOnce(&mut Value)) -> io::Result<()> {
+    let (dir, old, mut meta) = open_list(library, folder)?;
+    change(&mut meta);
+    save_list(&dir, &old, &meta)
+}
+// Keeps the chosen cover in the book's own list.
+pub fn set_cover(library: &Path, folder: &str, seed: &str) -> io::Result<()> {
+    change_meta(library, folder, |meta| meta["neoflashCover"] = seed.into())
+}
+// Takes away the book folder's cover pictures, as NEO names them.
+fn clear_art(dir: &Path, keep: Option<&str>) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let number = name.strip_prefix("cover-").and_then(|n| n.split_once('.'));
+        let art =
+            number.is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        if art && keep != Some(name) {
+            // One that stays is only a spare file.
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+// Copies the writer's picture into the book as NEO does. The older ones go
+// only once the list names the new one.
+// Nothing chooses a picture until Task 86.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn set_art(library: &Path, folder: &str, source: &Path, millis: u128) -> io::Result<()> {
+    let (dir, old, mut meta) = open_list(library, folder)?;
+    let kind = pictures::check(source).map_err(|why| io::Error::other(why.to_string()))?;
+    // Read before anything is written: it may be the book's own picture.
+    let data = fs::read(source)?;
+    // A name that is taken is never written over.
+    let name = (millis..)
+        .map(|millis| format!("cover-{millis}.{kind}"))
+        .find(|name| !dir.join(name).exists())
+        .ok_or_else(|| io::Error::other("The picture has no free name."))?;
+    put(&dir.join(&name), &data)?;
+    meta["coverImage"] = name.as_str().into();
+    meta["coverMode"] = "image".into();
+    if let Err(error) = save_list(&dir, &old, &meta) {
+        let _ = fs::remove_file(dir.join(&name));
+        return Err(error);
+    }
+    clear_art(&dir, Some(&name));
+    Ok(())
+}
+// Hides the picture or shows it again. The file stays.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn show_art(library: &Path, folder: &str, shown: bool) -> io::Result<()> {
+    let mode = if shown { "image" } else { "abstract" };
+    change_meta(library, folder, |meta| meta["coverMode"] = mode.into())
+}
+// Deletes the copy in the book, once the list no longer names it.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn remove_art(library: &Path, folder: &str) -> io::Result<()> {
+    change_meta(library, folder, |meta| meta["coverImage"] = Value::Null)?;
+    clear_art(&library.join(folder), None);
+    Ok(())
 }
 pub fn write(library: &Path, seed: &Value) -> io::Result<()> {
     put(
