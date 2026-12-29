@@ -1009,3 +1009,14 @@ One combined set of shelves, built as 0.18.0 from Tasks 75 to 79. Approved by th
 - By keys in the built program, at 780 × 480 and the usual size, with made-up English and Malayalam books: a book below its goal was completed, edited there, returned and still there after a restart; there was already a Completed shelf; two books had one title; a missing linked file showed File not found; a library for reading only said why its book stays; a shelf was made, renamed, moved and deleted.
 - Found and fixed: tests on Ubuntu failed now and then with “Recovery is busy”. With one test that starts a second program, 4 of 30 runs failed; without it none. A program being started holds a copy of the lock file for a moment, so Recovery now unlocks when closed. After the fix, 0 of 30 runs failed.
 - The keys were posted to the program’s window. Not checked: 150% display scaling, a screen reader, live Malayalam input, a real keyboard and macOS.
+
+## Task 83: acceptance of 0.19.0 · 29 December 2026
+
+Classic covers (R23), built as 0.19.0 from Tasks 80 to 83. Not released. Waiting for the writer to try it.
+
+- `check.ps1` on Windows: 782 tests passed, 9 ignored, 94.31% line coverage. Ubuntu: 769 passed. Clippy was clean on both, and the release build for Windows succeeded.
+- `neoflash.exe` is 6,646,784 bytes, 249,856 more than 0.18.0 (limit 300 KB). 100 covers painted in 48 ms (limit 1 s).
+- Memory with 100 made-up books at 100% scale: 25.4 MB in 0.18.0 and 48.5 MB in 0.19.0, about 23 MB more. The budget was 20 MB; the writer accepted 23 MB on 29 December 2026. It grows by about 2.3 MB for every 10 books, because `iced_tiny_skia` keeps its own copy of each picture.
+- By keys in the built program, at the usual size and 780 × 480, with made-up English and Malayalam books: New cover on a text file, a book with a long author and a goal bar, and a Malayalam book; the new cover stayed after a restart. A completed text file was renamed on disk and found with Locate…, and kept its shelf and cover. A missing file offered no New cover, and a library for reading only offered nothing to change.
+- NEO’s own code (`tools/check-neo-copy.js`) read and wrote back the two books with a chosen cover and kept every cover setting (`--covers`), and found every book of that library on exactly one shelf, unchanged on reading (`--shelves`).
+- Not checked: 150% scaling, a screen reader, live Malayalam input, macOS, and hover, click or drag with the real mouse on a pictured cover.

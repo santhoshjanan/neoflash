@@ -17,8 +17,8 @@
 | Build | Version | Adds |
 |---|---|---|
 | 1. Footnotes | 0.17.0 | Ctrl+Shift+N, numbers on the page, changing and removing a footnote, and footnotes that survive cut and paste |
-| 2. Sticky notes | 0.18.0 | Ctrl+Shift+X, View → Sticky notes, Go to and Resolve, and joining or removing a chapter that has flags |
-| 3. Export | 0.19.0 | Export as EPUB… and Export as Word… in File |
+| 2. Sticky notes | 0.20.0 | Ctrl+Shift+X, View → Sticky notes, Go to and Resolve, and joining or removing a chapter that has flags |
+| 3. Export | 0.21.0 | Export as EPUB… and Export as Word… in File |
 
 A version number here marks a build. None is released until the writer asks. The full steps of all three builds are below, so one approval can cover them all.
 
@@ -278,7 +278,7 @@ Windows `./check.ps1` passed 698 tests with 94.56% line coverage. Ubuntu passed 
 
 **Built.** [Results](../../design/review.md#n7-build-1-native-results--29-december-2026). The walkthrough found that on Windows every paste of a copied passage was taken for text from another program, so bold and footnotes were lost. It is fixed, with a test. The keyboard list now names Ctrl+Shift+V.
 
-## Build 2 · Sticky notes (0.18.0)
+## Build 2 · Sticky notes (0.20.0)
 
 ### Task 66: Read and write `stickies.json`
 
@@ -363,13 +363,13 @@ Windows `./check.ps1` passed 698 tests with 94.56% line coverage. Ubuntu passed 
   - `an_empty_list_says_so`, `an_unreadable_list_says_so`.
 - [ ] Implement. By keys, with 40 notes in 12 chapters and a window of 780 by 480. Break four rules on purpose, run the checks, tick, commit.
 
-### Task 69: Accept and record 0.18.0
+### Task 69: Accept and record 0.20.0
 
 - [ ] Extend `tools/check-neo-copy.js` with `--stickies <library> <book> <new folder>`. NEO's `mergeSidecar` and `reconcileMarks` find nothing to correct in what NeoFlash wrote, and NeoFlash reads a list that NEO wrote.
-- [ ] Set the version to 0.18.0. Run all checks and rebuild. By keys: leave three flags, write, restart, go to each, resolve one, undo, join and remove a chapter with a flag, undo both, and close `stickies.json` to writing.
+- [ ] Set the version to 0.20.0. Run all checks and rebuild. By keys: leave three flags, write, restart, go to each, resolve one, undo, join and remove a chapter with a flag, undo both, and close `stickies.json` to writing.
 - [ ] Record everything as in Task 65. Commit. Ask the writer to try it.
 
-## Build 3 · Export (0.19.0)
+## Build 3 · Export (0.21.0)
 
 ### Task 70: The book as sections and paragraphs
 
@@ -505,9 +505,9 @@ pub enum Run { Text { words: String, bold: bool, italic: bool, under: bool, stri
 - [ ] By keys in the real program: both exports of a bilingual book with footnotes and flags, again over the old files, and with the file open in Word. Measure a book of 100 chapters and 300,000 words: the page must take keys all the time, and the file should be ready within 3 seconds.
 - [ ] Break three rules on purpose, run the checks on both systems, tick, commit.
 
-### Task 74: Accept and record 0.19.0
+### Task 74: Accept and record 0.21.0
 
-- [ ] Set the version to 0.19.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [ ] Set the version to 0.21.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
 - [ ] Run `tools/check-export.py` on both files of three made-up books: a bilingual novel with parts, front pages and footnotes; one short story without chapters; and a copy with damaged and unknown formatting.
 - [ ] Compare the Malayalam chapter openings, conjuncts and chillus in both files with the page, for row M03.
 - [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README and the [handoff notes](../README.md). Say that no EPUB store or reading device has been tried. Commit. Ask the writer to open both files in the programs they use.

@@ -158,9 +158,9 @@ Msg::NewCover
 - [x] Add `--covers <library> <new folder>`: in a duplicate, NEO's own code reads each book that has `neoflashCover`, writes it back with `book:writeMeta`, and the key and every `cover…` setting are unchanged. Prove it fails on a made-up book where they differ.
 - [x] Set the version to 0.19.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
 - [x] With 100 made-up books, record: program size, memory with 0.18.0 and with 0.19.0 on the Bookshelf, and paint time. Report a missed budget before going on.
-- [ ] By keys in the built program, with made-up English and Malayalam books: New cover, restart, move, Locate…, a reading-only library, long titles and authors with a goal bar, 780 × 480. 150% needs the writer's display setting: ask, or record it as not checked.
-- [ ] Run `--covers` and `--shelves` on the changed libraries.
-- [ ] Record results. Update parity (L03), terminology (New cover), the register (R23), the version numbers of sticky notes and EPUB, and the handoff. Commit. Ask the writer to try it.
+- [x] By keys in the built program, with made-up English and Malayalam books: New cover, restart, move, Locate…, a reading-only library, long titles and authors with a goal bar, 780 × 480. 150% needs the writer's display setting: ask, or record it as not checked.
+- [x] Run `--covers` and `--shelves` on the changed libraries.
+- [x] Record results. Update parity (L03), terminology (New cover), the register (R23), the version numbers of sticky notes and EPUB, and the handoff. Commit. Ask the writer to try it.
 
 **Stopped on 29 December 2026: the memory budget is missed.** The writer decides before the walkthrough goes on.
 
@@ -170,4 +170,6 @@ Msg::NewCover
 - Painting 100 covers took 48 ms; within 1 s.
 - Memory with 100 books, 100% scale, three runs each: working set 25.4 MB in 0.18.0 and 48.4 to 48.6 MB in 0.19.0, about 23 MB more. **Over the 20 MB budget.**
 - Cause: the 100 pictures are 11.6 MB, and `iced_tiny_skia` keeps a converted copy of each (`raster.rs`).
+
+**Done on 29 December 2026.** The writer accepted 23 MB ("Accept 23 MB"). The walkthrough, NEO's checks and the documents are recorded in [the review](../../design/review.md#task-83-acceptance-of-0190--29-december-2026). 150% was not checked.
 

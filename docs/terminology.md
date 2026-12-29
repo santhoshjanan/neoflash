@@ -68,6 +68,8 @@ Approved with N1 on 24 December 2026: Save your changes first?, Save this draft 
 
 Approved with the R24 design, built in 0.18.0 and approved with it on 29 December 2026: New shelf, Rename shelf, Move shelf up, Move shelf down, Delete shelf, Mark as completed, Return to Works in Progress and Move to…. NeoFlash’s Delete shelf sends the books to Works in Progress.
 
+Approved with the R23 design, built in 0.19.0: **New cover**. It gives the book or text file its next painted cover.
+
 Introduced with R01 on 29 December 2026, pending walkthrough. “Save text copy…” keeps the recovered draft available for Retry. “Discard draft…” asks for confirmation before removing the recovery copy and leaving for the Bookshelf.
 
 Introduced with R03 on 29 December 2026, tried by keys in the 0.17.0 walkthrough. The writer approved 0.17.0, which has it, on 29 December 2026. It is also in the keyboard list. “Paste as plain text” (Ctrl+Shift+V, Command+Shift+V on macOS) inserts the words without styles or footnotes. Edit offers this choice while a rich copy is available.
