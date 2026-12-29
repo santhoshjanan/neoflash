@@ -935,7 +935,7 @@ Notes, built as 0.16.0 from Tasks 56 to 60 of the [plan](../superpowers/plans/20
 
 ## N7 Build 1 native results · 29 December 2026
 
-Footnotes, built as 0.17.0 from Tasks 61 to 65 of the [plan](../superpowers/plans/2026-12-25-neo-footnotes-export.md). Not yet tried by the writer. Not released.
+Footnotes, built as 0.17.0 from Tasks 61 to 65 of the [plan](../superpowers/plans/2026-12-25-neo-footnotes-export.md). Approved by the writer on 29 December 2026. Not released.
 
 **What it does** Ctrl+Shift+N adds a footnote, or opens the one beside the caret, in a box under the page. Numbers run through the book. Removing a footnote puts its words in Darlings. A copied or cut passage keeps its footnotes, bold and italics, and Ctrl+Shift+V pastes the words alone. File, then Options, has Footnotes.
 
