@@ -18,7 +18,7 @@
 - NEO's storage: `cover-<milliseconds>.png`, `.jpg` or `.webp` in the book's folder; `coverImage` and `coverMode` (`image` or `abstract`) in `book.json`, with `book.json.bak` written first. The writer's chosen file is never changed.
 - A library for reading only shows pictures and is never written.
 - Over a picture there is no title or author. The library name, goal bar and focus border stay.
-- Under 700 KB more program than 0.19.0's 6,646,784 bytes. With 100 books that each have a 1600 × 2400 JPEG: under 10 MB more memory than the same books painted, and all shown within 3 seconds with the Bookshelf usable.
+- Under 900 KB more program than 0.19.0's 6,646,784 bytes (raised from 700 KB after Task 84). With 100 books that each have a 1600 × 2400 JPEG: under 10 MB more memory than the same books painted, and all shown within 3 seconds with the Bookshelf usable.
 - Name each new package and its size, and get the writer's yes before downloading.
 - Version 0.20.0. Sticky notes move to 0.21.0 and EPUB and Word to 0.22.0.
 - Test on made-up files only. Rust changes start with a failing test. `./check.ps1` passes, with 95% line coverage for `pictures.rs`.
@@ -73,7 +73,7 @@ pub hidden: bool,             // it has a picture that is not shown
 - [x] Measure the three limits with a release build, three runs each, on 100 made-up books with a 1600 × 2400 JPEG against the same books without. Also record the peak memory while they load. **If a limit is missed, stop and tell the writer before Task 85.**
 - [x] `./check.ps1` and Ubuntu. Commit: `Show a book's own cover picture`.
 
-**Built on 29 December 2026, and stopped: one limit is missed.** The writer decides before Task 85.
+**Built on 29 December 2026, and stopped: one limit is missed.** The writer then chose to keep all three types ("Keep all three") and the limit is 900 KB.
 
 - On Windows 793 tests passed, 9 ignored; Ubuntu passed 780. 13 packages were downloaded with the writer's yes: 4 new, and 9 more that only Ubuntu lacked.
 - **Program size: 873,472 bytes over 0.19.0, limit 700 KB. Missed.** By format, built without the others: all three 873,472; PNG and JPEG 624,640; JPEG only 474,624; PNG only 229,888.

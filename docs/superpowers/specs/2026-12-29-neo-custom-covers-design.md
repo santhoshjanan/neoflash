@@ -46,7 +46,7 @@ As NEO does it, so that both programs show the same picture:
 
 The first task measures, before anything is built on it, and stops if a limit is missed:
 
-- under 700 KB more program than 0.19.0's 6,646,784 bytes;
+- under 900 KB more program than 0.19.0's 6,646,784 bytes (700 KB at first; the writer raised it on 29 December 2026, after Task 84 measured 873 KB, to keep all three types);
 - with 100 books that all have a 1600 × 2400 JPEG: under 10 MB more memory on the Bookshelf than the same 100 painted, and all pictures shown within 3 seconds, with the Bookshelf usable meanwhile.
 
 The new packages are named, with their sizes, and the writer is asked before they are downloaded.
