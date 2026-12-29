@@ -41,6 +41,7 @@ pub const KEYS: &[(&str, &str)] = &[
         "Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+A",
         "Cut, copy, paste, select all",
     ),
+    ("Ctrl+Shift+V", "Paste as plain text"),
     ("Ctrl+B, Ctrl+I", "Bold, italic"),
     ("Ctrl+Shift+D", "Move the selected passage to Darlings"),
     (

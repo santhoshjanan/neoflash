@@ -478,3 +478,15 @@ fn shortcuts_are_named_as_on_the_keyboard() {
             .any(|keys| keys.contains("Ctrl") || keys.contains("Alt"))
     );
 }
+
+// The keyboard list names every command that has keys of its own.
+#[test]
+fn the_keyboard_list_names_plain_paste() {
+    let listed = |mac| {
+        key_names(mac)
+            .find(|(_, what)| *what == "Paste as plain text")
+            .map(|(keys, _)| keys)
+    };
+    assert_eq!(listed(false).as_deref(), Some("Ctrl+Shift+V"));
+    assert_eq!(listed(true).as_deref(), Some("Cmd+Shift+V"));
+}
