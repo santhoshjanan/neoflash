@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 65 are built, as 0.17.0, which the writer approved on 29 December 2026. The writer starts each task.
+**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 65 are built, as 0.17.0, and Tasks 66 to 69 as 0.21.0; the writer approved both on 29 December 2026. The writer starts each task.
 
 **Goal:** A writer can add footnotes, leave a "come back to this" note at any place in the story, and turn the finished book into an EPUB or a Word file.
 

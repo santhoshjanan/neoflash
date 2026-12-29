@@ -1034,7 +1034,7 @@ Custom cover pictures (R25), built as 0.20.0 from Tasks 84 to 87. Approved by th
 
 ## Task 69: acceptance of 0.21.0 · 29 December 2026
 
-Sticky notes (N02), built as 0.21.0 from Tasks 66 to 69. Not yet tried by the writer. Not released.
+Sticky notes (N02), built as 0.21.0 from Tasks 66 to 69. Approved by the writer on 29 December 2026. Not released.
 
 - `check.ps1` on Windows: 862 tests passed, 10 ignored, 94.42% line coverage. Ubuntu: 849 passed, 11 ignored. Clippy was clean on both, and the release build for Windows succeeded.
 - `neoflash.exe` is 7,675,904 bytes, 18,432 more than after Task 68. It used 27 to 28 MB of memory with a made-up book of three chapters.
