@@ -473,16 +473,20 @@ Where it differs from NEO, so that no word is lost: a block such as a table cell
   - A LitRPG box uses the reader's own fixed-width font.
 - A footnote is a link that a reading app shows in place, and its words stand at the end of the chapter with a link back. Numbers run through the book.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   - `a_zip_is_read_by_others`: known CRC-32 values, sizes and offsets, a Malayalam name, an empty part.
   - `the_type_comes_first_and_as_it_is`: bytes 30 to 58 of the file are `mimetypeapplication/epub+zip`.
   - `every_part_is_listed_once`: the manifest, the reading order and the contents name the same chapters.
   - `footnotes_lead_there_and_back`, across two chapters.
   - `special_letters_are_safe`: `&`, `<`, `"`, an emoji and a forbidden control character in the title, a heading, a note and the text.
   - `only_a_malayalam_book_has_the_font`, `no_cover_leaves_no_trace`.
-- [ ] Implement.
-- [ ] Write `tools/check-export.py <file> <book folder>`: it opens the file with Python's `zipfile`, reads every part as XML, follows every link, and compares the words with those in the chapter files, by code that shares nothing with ours. See it fail on a file with one word changed and one link broken.
-- [ ] Look at a chapter, a footnote, a part page and Malayalam in the browser pane, as a check only. Break three rules on purpose, run the checks, tick, commit.
+- [x] Implement.
+- [x] Write `tools/check-export.py <file> <book folder>`: it opens the file with Python's `zipfile`, reads every part as XML, follows every link, and compares the words with those in the chapter files, by code that shares nothing with ours. See it fail on a file with one word changed and one link broken.
+- [x] Look at a chapter, a footnote, a part page and Malayalam in the browser pane, as a check only. Break three rules on purpose, run the checks, tick, commit.
+
+Done on 29 December 2026. `src/zip.rs`, `src/epub.rs` and `tools/check-export.py` are built; no command calls them until Task 73, so the program is unchanged at 7,675,904 bytes. Checks passed on Windows (883 tests, 94.59% of lines) and Ubuntu (870). A made-up bilingual book with a cover, a part, front pages, three footnotes, a flag, a gray line, a LitRPG box and a table made a file of 686,704 bytes. `check-export.py` found the same 75 words and 3 footnotes as the chapter files, and saw both a changed word and a broken link in a damaged copy. The chapter, footnote, part page, contents, title page and Malayalam were looked at in the browser pane, where the Malayalam took the font inside the file. Three broken rules were each caught: the CRC, the place of `mimetype`, and the font only in a Malayalam book. No EPUB validator, store or reading app has been tried.
+
+One addition to the rules: a heading or title-page line that is mostly in Malayalam also says `lang="ml"`, so that it too has the font. A line that is mostly in Latin letters, with a Malayalam word in it, uses the reader’s own font.
 
 ### Task 72: Write a Word file
 
