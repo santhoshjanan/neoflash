@@ -1042,3 +1042,17 @@ Sticky notes (N02), built as 0.21.0 from Tasks 66 to 69. Approved by the writer 
 - NEO’s own code (`tools/check-neo-copy.js --stickies`) paired the five flags NeoFlash wrote with their notes and found nothing to correct. It then added a note of its own, with its flag, and one from another device; NeoFlash read the same list, showed NEO’s two lines and Malayalam, and listed the note without a flag under “Not on a page”.
 - Found and fixed before the check: a flag cut and pasted into another chapter left the old chapter in its note; pasted twice, two flags shared one id; a flag pasted after its note was gone had none.
 - Not checked: 150% scaling, a screen reader, live Malayalam input, a real keyboard, the real mouse and macOS. Restoring from a snapshot is covered by tests only.
+
+## Task 74: acceptance of 0.22.0 · 29 December 2026
+
+EPUB and Word export (X02), built as 0.22.0 from Tasks 70 to 74. Waiting for the writer’s approval. Not released. **No EPUB store, EPUB validator or reading device has been tried.**
+
+- `check.ps1` on Windows: 907 tests passed, 12 ignored, 94.67% line coverage. Ubuntu: 893 passed, 13 ignored. Clippy was clean on both, and the release build for Windows succeeded.
+- `neoflash.exe` is 7,906,816 bytes, 230,912 more than 0.21.0. It used 25 MB of memory at the Bookshelf with three made-up books, and at most 90 MB while exporting a book of 300,000 words (measured in Task 73).
+- Six files, by keys in the built program, from made-up books: a bilingual novel with a part, front pages, a cover and three footnotes; a story of one chapter; and a damaged chapter with unknown formatting, which the page shows as Reading only. `check-export.py` matched the four files of the first two books.
+- In the damaged book, `&mdash;`, `&hellip;` and `&amp` without its semicolon are exported as typed, because the page shows them so; a browser would read them as —, … and &. NeoFlash leaves such a chapter Reading only, and NEO does not write these. With the three spelled as read, both files matched.
+- M03: the chapter title, the conjuncts and the chillus are the same code points in both files as in the chapter, with three zero width joiners and one non-joiner. The EPUB, shown in the browser pane with the font inside it, forms them as the page does.
+- **The Word file looks different on this computer.** Rachana is not installed for Windows: NeoFlash carries its own copy, and the Word file only names the font. Word drew the Malayalam in Kartika, where ന്റെ and സ്ത്രീ are written with a visible chandrakkala. The record of Task 72, “the Malayalam in Rachana”, was the font the file names and not the one drawn. Installing Rachana, or putting the font inside the Word file, would change this; neither was done.
+- The chapter list draws Malayalam in another font than the page does, and shows ന്റെ the same way as Kartika. This was so before 0.22.0.
+- Word opened all three Word files read-only without showing them: the novel has 9 pages and 3 footnotes.
+- Not checked: the save windows of Linux and macOS, a network drive, Controlled folder access refusing a save, live Malayalam input, a real keyboard, the real mouse and macOS.

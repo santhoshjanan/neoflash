@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 65 are built, as 0.17.0, and Tasks 66 to 69 as 0.21.0; the writer approved both on 29 December 2026. The writer starts each task.
+**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 65 are built, as 0.17.0, and Tasks 66 to 69 as 0.21.0; the writer approved both on 29 December 2026. Tasks 70 to 74 are built as 0.22.0 and wait for approval. The writer starts each task.
 
 **Goal:** A writer can add footnotes, leave a "come back to this" note at any place in the story, and turn the finished book into an EPUB or a Word file.
 
@@ -555,10 +555,12 @@ Different from the text above: `Msg::Exported` carries the result only. The syst
 
 ### Task 74: Accept and record 0.22.0
 
-- [ ] Set the version to 0.22.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
-- [ ] Run `tools/check-export.py` on both files of three made-up books: a bilingual novel with parts, front pages and footnotes; one short story without chapters; and a copy with damaged and unknown formatting.
-- [ ] Compare the Malayalam chapter openings, conjuncts and chillus in both files with the page, for row M03.
-- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README and the [handoff notes](../README.md). Say that no EPUB store or reading device has been tried. Commit. Ask the writer to open both files in the programs they use.
+- [x] Set the version to 0.22.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [x] Run `tools/check-export.py` on both files of three made-up books: a bilingual novel with parts, front pages and footnotes; one short story without chapters; and a copy with damaged and unknown formatting.
+- [x] Compare the Malayalam chapter openings, conjuncts and chillus in both files with the page, for row M03.
+- [x] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README and the [handoff notes](../README.md). Say that no EPUB store or reading device has been tried. Commit. Ask the writer to open both files in the programs they use.
+
+Done on 29 December 2026 as 0.22.0, [with results](../../design/review.md#task-74-acceptance-of-0220--29-december-2026). The story without chapters is a book with one chapter and no front pages. The status line said “Exported · file” after Task 73 and now says “Exported: file”, as approved.
 
 ## Not in this plan
 

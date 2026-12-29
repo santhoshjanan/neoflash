@@ -42,7 +42,7 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 |S03|saving|Create, compare, restore, prune and delete snapshots without losing the current draft|snapshots snapshot-order snapshot-thinning snapshot-comparison snapshot-delete|Partial. [0.14.0](design/review.md#n6-build-1-native-results--24-december-2026): taking, comparing and restoring, read both ways with NEO's own code. [R02](../src/restore_tests.rs#L120) covers backup of unlisted files before restore. Deleting and the 30-day clean-up are not built.|
 |S04|main|Restore from daily ZIP and verify retention and unreadable-file handling|filesystem|Pending|
 |X01|find|Import DOCX, Markdown and text, detect chapters and breaks, insert chapters in an existing book|import import-chapters|Pending|
-|X02|print|Export and reopen EPUB, Word, HTML, Markdown and plain text, compare structure and notes|footnotes manuscript|Pending|
+|X02|print|Export and reopen EPUB, Word, HTML, Markdown and plain text, compare structure and notes|footnotes manuscript|Partial. EPUB and Word are exported from File (0.22.0, [results](design/review.md#task-74-acceptance-of-0220--29-december-2026)) and read back by `tools/check-export.py`. No EPUB store, validator or reading device has been tried. HTML, Markdown, plain text and importing the files again are not built.|
 |X03|print|Check manuscript and paperback PDF, trim sizes, margins, bookmarks, pagination and embedded fonts|print trims manuscript|Pending|
 |X04|main|Prepare timestamped PDF email draft and check fingerprint without sending|email-draft|Pending|
 |A01|menu|Exercise translated menus, keyboard reference, accessibility, first run and release notes|whats-new window-icon|Partial. [N3 Part 3](design/review.md#n3-part-3-native-results--24-december-2026): a native menu bar, a keyboard reference and About on Windows. Translated menus, a screen reader, first run and release notes are not done.|
@@ -50,6 +50,6 @@ The State column shows what has been built. M rows are NeoFlash enhancements. A0
 |A03|core|Track mobile Pocket behavior separately for later scope review|pocket pocket-page pocket-keyboard-room|Pending|
 |M01|typing|Confirm or cancel Malayalam composition, edit surrounding text and undo exactly once|—|Pending|
 |M02|editor|Verify fallback, conjuncts, chillus, mixed-script wrapping, selection and hit testing|—|Pending|
-|M03|print|Compare Malayalam after save, reopen and export, including chapter openings|—|Pending|
+|M03|print|Compare Malayalam after save, reopen and export, including chapter openings|—|Partial. EPUB and Word keep the same code points for a chapter title, conjuncts and chillus, and the EPUB looks as the page does. Word uses another font where Rachana is not installed ([0.22.0](design/review.md#task-74-acceptance-of-0220--29-december-2026)). Live input remains to check.|
 
 For each verified case link the Rust test, manual evidence where needed, platform, NeoFlash revision and upstream revision. Record deliberate improvements with the original behavior and reason for the difference. Reopen affected cases when upstream changes.

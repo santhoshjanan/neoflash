@@ -31,6 +31,14 @@ Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. 
 - One set of shelves for every library, with **Works in Progress** and **Completed**. Mark a book as completed, move it, or drag it; make, rename, reorder and delete shelves. How to use them is under the Bookshelf below.
 - NEO reads the changed library, with each book on one shelf.
 
+## EPUB and Word in 0.22.0, not released yet
+
+- With a book open on its page, File has **Export as EPUB…** and **Export as Word…** (Alt, F, then E or W).
+- The file has the title page, the front pages, parts and chapters, and footnotes as real footnotes. Flags and Outline lines are left out. An EPUB has the cover.
+- The window opens in the folder of the last export, and the first time in `NeoFlash` in your home folder. A file is never written inside a library.
+- A Word file names the Malayalam font and does not carry it. Without Rachana installed, Word shows Malayalam in another font. An EPUB carries Rachana.
+- No EPUB store or reading device has been tried. Text files cannot be exported.
+
 ## Sticky notes in 0.21.0, not released yet
 
 - Ctrl+Shift+X leaves a flag at the caret and opens its note in a box under the page. Beside a flag it opens that note. Enter or Escape goes back, and Shift+Enter adds a line.

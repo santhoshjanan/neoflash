@@ -100,6 +100,8 @@ Added with Task 67, from the same plan: **Sticky note** in Edit (Ctrl+Shift+X) a
 
 Added with Task 68, from the same plan: **Sticky notes** in View and at the head of its screen, **Go to**, **Resolve**, **Close** and “Not on a page”. Added while building and not yet approved: “Enter goes to the flag. Delete resolves the note.”, “No sticky notes. Press Ctrl+Shift+X on the page to leave one.”, “It is back.” after an undo there, “In a paragraph that NeoFlash cannot change.” under such a note, and “This chapter has Outline lines and cannot be joined yet.” in place of the message that also named flags. “This chapter has flags from NEO and cannot be removed yet.” is gone. Task 69 added no labels.
 
+Added with Task 73, from the same plan: **Export as EPUB…** and **Export as Word…** in File, “Exported: ” with the filename, “Not exported · ” with the reason, and “There’s nothing in this book to export yet.” Added while building and not yet approved, each after “Not exported · ”: “NeoFlash cannot write in this folder. Choose another folder.”, “That folder is inside a library. Choose another folder.”, “(filename) is already there. Choose it in the window to replace it.”, “Close (filename) in the other program and try again.” (in the plan) and “The export stopped unexpectedly.”
+
 ## Compatibility rule
 
 Translate labels at the presentation boundary. Preserve `authorName`, `penNames`, `fonts`, `features`, `countUnit` (`words` or `chars`), `dailyGoal`, `dayEndsAt`, `wordGoal` and `dailyCounts`. Keep unknown values round-trippable. Never rewrite a writer’s prose, titles, names or shelf names to match UI vocabulary. Verify both directions against `index.html`, `app/shelf.js`, `app/options.js`, `app/core.js` and `app/editor.js` when updating the reference.
