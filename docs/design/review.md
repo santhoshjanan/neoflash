@@ -991,3 +991,11 @@ New shelf is in the Bookshelf header and at the end of Move to…. Enter or Shif
 - A rename stopped by a read-only library, and finished by doing it again, is covered by a test, not tried by hand.
 - Found and fixed: the name box was white in the dark dialog.
 - Malayalam was typed into the name box with posted characters. Not checked: live Malayalam input, a real keyboard, the right mouse button, a screen reader and macOS.
+
+## Task 78: dragging books and shelves · 29 December 2026
+
+A cover can be dragged to another shelf, and a shelf by its name to another’s place. The shelf that would take it is outlined.
+
+- `check.ps1` on Windows: 760 tests passed, 7 ignored, 94.42% line coverage. Ubuntu: 747 passed, 8 ignored, on a second run; the first had the known “Recovery is busy” failure in one unrelated test. Clippy was clean on both, and the release build for Windows succeeded.
+- With the mouse in the built program, on made-up libraries: a book was dragged to Completed and the Completed shelf to the top. Both were written. A drag ending on the same cover opened nothing, a click still opened the book, and Escape cancelled a drag.
+- Not checked: the wheel during a drag, a touchpad, a touch screen and macOS. There is no scrolling at the edges, so a far shelf needs the wheel or Move to….

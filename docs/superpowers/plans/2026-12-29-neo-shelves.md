@@ -144,9 +144,16 @@
 - Consumes the move and order rules above.
 - `Msg::ShelfDrag(Dragged)`, `Msg::ShelfOver(String)`, `Msg::ShelfDrop`, with `enum Dragged { Book(Item), Shelf(String) }`.
 
-- [ ] **Step 1: Failing tests** by messages: a book dropped on another shelf moves; dropped on its own shelf, on a bound shelf or outside, nothing is written; a press without movement still opens the book; a shelf dropped on another takes its place; Escape ends a drag.
-- [ ] **Step 2** Implement with `mouse_area` on covers, names and shelves, as the chapter list's drag does (`Msg::Drag`, `Msg::Drop`). Mark the shelf under the pointer with the focus colour.
-- [ ] **Step 3** Run the checks, commit `Drag books between shelves`.
+- [x] **Step 1: Failing tests** by messages: a book dropped on another shelf moves; dropped on its own shelf, on a bound shelf or outside, nothing is written; a press without movement still opens the book; a shelf dropped on another takes its place; Escape ends a drag.
+- [x] **Step 2** Implement with `mouse_area` on covers, names and shelves, as the chapter list's drag does (`Msg::Drag`, `Msg::Drop`). Mark the shelf under the pointer with the focus colour.
+- [x] **Step 3** Run the checks, commit `Drag books between shelves`.
+
+**Built on 29 December 2026** with these rulings.
+
+- A cover's button takes the press, so `mouse_area` cannot start the drag. `Msg::ShelfPoint(Dragged, bool)` says what is under the pointer, in place of `ShelfDrag`, and the press, movement and release are the chapter list's `Msg::Pressed`, `Msg::Drag` and `Msg::Drop`.
+- `ShelfOver` carries the shelf's place, not its name, since a bound shelf may share one.
+- The code is in `src/shelf_drag.rs`.
+- The Bookshelf does not scroll by itself at its edges during a drag.
 
 ### Task 79: Accept and record 0.18.0
 
