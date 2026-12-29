@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in this session. Steps use checkbox (`- [ ]`) syntax for tracking. The writer starts each task.
 
-**Status** Written on 29 December 2026. **Waiting for the writer's approval.** No code yet.
+**Status** Written on 29 December 2026. **Approved** by the writer. Task 84 is built.
 
 **Goal:** A book's own cover picture shows on the Bookshelf, and the writer can set, replace, hide and remove it, with NEO showing the same picture.
 
@@ -59,8 +59,8 @@ pub hidden: bool,             // it has a picture that is not shown
 - The cache key of a picture is `"\0"` followed by its full path, which no seed can be. `Msg::Painted` with no pixels marks the key as failed, and the painted cover is asked for instead.
 - Cloud files are told as `import.rs` tells them.
 
-- [ ] Ask the writer before downloading `zune-jpeg`, `zune-core`, `image-webp` and whatever else the lock file adds: give each name, version, size and crates.io as the source.
-- [ ] Write the failing tests:
+- [x] Ask the writer before downloading `zune-jpeg`, `zune-core`, `image-webp` and whatever else the lock file adds: give each name, version, size and crates.io as the source.
+- [x] Write the failing tests:
   - `a_picture_fills_the_cover`: a made 400 × 100 PNG with a red middle third gives 142 × 204 × 4 bytes, all red and opaque.
   - `png_jpeg_and_webp_are_read`, from three tiny made files; `the_contents_decide_the_type`: a PNG named `.jpg` is read, text named `.png` is `NotAPicture`.
   - `large_files_are_refused_unread`: 30 MB and one byte, and a header claiming 8000 × 6000, give `TooLarge`.
@@ -68,10 +68,18 @@ pub hidden: bool,             // it has a picture that is not shown
   - `a_missing_or_cloud_file_says_which`.
   - `neo_chooses_the_picture`: each `coverMode` case above, and `..\x.png`, `C:\x.png` and `art-1.png` give none.
   - `a_pictured_book_shows_no_title`, `a_broken_picture_falls_back_to_paint`.
-- [ ] Run `cargo test --locked pictures`. Expected: fails, as there is no `pictures`.
-- [ ] Add `image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }`, write the code, and run all tests. Expected: pass.
-- [ ] Measure the three limits with a release build, three runs each, on 100 made-up books with a 1600 × 2400 JPEG against the same books without. Also record the peak memory while they load. **If a limit is missed, stop and tell the writer before Task 85.**
-- [ ] `./check.ps1` and Ubuntu. Commit: `Show a book's own cover picture`.
+- [x] Run `cargo test --locked pictures`. Expected: fails, as there is no `pictures`.
+- [x] Add `image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }`, write the code, and run all tests. Expected: pass.
+- [x] Measure the three limits with a release build, three runs each, on 100 made-up books with a 1600 × 2400 JPEG against the same books without. Also record the peak memory while they load. **If a limit is missed, stop and tell the writer before Task 85.**
+- [x] `./check.ps1` and Ubuntu. Commit: `Show a book's own cover picture`.
+
+**Built on 29 December 2026, and stopped: one limit is missed.** The writer decides before Task 85.
+
+- On Windows 793 tests passed, 9 ignored; Ubuntu passed 780. 13 packages were downloaded with the writer's yes: 4 new, and 9 more that only Ubuntu lacked.
+- **Program size: 873,472 bytes over 0.19.0, limit 700 KB. Missed.** By format, built without the others: all three 873,472; PNG and JPEG 624,640; JPEG only 474,624; PNG only 229,888.
+- Memory with 100 pictures, 100% scale: 49.4 to 49.9 MB against 49.1 to 49.2 MB painted. Within 10 MB. While loading it peaks at 121 to 128 MB for about 1.5 s.
+- Time to show 100 pictures of 841 KB each: 1.4 to 1.5 s, within 3 s. It was first 5.3 s: the interface library runs a batch of tasks on one thread. Up to four threads now read and paint.
+- `pictures::check` is unused until Task 86 and is allowed to be.
 
 ### Task 85: Set, replace, hide and remove
 
