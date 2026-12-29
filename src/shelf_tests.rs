@@ -1752,3 +1752,67 @@ fn a_cover_that_cannot_be_saved_says_so() {
     assert!(failed.starts_with("Cover not changed. "), "{failed}");
     assert_eq!(seed_of(&app, id, "book-sea"), "book-sea");
 }
+// Gives the book in the copy a picture, as NEO would.
+fn pictured(app: &mut App, dir: &Path, folder: &str) -> (String, PathBuf) {
+    let file = dir.join(folder).join("cover-7.png");
+    ::image::RgbImage::from_pixel(30, 40, ::image::Rgb([200, 0, 0]))
+        .save(&file)
+        .unwrap();
+    let list = dir.join(folder).join("book.json");
+    let mut meta: serde_json::Value = serde_json::from_slice(&fs::read(&list).unwrap()).unwrap();
+    meta["coverImage"] = "cover-7.png".into();
+    fs::write(&list, meta.to_string()).unwrap();
+    app.enter_shelf();
+    let key = asked(app).into_iter().find(|key| key.starts_with('\0'));
+    (key.unwrap(), file)
+}
+#[test]
+fn a_pictured_book_shows_no_title() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let (key, file) = pictured(&mut app, &dir, "book-sea");
+    assert_eq!(key, format!("\0{}", file.display()));
+    assert!(crate::studio::tests::drawn(&app).contains(&"The Sea".to_string()));
+    let (width, height) = app.art_size();
+    let pixels = crate::pictures::read(&file, width, height).unwrap();
+    let _ = app.update(Msg::Painted(key.clone(), 1.0, pixels));
+    assert!(!crate::studio::tests::drawn(&app).contains(&"The Sea".to_string()));
+    // Keys still say which book it is.
+    assert!(labels(&app).contains(&"The Sea".into()));
+    // Taken away by another program, the cached picture harms nothing.
+    fs::remove_file(&file).unwrap();
+    app.enter_shelf();
+    let _ = crate::studio::tests::drawn(&app);
+}
+#[test]
+fn a_broken_picture_falls_back_to_paint() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    let (key, _) = pictured(&mut app, &dir, "book-sea");
+    let _ = app.update(Msg::Painted(key.clone(), 1.0, Vec::new()));
+    assert!(app.covers.contains_key("book-sea"));
+    assert!(!app.covers.contains_key(&key));
+    assert!(!asked(&mut app).contains(&key));
+    assert!(crate::studio::tests::drawn(&app).contains(&"The Sea".to_string()));
+}
+#[test]
+fn covers_are_made_by_several_workers() {
+    let desk = Desk::new();
+    let file = desk.file("broken.png", "not a picture");
+    let mut wanted: Vec<_> = (0..9).map(|n| format!("book-{n}")).collect();
+    wanted.push(format!("\0{}", file.display()));
+    let made = art::make(wanted.clone(), 14, 20);
+    let mut made: Vec<_> = iced::futures::executor::block_on_stream(made).collect();
+    made.sort();
+    wanted.sort();
+    let keys: Vec<_> = made.iter().map(|(key, _)| key.clone()).collect();
+    assert_eq!(keys, wanted);
+    for (key, pixels) in made {
+        let length = if key.starts_with('\0') {
+            0
+        } else {
+            14 * 20 * 4
+        };
+        assert_eq!(pixels.len(), length, "{key:?}");
+    }
+}

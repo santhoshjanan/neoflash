@@ -1,7 +1,12 @@
 // The pictures on the covers: which seed a book has, what still has to be
 // painted, and the pictures that are ready.
 use super::*;
+use iced::futures::channel::mpsc::{UnboundedReceiver, unbounded};
 use iced::widget::image::Handle;
+use std::{
+    sync::{Arc, Mutex},
+    thread,
+};
 
 // The size of a picture inside its tile, before the screen's scale.
 pub const ART: (f32, f32) = (142., 204.);
@@ -20,6 +25,27 @@ impl App {
             (ART.1 * scale).round() as u32,
         )
     }
+    // What the cover shows: the writer's picture, or the seed to paint from.
+    // A picture's key starts with NUL, which no seed can.
+    pub fn art_key(&self, item: &Item) -> Option<String> {
+        if let Item::Book(id, folder) = item
+            && let Some(name) = self
+                .entry(*id, folder)
+                .and_then(|book| book.picture.as_ref())
+        {
+            let file = self.library.path(*id)?.join(folder).join(name);
+            let key = format!("\0{}", file.display());
+            if !self.broken.contains(&key) {
+                return Some(key);
+            }
+        }
+        self.seed(item)
+    }
+    fn entry(&self, id: BookId, folder: &str) -> Option<&crate::neo::Entry> {
+        let (_, found) = self.copies.iter().find(|(known, _)| *known == id)?;
+        let mut books = found.as_ref()?.shelves.iter().flat_map(|s| &s.books);
+        books.find(|book| book.folder == folder)
+    }
     // What a cover is painted from. A file or library that is away has none.
     pub fn seed(&self, item: &Item) -> Option<String> {
         match item {
@@ -35,9 +61,7 @@ impl App {
                 ))
             }
             Item::Book(id, folder) => {
-                let (_, found) = self.copies.iter().find(|(known, _)| known == id)?;
-                let mut books = found.as_ref()?.shelves.iter().flat_map(|s| &s.books);
-                let book = books.find(|book| book.folder == *folder)?;
+                let book = self.entry(*id, folder)?;
                 Some(book.cover.clone().unwrap_or_else(|| folder.clone()))
             }
             Item::Gone(_) => None,
@@ -119,8 +143,8 @@ impl App {
         let seeds: Vec<_> = shelves
             .iter()
             .flat_map(|shelf| &shelf.items)
-            .filter_map(|item| self.seed(item))
-            .filter(|seed| !self.covers.contains_key(seed))
+            .filter_map(|item| self.art_key(item))
+            .filter(|key| !self.covers.contains_key(key))
             .collect();
         let mut wanted = Vec::new();
         for seed in seeds {
@@ -130,21 +154,27 @@ impl App {
         }
         wanted
     }
-    // Paints what is wanted, each on a thread of the pool.
+    // Paints or reads what is wanted, away from the typing thread.
     pub fn paint_covers(&mut self) -> Task<Msg> {
+        let wanted = self.wanted_covers();
+        if wanted.is_empty() {
+            return Task::none();
+        }
         let scale = self.art_scale();
         let (width, height) = self.art_size();
-        Task::batch(self.wanted_covers().into_iter().map(|seed| {
-            let painted = seed.clone();
-            Task::perform(
-                async move { crate::covers::paint(&painted, width, height) },
-                move |pixels| Msg::Painted(seed.clone(), scale, pixels),
-            )
-        }))
+        Task::run(make(wanted, width, height), move |(key, pixels)| {
+            Msg::Painted(key, scale, pixels)
+        })
     }
     pub fn keep_cover(&mut self, seed: String, scale: f32, pixels: Vec<u8>) {
         // Painted before the screen's scale changed.
         if scale != self.art_scale() {
+            return;
+        }
+        // The painted cover is asked for in its place.
+        if pixels.is_empty() {
+            self.covers.remove(&seed);
+            self.broken.insert(seed);
             return;
         }
         let (width, height) = self.art_size();
@@ -157,4 +187,32 @@ impl App {
             self.covers.clear();
         }
     }
+}
+
+// A few threads take the pictures in turn. The interface library would make
+// them all on one. More threads would hold more large photos at once.
+pub fn make(wanted: Vec<String>, width: u32, height: u32) -> UnboundedReceiver<(String, Vec<u8>)> {
+    let (send, made) = unbounded();
+    let workers = thread::available_parallelism().map_or(1, |n| n.get().min(4));
+    let wanted = Arc::new(Mutex::new(wanted.into_iter()));
+    for _ in 0..workers {
+        let (wanted, send) = (Arc::clone(&wanted), send.clone());
+        thread::spawn(move || {
+            loop {
+                let next = wanted.lock().ok().and_then(|mut all| all.next());
+                let Some(key) = next else { break };
+                let pixels = match key.strip_prefix('\0') {
+                    // No pixels say that it could not be read.
+                    Some(file) => {
+                        crate::pictures::read(Path::new(file), width, height).unwrap_or_default()
+                    }
+                    None => crate::covers::paint(&key, width, height),
+                };
+                if send.unbounded_send((key, pixels)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    made
 }

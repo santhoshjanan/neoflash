@@ -11,6 +11,8 @@ fn shelf(name: &str, books: &[&str]) -> neo::Shelf {
         goal: 0,
         author: String::new(),
         cover: None,
+        picture: None,
+        hidden: false,
     });
     neo::Shelf {
         name: name.into(),

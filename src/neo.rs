@@ -27,6 +27,39 @@ pub struct Entry {
     pub author: String,
     // The seed of the cover that was chosen here.
     pub cover: Option<String>,
+    // The file of the writer's own picture, where NEO would show it.
+    pub picture: Option<String>,
+    // It has a picture that is not shown.
+    pub hidden: bool,
+}
+// A cover picture as NEO names it: cover-123.png.
+pub fn art_name(name: &str) -> bool {
+    let parts = name
+        .strip_prefix("cover-")
+        .and_then(|rest| rest.split_once('.'));
+    parts.is_some_and(|(number, kind)| {
+        !number.is_empty()
+            && number.bytes().all(|byte| byte.is_ascii_digit())
+            && ["png", "jpg", "webp"].contains(&kind)
+    })
+}
+// NEO's own choice between the writer's picture and the covers it draws.
+fn art(meta: &Value) -> (Option<String>, bool) {
+    let Some(name) = trimmed(&meta["coverImage"]).filter(|name| art_name(name)) else {
+        return (None, false);
+    };
+    let painted = &meta["coverArt"];
+    let done = painted["status"] == "done" && trimmed(&painted["file"]).is_some();
+    let hidden = match meta["coverMode"].as_str() {
+        Some("abstract") => true,
+        Some("painted") => done,
+        _ => false,
+    };
+    if hidden {
+        (None, true)
+    } else {
+        (Some(name), false)
+    }
 }
 
 fn names(dir: &Path) -> io::Result<Vec<String>> {
@@ -130,6 +163,8 @@ pub fn overview(dir: &Path) -> io::Result<Overview> {
                     goal: meta["wordGoal"].as_u64().unwrap_or(0),
                     author: trimmed(&meta["author"]).unwrap_or_default(),
                     cover: trimmed(&meta["neoflashCover"]),
+                    picture: art(&meta).0,
+                    hidden: art(&meta).1,
                 }),
                 None => missing += 1,
             }

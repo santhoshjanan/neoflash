@@ -1793,8 +1793,11 @@ impl App {
         let art = item
             .as_ref()
             .filter(|_| !missing)
-            .and_then(|item| self.seed(item))
-            .and_then(|seed| self.covers.get(&seed).cloned().flatten());
+            .and_then(|item| self.art_key(item))
+            .and_then(|key| Some((key.starts_with('\0'), self.covers.get(&key)?.clone()?)));
+        // A writer's own picture carries its own title, as in NEO.
+        let own = art.as_ref().is_some_and(|(own, _)| *own);
+        let art = art.map(|(_, handle)| handle);
         let pictured = art.is_some();
         // On a picture, words stand on a plate, so they can be read on any art.
         let plate = |words: Element<'static, Msg>| -> Element<'static, Msg> {
@@ -1832,8 +1835,8 @@ impl App {
             let place =
                 (!place.is_empty()).then(|| plate(small_print(break_words(&place, small), small)));
             let words = column![
-                plate(title.into()),
-                author,
+                (!own).then(|| plate(title.into())),
+                author.filter(|_| !own),
                 space().height(Fill),
                 missing.then(|| text("File not found").size(13).color(GOLD)),
                 place,

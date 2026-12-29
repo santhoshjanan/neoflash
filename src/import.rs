@@ -119,6 +119,12 @@ pub fn check(source: &Path, destination: &Path) -> io::Result<()> {
     Ok(())
 }
 
+// Whether the file is only in the cloud, so that reading it would fetch it.
+pub fn in_cloud(path: &Path, data: &fs::Metadata) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let (windows, mac) = marks(data);
+    away(&name, windows, mac)
+}
 // A stand-in for a file that a cloud service has not brought to this computer.
 fn away(name: &str, windows: u32, mac: u32) -> bool {
     const OFFLINE: u32 = 0x1000;

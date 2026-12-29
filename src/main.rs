@@ -10,6 +10,7 @@ mod covers;
 mod darlings;
 mod darlings_page;
 mod darlings_view;
+mod pictures;
 use clock::Now;
 mod dialog;
 mod document;
@@ -346,6 +347,8 @@ struct App {
     shelf_held: Option<shelf::Held>,
     // The pictures on the covers, by seed. None while one is painted.
     covers: std::collections::HashMap<String, Option<iced::widget::image::Handle>>,
+    // Pictures that could not be read, by their keys.
+    broken: std::collections::HashSet<String>,
     // The screen's scale; 0 until it is told.
     scale: f32,
     naming: Option<Naming>,
@@ -451,6 +454,7 @@ impl Default for App {
             shelf_point: None,
             shelf_held: None,
             covers: Default::default(),
+            broken: Default::default(),
             scale: 0.,
             naming: None,
             past: None,

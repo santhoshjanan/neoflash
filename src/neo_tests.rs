@@ -293,3 +293,58 @@ fn a_book_tells_its_author_and_its_cover() {
     let sea = books.iter().find(|b| b.folder == "book-sea").unwrap();
     assert_eq!((sea.author.as_str(), sea.cover.as_deref()), ("", None));
 }
+#[test]
+fn neo_chooses_the_picture() {
+    let dir = tempdir().unwrap();
+    let done = r#","coverArt":{"status":"done","file":"art-1.png"}"#;
+    let cases = [
+        (r#""cover-1.png""#.to_string(), Some("cover-1.png"), false),
+        (
+            r#""cover-23.jpg","coverMode":"image""#.to_string(),
+            Some("cover-23.jpg"),
+            false,
+        ),
+        (
+            r#""cover-1.webp","coverMode":"abstract""#.to_string(),
+            None,
+            true,
+        ),
+        (
+            format!(r#""cover-1.png","coverMode":"painted"{done}"#),
+            None,
+            true,
+        ),
+        (
+            r#""cover-1.png","coverMode":"painted""#.to_string(),
+            Some("cover-1.png"),
+            false,
+        ),
+        (
+            format!(r#""cover-1.png"{done}"#),
+            Some("cover-1.png"),
+            false,
+        ),
+        (r#""..\\x.png""#.to_string(), None, false),
+        (r#""C:\\cover-1.png""#.to_string(), None, false),
+        (r#""art-1.png""#.to_string(), None, false),
+        (r#""cover-.png""#.to_string(), None, false),
+        (r#""cover-1.gif""#.to_string(), None, false),
+        ("null".to_string(), None, false),
+    ];
+    put(
+        dir.path(),
+        "library.json",
+        r#"{"shelves":[{"name":"S","bookIds":["book-a"]}]}"#,
+    );
+    for (cover, picture, hidden) in cases {
+        let meta = format!(r#"{{"title":"A","coverImage":{cover}}}"#);
+        put(dir.path(), "book-a/book.json", &meta);
+        let found = overview(dir.path()).unwrap();
+        let book = &found.shelves[0].books[0];
+        assert_eq!(
+            (book.picture.as_deref(), book.hidden),
+            (picture, hidden),
+            "{meta}"
+        );
+    }
+}
