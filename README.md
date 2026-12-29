@@ -26,6 +26,15 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
 
+## Footnotes in 0.17.0, not released yet
+
+- Ctrl+Shift+N adds a footnote at the caret, or opens the one beside it, in a box under the page. Enter or Escape goes back.
+- Numbers run through the book and are counted again when text or chapters move. Footnotes are not counted as words.
+- Backspace over a number removes the footnote. Its words go to Darlings, and Ctrl+Z brings it back.
+- A copied or cut passage keeps its footnotes, bold and italics inside NeoFlash. Other programs get the words alone. Ctrl+Shift+V pastes the words alone.
+- File, then **Options…**, has **Footnotes**. Turning it off hides no footnote.
+- Footnotes are in NEO's format, and each program reads the other's. Text files have no footnotes.
+
 ## Notes in 0.16.0, not released yet
 
 - View, then **Notes**, opens a page beside the story for anything worth remembering. Escape goes back to the story. Notes are saved by themselves and never count as story words.

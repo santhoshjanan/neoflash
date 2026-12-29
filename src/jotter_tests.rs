@@ -65,6 +65,36 @@ fn kept(book: &Path) -> Vec<String> {
     all.iter().map(|d| d.text().to_owned()).collect()
 }
 
+// For acceptance: tools/check-neo-copy.js --footnotes <library> <book> <folder>
+//   NEOFLASH_COPY=<folder>/<book> NEOFLASH_NAMES=<its output> cargo test footnotes_match -- --ignored
+#[test]
+#[ignore = "needs a copy and the output of tools/check-neo-copy.js"]
+fn footnotes_match_what_neo_reads_and_writes() {
+    let var = |name| std::env::var_os(name).expect("both variables are set");
+    let book = PathBuf::from(var("NEOFLASH_COPY"));
+    let printed = std::fs::read_to_string(var("NEOFLASH_NAMES")).unwrap();
+    let theirs = printed
+        .lines()
+        .filter_map(|l| l.strip_prefix("NEO footnote\t"));
+    let theirs: Vec<serde_json::Value> = theirs.map(|l| serde_json::from_str(l).unwrap()).collect();
+    let meta: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(book.join("book.json")).unwrap()).unwrap();
+    let (mut ours, mut first) = (Vec::new(), 1);
+    for id in meta["chapterOrder"].as_array().unwrap() {
+        let id = id.as_str().unwrap();
+        let file = book.join(format!("chapters/{id}.html"));
+        let html = std::fs::read_to_string(file).unwrap_or_default();
+        let chapter = Chapter::parse(&html).unwrap();
+        let (_, numbers) = chapter.numbered(first);
+        for (place, words) in chapter.notes() {
+            let n = numbers.at(place).expect("a number for every footnote");
+            ours.push(serde_json::json!({ "chapter": id, "n": n, "words": words }));
+            first += 1;
+        }
+    }
+    assert!(theirs.len() > 2);
+    assert_eq!(ours, theirs);
+}
 #[test]
 fn the_keys_open_no_new_book() {
     let keys = |modifiers| {

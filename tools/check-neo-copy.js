@@ -20,6 +20,9 @@
 // With --notes <library> <book> <new folder>, NEO's own code reads every page of notes in a
 // duplicate, writes the book's page, writes it again over a version it does not know, and
 // joins the notes of two chapters. The duplicate stays there, for NeoFlash to compare.
+// With --footnotes <library> <book> <new folder>, NEO's own export code numbers and reads
+// every footnote of a book, and each must have the form NEO writes. Then NEO writes two
+// of its own into a duplicate, which stays in the new folder, for NeoFlash to read.
 // First every file by hash. Then what NEO's own storage code reads from each.
 // NEO can repair files as it reads, so it only ever sees disposable duplicates.
 // Loading follows reference/neo/scripts/filesystem.test.js (MIT, Hugh Howey).
@@ -296,6 +299,72 @@ async function darlings(library, book, folder) {
   }
 }
 
+// What footnoteMark asks of a page, to write the mark as a browser would.
+function markElement() {
+  const attrs = [];
+  const set = (name) => ({ set: (value) => { attrs.push([name, String(value)]); } });
+  const escape = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u00a0/g, '&nbsp;');
+  const element = {
+    textContent: '',
+    dataset: Object.defineProperty({}, 'note', set('data-note')),
+    get outerHTML() { return `<span${attrs.map(([name, value]) => ` ${name}="${escape(value)}"`).join('')}>${this.textContent}</span>`; }
+  };
+  return Object.defineProperties(element, { className: set('class'), contentEditable: set('contenteditable') });
+}
+
+async function footnotes(library, book, folder) {
+  if (fs.existsSync(folder)) throw new Error('The new folder is there already');
+  const before = hashes(library);
+  fs.cpSync(library, folder, { recursive: true, preserveTimestamps: true });
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'neoflash-check-'));
+  try {
+    const call = loadNeo(folder, temp);
+    const context = vm.createContext({ document: { createElement: markElement } });
+    vm.runInContext([
+      from('find.js', 'const escHtml =', '// Turn parsed manuscripts'),
+      from('print.js', '// Footnotes in the exports', "// a run's text"),
+      from('print.js', 'function runHtml', '// A no-break space'),
+      from('footnotes.js', 'const FN_CHAR', 'let fnBox'),
+      from('footnotes.js', 'function footnoteMark', 'const footnoteNumber')
+    ].join('\n'), context);
+    const run = (code, values) => { Object.assign(context, values); return vm.runInContext(code, context); };
+    const plain = (words) => textNodes(words).map((node) => node.textContent).join('');
+    const meta = await call('book:readMeta', book);
+    const sections = [];
+    for (const id of meta.chapterOrder) sections.push({ id, paras: [{ html: await call('chapter:read', book, id) || '' }] });
+    let count = 0;
+    for (const section of sections) {
+      const html = section.paras[0].html;
+      const marks = [];
+      const start = run('fnBefore(d, ch)', { d: { sections }, ch: section });
+      run('fnParas(paras, start, mark)', { paras: section.paras, start, mark: (note, n) => { marks.push([note, n]); return ''; } });
+      const all = (html.match(/class=["']?fn\b/g) || []).length;
+      if (marks.length !== all) throw new Error(`NEO's export would lose a footnote: ${book}/${section.id}`);
+      for (const [note, n] of marks) {
+        const words = plain(note);
+        const own = run('runHtml({ fn: words })', { words }).replace(/\u00a0/g, '&nbsp;');
+        if (!html.includes(own)) throw new Error(`NEO writes this footnote another way: ${own}`);
+        console.log(`NEO footnote\t${JSON.stringify({ chapter: section.id, n, words })}`);
+        count++;
+      }
+    }
+    if (!count) throw new Error('The book has no footnotes');
+    // One as NEO leaves it after a paste or an export, and one as it is first typed.
+    const pasted = 'Said by "the ferry men" & <others>';
+    const typed = '\u0d2e\u0d34, the old word\u00a0for rain';
+    const last = sections[sections.length - 1];
+    const was = last.paras[0].html;
+    const added = `<p>Written in NEO${run('runHtml({ fn: words })', { words: pasted })} and typed${run('footnoteMark(words).outerHTML', { words: typed })}.</p>`;
+    await call('chapter:write', book, last.id, was + added, was);
+    if (await call('chapter:read', book, last.id) !== was + added) throw new Error('NEO did not write its chapter');
+    for (const words of [pasted, typed]) console.log(`NEO footnote\t${JSON.stringify({ chapter: last.id, n: ++count, words })}`);
+    console.log(`Read by NEO: ${count - 2} footnotes, and 2 written by NEO`);
+    if (differences(before, hashes(library)).length) throw new Error('Changed by this check');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 // The lines of a page, as NEO's htmlText gives them. NEO's own needs a page in a window.
 function noteLines(html) {
   const text = textNodes((html || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, '$&\n')).map((node) => node.textContent).join('');
@@ -402,6 +471,7 @@ async function main() {
   const [original, copy, ...rest] = process.argv.slice(2);
   if (original === '--created' && copy) return created(copy);
   if (original === '--snapshots' && copy && rest.length === 2) return snapshots(copy, ...rest);
+  if (original === '--footnotes' && copy && rest.length === 2) return footnotes(copy, ...rest);
   if (original === '--darlings' && copy && rest.length === 2) return darlings(copy, ...rest);
   if (original === '--notes' && copy && rest.length === 2) return notes(copy, ...rest);
   if (original === '--days' && copy && rest.length === 1) return days(copy, rest[0]);

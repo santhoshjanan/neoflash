@@ -931,3 +931,36 @@ Notes, built as 0.16.0 from Tasks 56 to 60 of the [plan](../superpowers/plans/20
 - Sticky notes and placeholders beside Notes, and resizing the list, are not built.
 - The menus were chosen by a message to the window, so that nothing went to the program in front.
 - Notes was not looked at on Linux or on a Mac, and no screen reader was used.
+
+
+## N7 Build 1 native results · 29 December 2026
+
+Footnotes, built as 0.17.0 from Tasks 61 to 65 of the [plan](../superpowers/plans/2026-12-25-neo-footnotes-export.md). Not yet tried by the writer. Not released.
+
+**What it does** Ctrl+Shift+N adds a footnote, or opens the one beside the caret, in a box under the page. Numbers run through the book. Removing a footnote puts its words in Darlings. A copied or cut passage keeps its footnotes, bold and italics, and Ctrl+Shift+V pastes the words alone. File, then Options, has Footnotes.
+
+**Automated** On Windows 714 tests pass, with 94.49% of lines. In Ubuntu 702 pass, and Clippy reports nothing on either.
+
+**With NEO's own code** `node tools/check-neo-copy.js --footnotes <library> <book> <new folder>` works on a duplicate. On the library left by the walkthrough, NEO's code read all four footnotes that NeoFlash had saved, with their numbers, found each in the exact form its export looks for, and wrote two more. NeoFlash read all six with the same words and numbers. On made-up libraries the tool failed for a mark NEO would lose, and the comparison failed for one altered number. The two marks written for NEO copy the order a browser gives them, because the tool has no browser.
+
+**By keys in the built program** The book was made up, in English and Malayalam, with a dedication and two chapters.
+
+| Step | Result |
+|---|---|
+| Add footnotes in Chapter 1, then in Chapter 2, then before both | Numbers followed the order of the book |
+| Copy a sentence with bold and a footnote to another chapter, then cut and paste it | **Fault found on Windows, fixed.** The bold and the footnote were lost. After the fix both came along, the numbers were counted again, and the clipboard held the words only |
+| Stop the program while typing in the box, and close the window while typing in it | The words were in the chapter both times |
+| Backspace over a number, then Ctrl+Z | The footnote went to Darlings and came back |
+| Ctrl+Shift+V | The words arrived without the footnotes |
+| Take a snapshot, remove a footnote, restore the chapter | The footnote was back. Its copy stayed in Darlings, as the question says |
+| Move a chapter with footnotes up, remove it, then Ctrl+Z | Numbers were counted again. The removed chapter went to Darlings with its footnotes, and Ctrl+Z brought it back |
+| Open a library for reading only | The number was shown. Nothing could be added or changed, and every file stayed the same |
+| Turn Footnotes off, close and open | It stayed off |
+
+**The fault** Windows adds its own forms of a copied text when the clipboard closes, and raises the clipboard's number as it does. NeoFlash noted the number before closing, so every paste looked like text from another program. The number is now read after closing. The automated tests gave one fixed number, so they could not see it.
+
+**Seen and left** The Snapshots view numbers each chapter's footnotes from 1, while the book numbers them through. A book for reading only shows the number but cannot open the note (R14).
+
+**Size and memory** The program is 6,263,808 bytes. A test run used 26 to 28 MB.
+
+**Not checked** Malayalam typing in the box with an input method, the mouse, the wheel, macOS, and Linux by hand. R01 to R03 still need a person.

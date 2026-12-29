@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Commit on `main`, one tested commit for each task.
 
-**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 64 are built. The writer starts each task.
+**Status** Written on 25 December 2026, after the writer said "Plan these well: such as footnotes, sticky notes or exporting to EPUB or Word." **Approved** by the writer on the same day ("Approve, start Task 61"), with the nine recommended choices, the new labels and the full steps of all three builds. Tasks 61 to 65 are built, as 0.17.0. The writer starts each task.
 
 **Goal:** A writer can add footnotes, leave a "come back to this" note at any place in the story, and turn the finished book into an EPUB or a Word file.
 
@@ -271,10 +271,12 @@ Windows `./check.ps1` passed 698 tests with 94.56% line coverage. Ubuntu passed 
 
 ### Task 65: Accept and record 0.17.0
 
-- [ ] Extend `tools/check-neo-copy.js` with `--footnotes <library> <book> <new folder>`. NEO's own code reads the marks that NeoFlash wrote with the same words and numbers. NeoFlash reads those that NEO wrote.
-- [ ] Set the version to 0.17.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
-- [ ] By keys in the real program, with a made-up bilingual book: everything in Tasks 62 to 64 in one go, a restart in the middle of a note, a snapshot and a restore with footnotes, a chapter with footnotes moved and removed, and a Reading only book.
-- [ ] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+- [x] Extend `tools/check-neo-copy.js` with `--footnotes <library> <book> <new folder>`. NEO's own code reads the marks that NeoFlash wrote with the same words and numbers. NeoFlash reads those that NEO wrote.
+- [x] Set the version to 0.17.0. Run `./check.ps1`, the Ubuntu tests and Clippy, and rebuild.
+- [x] By keys in the real program, with a made-up bilingual book: everything in Tasks 62 to 64 in one go, a restart in the middle of a note, a snapshot and a restore with footnotes, a chapter with footnotes moved and removed, and a Reading only book.
+- [x] Record results, size and memory in [review](../../design/review.md). Update parity, terminology, README, the keyboard list and the [handoff notes](../README.md). Commit. Ask the writer to try it.
+
+**Built.** [Results](../../design/review.md#n7-build-1-native-results--29-december-2026). The walkthrough found that on Windows every paste of a copied passage was taken for text from another program, so bold and footnotes were lost. It is fixed, with a test. The keyboard list now names Ctrl+Shift+V.
 
 ## Build 2 · Sticky notes (0.18.0)
 

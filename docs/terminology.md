@@ -67,7 +67,7 @@ Approved with N1 on 24 December 2026: Save your changes first?, Save this draft 
 
 Introduced with R01 on 29 December 2026, pending walkthrough. “Save text copy…” keeps the recovered draft available for Retry. “Discard draft…” asks for confirmation before removing the recovery copy and leaving for the Bookshelf.
 
-Introduced with R03 on 29 December 2026, pending walkthrough. “Paste as plain text” (Ctrl+Shift+V, Command+Shift+V on macOS) inserts the words without styles or footnotes. Edit offers this choice while a rich copy is available.
+Introduced with R03 on 29 December 2026, tried by keys in the 0.17.0 walkthrough and not yet approved by the writer. It is also in the keyboard list. “Paste as plain text” (Ctrl+Shift+V, Command+Shift+V on macOS) inserts the words without styles or footnotes. Edit offers this choice while a rich copy is available.
 
 Added in 0.10.0 while the writer was away, not yet approved: My Library, Title and author…, Title, Author, The book was not made, and the messages that a library or book could not be made. The setup words are the walkthrough’s.
 
