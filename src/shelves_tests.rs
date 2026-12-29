@@ -9,6 +9,8 @@ fn shelf(name: &str, books: &[&str]) -> neo::Shelf {
         title: (*folder).into(),
         words: 0,
         goal: 0,
+        author: String::new(),
+        cover: None,
     });
     neo::Shelf {
         name: name.into(),

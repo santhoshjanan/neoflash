@@ -1581,3 +1581,79 @@ fn a_second_window_or_a_dialog_takes_hold_of_nothing() {
     pull(&mut second, Dragged::Shelf("The Orchard".into()));
     assert!(second.shelf_held.is_none());
 }
+// The seeds asked for, as if no picture had been painted yet.
+fn asked(app: &mut App) -> Vec<String> {
+    app.covers.clear();
+    let mut seeds = app.wanted_covers();
+    seeds.sort();
+    seeds
+}
+#[test]
+fn covers_are_asked_for_once() {
+    let desk = Desk::new();
+    let (mut app, _, dir) = imported(&desk);
+    for folder in ["book-rain", "book-sea"] {
+        crate::neo::tests::put(&dir, &format!("{folder}/book.json"), r#"{"title":"Rain"}"#);
+    }
+    app.enter_shelf();
+    assert_eq!(asked(&mut app), ["book-rain", "book-salt", "book-sea"]);
+    assert!(app.wanted_covers().is_empty());
+}
+#[test]
+fn a_painted_cover_is_kept_and_an_old_scale_is_not() {
+    let desk = Desk::new();
+    let (mut app, _, _) = imported(&desk);
+    app.covers.clear();
+    app.wanted_covers();
+    let (width, height) = app.art_size();
+    assert_eq!((width, height), (142, 204));
+    let pixels = crate::covers::paint("book-sea", width, height);
+    let _ = app.update(Msg::Painted("book-sea".into(), 1.0, pixels.clone()));
+    assert!(app.covers["book-sea"].is_some());
+    let _ = app.update(Msg::Painted("book-rain".into(), 2.0, pixels));
+    assert!(app.covers["book-rain"].is_none());
+}
+#[test]
+fn a_new_scale_paints_again() {
+    let desk = Desk::new();
+    let (mut app, _, _) = imported(&desk);
+    app.covers.clear();
+    let first = app.wanted_covers().len();
+    let _ = app.update(Msg::Scaled(1.5));
+    assert_eq!(app.art_size(), (213, 306));
+    // The update itself asks again, for every book.
+    assert_eq!(app.covers.len(), first);
+    assert!(app.covers.values().all(Option::is_none));
+}
+#[test]
+fn a_missing_file_has_no_picture() {
+    let desk = Desk::new();
+    let path = desk.file("notes/song.txt", "words");
+    let mut app = desk.launch();
+    open(&mut app, &path);
+    app.enter_shelf();
+    let id = app.library.books().next().unwrap().0;
+    assert_eq!(
+        app.seed(&Item::File(id)).as_deref(),
+        app.library.path(id).and_then(Path::to_str)
+    );
+    fs::remove_file(&path).unwrap();
+    app.enter_shelf();
+    assert_eq!(app.seed(&Item::File(id)), None);
+    assert!(asked(&mut app).is_empty());
+}
+#[test]
+fn words_stay_readable_on_any_art() {
+    // The palest art there can be, seen through the plate.
+    let linear = |value: f32| {
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let light = |c: Color| 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+    let under = 1. - art::PLATE;
+    let ground = light(Color::from_rgb(under, under, under));
+    assert!((light(CREAM) + 0.05) / (ground + 0.05) >= 4.5);
+}

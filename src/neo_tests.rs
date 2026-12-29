@@ -276,3 +276,20 @@ fn names_match_what_neo_printed() {
         assert_eq!(own.map(|c| (c.id, c.name)).collect::<Vec<_>>(), names);
     }
 }
+#[test]
+fn a_book_tells_its_author_and_its_cover() {
+    let root = tempdir().unwrap();
+    let dir = neo_library(root.path());
+    put(
+        &dir,
+        "book-salt/book.json",
+        r#"{"title":"Salt","author":" Ann Writer ","neoflashCover":"book-salt:1"}"#,
+    );
+    let found = overview(&dir).unwrap();
+    let books: Vec<_> = found.shelves.iter().flat_map(|s| &s.books).collect();
+    let salt = books.iter().find(|b| b.folder == "book-salt").unwrap();
+    assert_eq!(salt.author, "Ann Writer");
+    assert_eq!(salt.cover.as_deref(), Some("book-salt:1"));
+    let sea = books.iter().find(|b| b.folder == "book-sea").unwrap();
+    assert_eq!((sea.author.as_str(), sea.cover.as_deref()), ("", None));
+}

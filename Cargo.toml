@@ -4,7 +4,7 @@ version = "0.18.0"
 edition = "2024"
 
 [dependencies]
-iced = { version = "0.14", default-features = false, features = ["advanced", "tiny-skia", "thread-pool", "crisp", "x11", "wayland"] }
+iced = { version = "0.14", default-features = false, features = ["advanced", "tiny-skia", "image-without-codecs", "thread-pool", "crisp", "x11", "wayland"] }
 rfd = "0.15"
 tempfile = "3"
 unicode-segmentation = "1.12"

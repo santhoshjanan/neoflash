@@ -9,6 +9,7 @@ use iced::advanced::widget::operation::{
     Operation, Outcome,
     scrollable::{Scrollable, scroll_to},
 };
+use iced::widget::image;
 use iced::widget::{center, column, opaque, scrollable, stack};
 use iced::{Border, event, widget::text::Wrapping};
 use iced::{Rectangle, Vector, widget::Id};
@@ -1774,38 +1775,73 @@ impl App {
         };
         let missing =
             id.is_some_and(|id| self.missing.contains(&id) || self.copies.contains(&(id, None)));
+        let item = match &msg {
+            Msg::OpenBook(id) => Some(Item::File(*id)),
+            Msg::OpenCopied(id, folder) => Some(Item::Book(*id, folder.clone())),
+            _ => None,
+        };
+        let art = item
+            .as_ref()
+            .filter(|_| !missing)
+            .and_then(|item| self.seed(item))
+            .and_then(|seed| self.covers.get(&seed).cloned().flatten());
+        let pictured = art.is_some();
+        // On a picture, words stand on a plate, so they can be read on any art.
+        let plate = |words: Element<'static, Msg>| -> Element<'static, Msg> {
+            if !pictured {
+                return words;
+            }
+            container(words)
+                .width(Fill)
+                .padding([3, 7])
+                .align_x(iced::Center)
+                .style(|_| container::background(Color::BLACK.scale_alpha(art::PLATE)))
+                .into()
+        };
         let content: Element<_> = if id.is_some() {
+            let author = item.as_ref().map(|item| self.author(item));
+            let author = author.filter(|author| !author.is_empty());
             let indic = title.chars().any(typography::is_indic);
             let font = if indic { "Rachana" } else { "Georgia" };
             let (title, size) = cover(&title);
             let line = size * 1.4;
-            column![
-                container(
-                    text(title)
-                        .font(Font::with_name(font))
-                        .size(size)
-                        .width(Fill)
-                        .align_x(iced::Center)
-                        .line_height(iced::Pixels(line))
-                        .wrapping(Wrapping::Word)
-                )
-                .height((126. / line).floor() * line)
-                .clip(true),
+            // A byline takes room from a long title.
+            let most = if author.is_some() { 98. } else { 126. };
+            let title = container(
+                text(title)
+                    .font(Font::with_name(font))
+                    .size(size)
+                    .width(Fill)
+                    .align_x(iced::Center)
+                    .line_height(iced::Pixels(line))
+                    .wrapping(Wrapping::Word),
+            )
+            .max_height((most / line).floor() * line)
+            .clip(true);
+            let author = author.map(|author| plate(small_print(break_words(&author, 12.), 12.)));
+            let place =
+                (!place.is_empty()).then(|| plate(small_print(break_words(&place, small), small)));
+            let words = column![
+                plate(title.into()),
+                author,
                 space().height(Fill),
                 missing.then(|| text("File not found").size(13).color(GOLD)),
-                container(
-                    text(break_words(&place, small))
-                        .size(small)
-                        .align_x(iced::Center)
-                        .wrapping(Wrapping::Word)
-                )
-                .max_height(34)
-                .clip(true),
-                self.share(&msg).map(bar),
+                place,
+                self.share(&msg).map(|share| plate(bar(share))),
             ]
-            .spacing(4)
-            .align_x(iced::Center)
-            .into()
+            .spacing(if pictured { 0 } else { 4 })
+            .align_x(iced::Center);
+            match art {
+                Some(handle) => stack![
+                    image(handle).width(art::ART.0).height(art::ART.1),
+                    container(words)
+                        .width(art::ART.0)
+                        .height(art::ART.1)
+                        .padding([10, 0]),
+                ]
+                .into(),
+                None => words.into(),
+            }
         } else {
             center(
                 column![text("+").size(30).color(GOLD), text(title).size(15)].align_x(iced::Center),
@@ -1813,6 +1849,7 @@ impl App {
             .into()
         };
         let cloth = match id {
+            Some(_) if pictured => NIGHT,
             Some(_) if missing => GREY,
             Some(_) => CLOTH[shade],
             None => NIGHT,
@@ -1822,7 +1859,7 @@ impl App {
             button(content)
                 .width(148)
                 .height(210)
-                .padding([16, 10])
+                .padding(if pictured { [3, 3] } else { [16, 10] })
                 .on_press(msg)
                 .style(move |_, status| button::Style {
                     background: Some(cloth.into()),
@@ -2378,6 +2415,14 @@ fn bar<'a>(share: u64) -> Element<'a, Msg> {
     let rest = CREAM.scale_alpha(0.3);
     row![part(share, GOLD), part(100 - share, rest)].into()
 }
+// A name or place in small letters on a cover.
+fn small_print(words: String, size: f32) -> Element<'static, Msg> {
+    let words = text(words)
+        .size(size)
+        .align_x(iced::Center)
+        .wrapping(Wrapping::Word);
+    container(words).max_height(34).clip(true).into()
+}
 // Shrinks long words to the cover's width, then breaks what is still too long.
 fn cover(title: &str) -> (String, f32) {
     let (largest, letter) = if title.chars().any(typography::is_indic) {
@@ -2471,6 +2516,8 @@ pub fn plain<'a>(label: String, msg: Msg, focused: bool, look: Look) -> Element<
     )
 }
 
+#[path = "shelf_covers.rs"]
+mod art;
 #[path = "shelf_drag.rs"]
 mod drag;
 pub use drag::{Dragged, Held};

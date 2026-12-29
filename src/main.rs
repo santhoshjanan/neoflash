@@ -6,8 +6,6 @@ mod carry;
 mod chapters;
 mod chart;
 mod clock;
-// Not shown on the Bookshelf yet.
-#[cfg_attr(not(test), allow(dead_code))]
 mod covers;
 mod darlings;
 mod darlings_page;
@@ -113,6 +111,7 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
         .centered()
         .subscription(|app: &App| {
             let blur = iced::event::listen_with(|event, _, _| match event {
+                iced::Event::Window(window::Event::Rescaled(scale)) => Some(Msg::Scaled(scale)),
                 iced::Event::Window(window::Event::Unfocused) => Some(Msg::Unfocused),
                 iced::Event::Window(window::Event::Focused) => Some(Msg::Refocused),
                 _ => None,
@@ -126,6 +125,9 @@ fn application() -> iced::Application<impl iced::Program<State = App, Message = 
 
 #[derive(Clone, Debug)]
 enum Msg {
+    // A cover's picture is ready: its seed, the scale it was painted for.
+    Painted(String, f32, Vec<u8>),
+    Scaled(f32),
     Wake,
     New,
     Open,
@@ -341,6 +343,10 @@ struct App {
     // The cover or shelf name under the pointer, and the one held.
     shelf_point: Option<shelf::Dragged>,
     shelf_held: Option<shelf::Held>,
+    // The pictures on the covers, by seed. None while one is painted.
+    covers: std::collections::HashMap<String, Option<iced::widget::image::Handle>>,
+    // The screen's scale; 0 until it is told.
+    scale: f32,
     naming: Option<Naming>,
     // The earlier versions, while they are shown.
     past: Option<versions::Past>,
@@ -443,6 +449,8 @@ impl Default for App {
             drag: None,
             shelf_point: None,
             shelf_held: None,
+            covers: Default::default(),
+            scale: 0.,
             naming: None,
             past: None,
             aside: None,
@@ -589,7 +597,7 @@ impl App {
             // Words brought back after a crash are counted now.
             app.count(progress::Change::Typed);
         }
-        let ready = Task::batch([app.settle(), app.read_on()]);
+        let ready = Task::batch([app.settle(), app.read_on(), app.paint_covers()]);
         (app, ready)
     }
     #[cfg(test)]
@@ -833,7 +841,8 @@ impl App {
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         let task = self.update_with_confirmation(msg, Self::confirm_discard);
-        Task::batch([task, self.quiet_soon(), self.sync_menu()])
+        let covers = self.paint_covers();
+        Task::batch([task, self.quiet_soon(), self.sync_menu(), covers])
     }
     fn update_with_confirmation(
         &mut self,
@@ -878,6 +887,8 @@ impl App {
                 | Msg::ChartDay(_)
                 | Msg::Unsaid
                 | Msg::Refocused
+                | Msg::Painted(..)
+                | Msg::Scaled(_)
         );
         if keeps {
             self.remember();
@@ -920,6 +931,7 @@ impl App {
             Msg::Edge(_) | Msg::Frame | Msg::Unfocused | Msg::Reveal | Msg::Peek(_) => false,
             Msg::Opened(_) | Msg::Chosen(_) | Msg::Stir(_) | Msg::MenuHeight(_) => false,
             Msg::Bar(_) | Msg::Unsaid | Msg::Refocused => false,
+            Msg::Painted(..) | Msg::Scaled(_) => false,
             Msg::Jot(_) | Msg::JotDone | Msg::JotTurn(_) => false,
             _ => true,
         };
@@ -1119,7 +1131,8 @@ impl App {
                     icon::show(window);
                 })
                 .discard();
-                return Task::batch([own, self.settle()]);
+                let scale = window::scale_factor(id).map(Msg::Scaled);
+                return Task::batch([own, scale, self.settle()]);
             }
             Msg::Chosen(ref id) => return self.choose(id, confirm),
             Msg::Bar(menu) => {
@@ -1200,6 +1213,14 @@ impl App {
             Msg::Darling(act) => return self.darling(act),
             Msg::Notes(act) => return self.notes_act(act),
             Msg::Refocused => return Task::none(),
+            Msg::Painted(seed, scale, pixels) => {
+                self.keep_cover(seed, scale, pixels);
+                return Task::none();
+            }
+            Msg::Scaled(scale) => {
+                self.rescale(scale);
+                return Task::none();
+            }
             Msg::Font(f) => self.font = f,
             Msg::Indic(f) => self.indic = f,
             Msg::Size(s) => self.size = s,
