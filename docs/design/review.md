@@ -1082,3 +1082,22 @@ Asked for by the writer after approving 0.22.0. The version is not changed, and 
 **Repaired on the way** The test of an empty Darlings page expected Ctrl on a Mac, where the page rightly says Cmd.
 
 **Known limits** The app is for the processor it is built on. It is signed without an Apple certificate and is not notarized, so another Mac warns before it opens a downloaded copy. It was not tried on an older macOS or an Intel Mac. `check.ps1` was not run, because PowerShell is not on this Mac; the format check, Clippy and the tests were run on their own, without coverage.
+
+## Usability on a Mac · 29 December 2026
+
+**Reported** by the writer: the chapter list vanished while typing though it was kept open; the book's title stood where the chapter's name belongs; the chapter heading was sometimes missing; the name could be reached only with the mouse; and Enter on the title went past the subtitle and author to a page without a heading.
+
+**Causes and repairs** All but the shortcuts were the same on Windows and Linux.
+
+- Quiet writing hid the list without asking whether it is kept open. A list that is kept open now stays.
+- NEO shows a lone chapter without a heading and lists it by the book's title, and NeoFlash copied that. **The writer's report replaces that rule.** The only chapter now has its number, its name line and its own label everywhere.
+- An export dropped the name of a lone chapter. A name the writer gave is now kept. A lone chapter without a name is still exported without a heading.
+- Enter on the title page started the story from any field. It now saves and goes to the next field, and from the author to the first chapter.
+- A new, empty chapter starts at its name. Up and Down stop at the name between two pages, and Up, Down, Tab, Shift+Tab and Enter leave it. Left, Right, Page Up, Page Down and the wheel pass it by, as before.
+- Save, Undo, New and Open did nothing in the name of a chapter. They work there now, and Save leaves the caret where it was.
+- **Found by hand in the built app:** on a Mac, a shortcut also typed its letter in any field, so Cmd+S made “Rain” into “Rains”, and an unused one typed on the page. macOS gives the letter as text, and the fields typed it. One guard above every screen now removes it.
+- Messages named Ctrl on a Mac. They now say Cmd.
+
+**Checks** Each repair has a test that was seen failing first. On macOS 27.3: 904 tests passed, 12 ignored; the format check and Clippy were clean. By simulated keys and mouse in the built app, with a made-up book in a disposable folder: the title page field by field, naming the first and an added chapter, typing and deleting with the list kept open, the arrows and Tab in and out of the name, also after a click, and Cmd+S, Cmd+Z and an unused shortcut in the name, on the page and on the title page.
+
+**Not checked** `check.ps1` and coverage, because PowerShell is not on this Mac; Windows and Linux; a real keyboard; and live Malayalam input in the name of a chapter.

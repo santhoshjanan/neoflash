@@ -75,6 +75,18 @@ pub fn key_names(mac: bool) -> impl Iterator<Item = (String, &'static str)> {
     })
 }
 
+// Words that name keys, as the keyboard of this computer names them.
+pub fn keys_here(words: &str) -> String {
+    keys_on(cfg!(target_os = "macos"), words)
+}
+fn keys_on(mac: bool, words: &str) -> String {
+    if mac {
+        words.replace("Ctrl+", "Cmd+")
+    } else {
+        words.to_owned()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Item {
     pub label: &'static str,

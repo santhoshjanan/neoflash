@@ -200,7 +200,7 @@ impl App {
                 let line = text.split('\n').nth(place.0).unwrap_or_default();
                 rows.push(Row {
                     at: Some((entry.id.clone(), place)),
-                    name: open.label(entry),
+                    name: entry.label(),
                     words: note.map_or("", |note| note.text()).into(),
                     around: around(line, place.1),
                     id,
@@ -218,7 +218,7 @@ impl App {
                 seen.push(id.into());
                 rows.push(Row {
                     at: Some((entry.id.clone(), (0, 0))),
-                    name: open.label(entry),
+                    name: entry.label(),
                     words: note.text().into(),
                     around: FIXED.into(),
                     id: id.into(),
@@ -412,13 +412,7 @@ impl App {
             page.button,
         );
         let inside: Element<'_, Msg> = if page.rows.is_empty() && page.why.is_none() {
-            // As the keyboard of this computer names the keys.
-            let keys = if cfg!(target_os = "macos") {
-                EMPTY.replace("Ctrl", "Cmd")
-            } else {
-                EMPTY.into()
-            };
-            container(text(keys).size(17).color(colours.soft))
+            container(text(menu::keys_here(EMPTY)).size(17).color(colours.soft))
                 .padding(24)
                 .into()
         } else {

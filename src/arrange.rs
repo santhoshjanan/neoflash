@@ -5,6 +5,7 @@ use crate::stickies;
 use chapters::{Arranged, ListEdit, Obstacle};
 use history::{Caret, Step};
 use iced::widget::scrollable;
+use keyboard::{Key, Modifiers, key::Named};
 use markup::{Chapter, Enter, Place};
 use notes::Page;
 use progress::Change as Counted;
@@ -414,7 +415,17 @@ impl App {
                 let before = self.editor.content.cursor().position;
                 self.editor.apply(action.clone());
                 if self.editor.content.cursor().position == before {
+                    // Line by line, the title is between two chapters.
+                    if *motion == Up && self.may_title() {
+                        self.begin_title(None);
+                        return Some(self.settle());
+                    }
+                    let page = self.on_page().map(str::to_owned);
                     self.adjacent_chapter(matches!(motion, Right | Down | PageDown));
+                    if *motion == Down && self.on_page() != page.as_deref() {
+                        self.begin_title(None);
+                        return Some(self.settle());
+                    }
                     if self.front.is_some() {
                         return Some(self.settle());
                     }
@@ -756,7 +767,9 @@ impl App {
             id: new.clone(),
             cursor: Some(caret((0, 0))),
         };
-        self.make_step(vec![(new, None, page)], edit, from, to, false);
+        if self.make_step(vec![(new, None, page)], edit, from, to, false) {
+            self.name_new();
+        }
     }
     // Puts an entry after another one, or first. The page stays as it is.
     pub fn move_entry(&mut self, id: &str, after: Option<String>) {
@@ -845,14 +858,61 @@ impl App {
 
     // The title above the page. Only chapters of the story have one, as in NEO.
     pub fn may_title(&self) -> bool {
-        let lone = self.book.as_ref().and_then(|open| open.book.lone());
         self.may_arrange()
             && self.front.is_none()
-            && self
-                .on_page()
-                .is_some_and(|id| self.story(id) && lone != Some(id))
+            && self.on_page().is_some_and(|id| self.story(id))
     }
-    fn begin_title(&mut self, text: Option<String>) {
+    // A new chapter is named first. Enter goes on to its page.
+    pub fn name_new(&mut self) {
+        if self.title_now().is_empty() && self.editor.chapter().is_some_and(Chapter::is_empty) {
+            self.begin_title(None);
+        }
+    }
+    // The keys that leave the title, and the shortcuts that work in it. They come here
+    // only while the field has the keyboard.
+    pub fn title_key(&mut self, key: &Key, modifiers: Modifiers) -> Option<Task<Msg>> {
+        if !self.typing() || self.screen != Screen::Page || !self.may_title() {
+            return None;
+        }
+        if self.jotter.is_some() {
+            return None;
+        }
+        let back = match key {
+            Key::Named(Named::ArrowUp) => true,
+            Key::Named(Named::ArrowDown) => false,
+            Key::Named(Named::Tab) => modifiers.shift(),
+            Key::Character(c) if modifiers == Modifiers::COMMAND => {
+                let msg = match c.as_str() {
+                    "s" => Msg::Save,
+                    "z" => Msg::Undo,
+                    "n" => Msg::New,
+                    "o" => Msg::Open,
+                    _ => return None,
+                };
+                let saves = matches!(msg, Msg::Save);
+                let task = self.update(msg);
+                if !saves {
+                    return Some(task);
+                }
+                self.begin_title(None);
+                return Some(Task::batch([task, self.settle()]));
+            }
+            _ => return None,
+        };
+        if self.composing {
+            return Some(Task::none());
+        }
+        if self.end_title() {
+            if back {
+                self.adjacent_chapter(false);
+            } else {
+                self.move_caret(0, 0);
+                self.reveal = 2;
+            }
+        }
+        Some(self.settle())
+    }
+    pub fn begin_title(&mut self, text: Option<String>) {
         if !self.may_title() {
             return;
         }

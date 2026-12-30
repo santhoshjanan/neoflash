@@ -1267,7 +1267,7 @@ impl App {
                 add(&self.place_name(None), Msg::AddAt(None));
             }
             for entry in &open.book.entries {
-                add(&open.label(entry), Msg::OpenChapter(entry.id.clone()));
+                add(&entry.label(), Msg::OpenChapter(entry.id.clone()));
                 if may_change {
                     let after = Some(entry.id.clone());
                     add(&self.place_name(after.as_deref()), Msg::AddAt(after));
@@ -1318,6 +1318,9 @@ impl App {
             return self.update(Msg::Goals);
         }
         if let Some(done) = self.front_key(&key, modifiers, repeat) {
+            return done;
+        }
+        if let Some(done) = self.title_key(&key, modifiers) {
             return done;
         }
         if matches!(self.ask, Some(Ask::Outline { .. })) && matches!(key, Key::Character(_)) {
@@ -1594,7 +1597,25 @@ impl App {
             && self.focus.is_none()
             && (self.front.is_none() || self.screen == Screen::Notes)
         {
-            event::listen_with(|event, _, _| match event {
+            event::listen_with(|event, status, _| match event {
+                // The page takes these keys itself. The title above it does not.
+                Keyboard(KeyPressed {
+                    key,
+                    physical_key,
+                    modifiers,
+                    ..
+                }) if status == event::Status::Ignored
+                    && (matches!(
+                        key,
+                        Key::Named(Named::ArrowUp | Named::ArrowDown | Named::Tab)
+                    ) || matches!(key, Key::Character(_))
+                        && modifiers == keyboard::Modifiers::COMMAND) =>
+                {
+                    Some(Msg::Unclaimed(
+                        menu_bar::latin(key, physical_key),
+                        modifiers,
+                    ))
+                }
                 Keyboard(KeyPressed {
                     key: key @ Key::Named(Named::Alt | Named::F10),
                     modifiers,
@@ -1685,7 +1706,7 @@ impl App {
             });
         // Where the book was that a sprint ended in.
         let said = self.said.as_ref();
-        let said = said.map(|said| text(said.clone()).size(14).color(SOFT));
+        let said = said.map(|said| text(menu::keys_here(said)).size(14).color(SOFT));
         let mut body = column![column![header, said].spacing(8), problem]
             .spacing(24)
             .max_width(1010);

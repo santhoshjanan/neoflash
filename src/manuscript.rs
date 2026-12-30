@@ -622,7 +622,7 @@ impl Source {
             })
             .collect();
         let story = |key: &&str| STORY.contains(key) || *key == "part";
-        // A book of one chapter has no heading.
+        // The only chapter of a book has no heading, unless the writer named it.
         let solo = keys.iter().filter(|key| story(key)).eq(["chapter"].iter());
         let mut book = Manuscript {
             title: neo::title(meta),
@@ -679,9 +679,8 @@ impl Source {
                     name += &own;
                 }
             }
-            if solo && kind == "chapter" {
+            if solo && kind == "chapter" && own.is_empty() {
                 name.clear();
-                own.clear();
             }
             book.sections.push(Section {
                 kind,

@@ -43,15 +43,10 @@ impl App {
             .style(move |_| container::background(colours.list));
         let inside: Element<'_, Msg> = match &page.placing {
             Some(placing) => self.old_words(&placing.lines, Some(placing.first)),
-            None if page.all.is_empty() && page.why.is_none() => {
-                // As the keyboard of this computer names the keys.
-                let keys = if cfg!(target_os = "macos") {
-                    EMPTY.replace("Ctrl", "Cmd")
-                } else {
-                    EMPTY.into()
-                };
-                text(keys).size(17).color(colours.soft).into()
-            }
+            None if page.all.is_empty() && page.why.is_none() => text(menu::keys_here(EMPTY))
+                .size(17)
+                .color(colours.soft)
+                .into(),
             None => self.old_words(&page.lines, None),
         };
         column![

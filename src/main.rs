@@ -300,6 +300,8 @@ enum Msg {
     // This window has the keyboard again.
     Refocused,
     Key(keyboard::Key, keyboard::Modifiers, bool),
+    // A key that nothing in the window took. The title above the page leaves some.
+    Unclaimed(keyboard::Key, keyboard::Modifiers),
 }
 struct App {
     carried: Option<carried::Carried>,
@@ -912,6 +914,7 @@ impl App {
                 | Msg::Reveal
                 | Msg::Released
                 | Msg::EnterReleased
+                | Msg::Unclaimed(..)
                 | Msg::Stir(_)
                 | Msg::MenuHeight(_)
                 | Msg::Bar(_)
@@ -961,6 +964,7 @@ impl App {
         let waits = match &msg {
             Msg::Edit(action) => !matches!(action, text_editor::Action::Scroll { .. }),
             Msg::Title(_) | Msg::TitleEdit | Msg::Wake | Msg::Key(..) => false,
+            Msg::Unclaimed(..) => false,
             Msg::Released | Msg::EnterReleased | Msg::Composing(_) => false,
             Msg::Over(..) | Msg::Out(_) | Msg::Pressed | Msg::Drag(_) => false,
             Msg::ShelfPoint(..) | Msg::ShelfOver(..) => false,
@@ -1410,6 +1414,13 @@ impl App {
             | Msg::Title(_)
             | Msg::TitleDone => return self.arrange(msg),
             Msg::Key(key, modifiers, repeat) => return self.key(key, modifiers, repeat),
+            Msg::Unclaimed(key, modifiers) => {
+                let msg = Msg::Key(key, modifiers, false);
+                return operation::is_focused("title").then(move |there| match there {
+                    true => Task::done(msg.clone()),
+                    false => Task::none(),
+                });
+            }
         }
         if matches!(
             msg,
@@ -1636,7 +1647,8 @@ impl App {
             .padding([6, 24]);
         // Hidden controls leave their room empty, so nothing moves.
         let list = self.list_shown().then(|| {
-            if quiet {
+            // A list that the writer keeps open stays, whatever is typed.
+            if quiet && !self.prefs.pinned {
                 Some(
                     container(space().width(studio::LIST).height(Fill))
                         .style(move |_| container::background(colours.desk))

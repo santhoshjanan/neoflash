@@ -85,6 +85,8 @@ fn goals_open_from_the_menu_the_key_and_the_counter() {
     // F6 reaches the counter, and focus returns to it.
     press(&mut app, Named::F6);
     press(&mut app, Named::F6);
+    assert_eq!(focused(&app), "Title");
+    press(&mut app, Named::Tab);
     assert_eq!(focused(&app), "3 today");
     press(&mut app, Named::Enter);
     let _ = app.update(Msg::Released);

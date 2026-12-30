@@ -98,6 +98,7 @@ impl App {
         if let Some(id) = first.map(|e| e.id.clone()) {
             self.open_chapter(&id);
             self.move_caret(0, 0);
+            self.name_new();
         }
     }
     // Every key on the title page. A field keeps the ones not named here.
@@ -125,6 +126,15 @@ impl App {
                 return Some(Task::none());
             }
             Key::Named(Named::Enter) if !repeat => {
+                // From field to field, and then to the story.
+                if front.at < last {
+                    if self.save_front()
+                        && let Some(front) = &mut self.front
+                    {
+                        front.at += 1;
+                    }
+                    return Some(self.settle());
+                }
                 self.held = true;
                 Msg::Story
             }
@@ -142,7 +152,13 @@ impl App {
             Key::Named(Named::End) if modifiers == Modifiers::COMMAND => Msg::BookEdge(true),
             Key::Named(Named::PageDown) => return Some(self.leave_title_downward()),
             Key::Named(Named::ArrowDown) if front.at == last => {
-                return Some(self.leave_title_downward());
+                let task = self.leave_title_downward();
+                if self.front.is_some() {
+                    return Some(task);
+                }
+                // The name of the chapter is the next line.
+                self.begin_title(None);
+                return Some(Task::batch([task, self.settle()]));
             }
             Key::Named(Named::Tab) if modifiers.shift() => {
                 front.at = front.at.checked_sub(1).unwrap_or(last);

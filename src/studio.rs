@@ -40,14 +40,6 @@ impl OpenBook {
         self.saved = saved;
         self.why = None;
     }
-    // A lone chapter goes by the name of its book.
-    pub fn label(&self, entry: &Entry) -> String {
-        if self.book.lone() == Some(&entry.id) {
-            self.book.title.clone()
-        } else {
-            entry.label()
-        }
-    }
     pub fn why(&self) -> Option<&str> {
         self.why.as_deref()
     }
@@ -499,9 +491,6 @@ impl App {
         let colours = self.paint();
         let open = self.book.as_ref()?;
         let entry = open.book.entries.iter().find(|e| e.id == open.current)?;
-        if open.book.lone() == Some(&entry.id) {
-            return None;
-        }
         let font = |title: &str| {
             Font::with_name(if is_indic(title) {
                 self.indic
@@ -660,8 +649,8 @@ impl App {
             let label = column![
                 line(
                     match entry.flagged {
-                        true => format!("{} ⚑", open.label(entry)),
-                        false => open.label(entry),
+                        true => format!("{} ⚑", entry.label()),
+                        false => entry.label(),
                     },
                     15.,
                     strong
@@ -864,7 +853,7 @@ impl App {
         let name = open.and_then(|open| {
             let mut all = open.book.entries.iter();
             all.find(|e| Some(&e.id[..]) == after)
-                .map(|entry| open.label(entry))
+                .map(|entry| entry.label())
         });
         name.map_or("Add at the start".into(), |name| {
             format!("Add after {name}")

@@ -465,10 +465,7 @@ impl App {
         let at = at.unwrap_or(entries.len().saturating_sub(1));
         page.placing = Some(Placing {
             why,
-            chapters: entries
-                .iter()
-                .map(|e| (e.id.clone(), open.label(e)))
-                .collect(),
+            chapters: entries.iter().map(|e| (e.id.clone(), e.label())).collect(),
             open: at,
             chapter: None,
             before: 0,

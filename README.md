@@ -100,9 +100,9 @@ On a Mac with Apple silicon, [download the app](https://github.com/santhoshjanan
 These follow NEO, and replace the matching lines of 0.10.0 below.
 
 - NeoFlash asks for your name, a pen name, Explorer or Architect, and fonts when it first opens. Then it shows the Bookshelf. **New book** never asks.
-- A new book opens on its title page, with the title, subtitle and author. Press Enter to start the story. An Architect’s book opens in Outline first.
+- A new book opens on its title page, with the title, subtitle and author. Enter goes from one to the next, then to the name of the first chapter, and then to its page. An Architect’s book opens in Outline first.
 - View, then **Title page**, goes back to it. It is also the first line of the chapter list.
-- A book with a single chapter shows no chapter heading. "Chapter 1" appears when you add another.
+- Every chapter shows its number and a line for its name, also when it is the only one. Up and Down stop at the name, and Enter, Down or Tab goes on to the page.
 - On Linux, NeoFlash draws its own menu bar, because Linux has none that every window can use. It has the same commands and keys as on Windows: Alt and a letter or F10, the arrow keys, Enter and Escape. Windows keeps its native menu bar.
 - On macOS, the commands are in the menu bar at the top of the screen, with Command in place of Ctrl. About, Options and Quit are in the NeoFlash menu. This menu bar stays in view while you type.
 

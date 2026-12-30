@@ -233,7 +233,13 @@ fn headings_are_neos() {
         ],
         json!({}),
     );
-    assert_eq!(headings(&read(&copy))[1], "chapter|||false");
+    // The writer's own name for the only chapter is not lost.
+    assert_eq!(
+        headings(&read(&copy))[1],
+        "chapter|Chapter 1 — Holston|Holston|false"
+    );
+    let (_root, copy) = book(&[("a", "chapter", "", "<p>x</p>")], json!({}));
+    assert_eq!(headings(&read(&copy)), ["chapter|||false"]);
 }
 #[test]
 fn front_pages_come_first() {

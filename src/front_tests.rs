@@ -36,11 +36,10 @@ fn title_page_is_before_the_first_entry_in_both_directions() {
     use text_editor::{Action, Motion};
     let desk = Desk::new();
     let mut app = book(&desk);
-    enter(&mut app);
+    begin(&mut app);
     type_in(&mut app, "മഴ");
     let _ = app.update(Msg::Edit(Action::Move(Motion::DocumentStart)));
     for action in [
-        Action::Move(Motion::Up),
         Action::Scroll { lines: -1 },
         Action::Move(Motion::PageUp),
         Action::Move(Motion::Left),
@@ -70,7 +69,7 @@ fn title_navigation_respects_composition_and_failed_writes() {
     let mut app = book(&desk);
     press(&mut app, Named::PageDown);
     assert_eq!(count(&app), 0);
-    enter(&mut app);
+    begin(&mut app);
     let _ = app.update(Msg::TitlePage);
     let list = file(&app);
     let _ = app.update(Msg::Composing(true));
@@ -99,29 +98,126 @@ fn a_new_book_opens_on_its_title_page_without_chapters() {
     assert_eq!(app.page_status(), "Saved");
     let _ = app.view();
 }
+// From the title through the subtitle and author.
+fn begin(app: &mut App) {
+    while app.front.is_some() {
+        let at = app.field();
+        enter(app);
+        assert_ne!(app.field(), at);
+    }
+}
 #[test]
-fn enter_starts_the_story_and_a_lone_chapter_has_no_heading() {
+fn enter_goes_through_the_title_page_to_a_chapter_with_a_name() {
     let desk = Desk::new();
     let mut app = book(&desk);
     field(&mut app, 0, "The Long Rain");
     enter(&mut app);
+    assert_eq!((app.field(), count(&app)), (Some("front-subtitle"), 0));
+    enter(&mut app);
+    assert_eq!((app.field(), count(&app)), (Some("front-author"), 0));
+    enter(&mut app);
     assert!(app.front.is_none() && app.writing() && app.typing());
     assert_eq!((count(&app), app.page_name()), (1, "The Long Rain".into()));
-    // It is just the story until there is a second chapter.
-    assert!(app.heading().is_none() && !app.may_title());
-    assert!(labels(&app).contains(&"The Long Rain".to_owned()));
+    // The only chapter is a chapter like any other, and not the book.
+    assert!(app.heading().is_some() && app.may_title());
+    assert!(labels(&app).contains(&"Chapter 1".to_owned()));
+    assert!(!labels(&app).contains(&"The Long Rain".to_owned()));
+    // It is new, so its name comes first, and Enter goes on to the page.
+    assert!(app.naming.as_ref().is_some_and(|naming| naming.active));
+    let _ = app.update(Msg::Title("Clouds".into()));
+    let _ = app.update(Msg::TitleDone);
+    let _ = app.update(Msg::Released);
+    assert!(app.naming.is_none() && app.typing());
+    assert!(labels(&app).contains(&"1 · Clouds".to_owned()));
     type_in(&mut app, "Rain.");
-    let _ = app.update(Msg::Save);
+    // Going back to the title page and on makes no more chapters.
+    let _ = app.update(Msg::Chosen("&Title page".into()));
+    begin(&mut app);
+    assert_eq!((count(&app), app.editor.text()), (1, "Rain.".into()));
+    assert!(app.naming.is_none(), "a chapter with words is written on");
+}
+#[test]
+fn the_arrows_stop_at_the_name_of_a_chapter() {
+    use text_editor::{Action, Motion};
+    let desk = Desk::new();
+    let mut app = book(&desk);
+    begin(&mut app);
+    type_in(&mut app, "One");
+    let first = app.book.as_ref().unwrap().current.clone();
+    let _ = app.update(Msg::AddAt(Some(first.clone())));
+    let _ = app.update(Msg::Add("chapter"));
+    let second = app.book.as_ref().unwrap().current.clone();
+    let naming = |app: &App| app.naming.as_ref().is_some_and(|naming| naming.active);
+    // An added chapter is named first.
+    assert!(naming(&app) && first != second);
+    press(&mut app, Named::ArrowDown);
+    assert!(!naming(&app) && app.typing());
+    let _ = app.update(Msg::Edit(Action::Move(Motion::Up)));
+    assert!(naming(&app) && app.on_page() == Some(&second));
+    // An input method uses the arrows for its own list.
+    let _ = app.update(Msg::Composing(true));
+    press(&mut app, Named::ArrowUp);
+    assert!(naming(&app) && app.on_page() == Some(&second));
+    let _ = app.update(Msg::Composing(false));
+    let _ = app.update(Msg::Title("മഴ".into()));
+    press(&mut app, Named::ArrowUp);
+    assert!(!naming(&app) && app.on_page() == Some(&first));
+    assert!(labels(&app).contains(&"2 · മഴ".to_owned()), "it is saved");
+    assert_eq!(app.editor.cursor().position.column, 3);
+    let _ = app.update(Msg::Edit(Action::Move(Motion::Down)));
+    assert!(naming(&app) && app.on_page() == Some(&second));
+    // Tab goes on and Shift+Tab goes back.
+    press(&mut app, Named::Tab);
+    assert!(!naming(&app) && app.on_page() == Some(&second));
+    let _ = app.update(Msg::Edit(Action::Move(Motion::Up)));
+    let _ = app.update(Msg::Key(Key::Named(Named::Tab), Modifiers::SHIFT, false));
+    assert!(app.on_page() == Some(&first));
+    // The same on the way to the title page and back.
+    let _ = app.update(Msg::Edit(Action::Move(Motion::DocumentStart)));
+    let _ = app.update(Msg::Edit(Action::Move(Motion::Up)));
+    assert!(naming(&app) && app.front.is_none());
+    press(&mut app, Named::ArrowUp);
+    assert_eq!(app.field(), Some("front-author"));
+    press(&mut app, Named::ArrowDown);
+    assert!(naming(&app) && app.front.is_none());
+    press(&mut app, Named::ArrowDown);
+    assert!(app.typing() && !naming(&app));
+}
+#[test]
+fn a_name_that_cannot_be_saved_keeps_the_keyboard() {
+    let desk = Desk::new();
+    let mut app = book(&desk);
+    begin(&mut app);
+    let list = file(&app);
+    lock(&list, true);
+    let _ = app.update(Msg::Title("Kept".into()));
+    press(&mut app, Named::ArrowUp);
+    assert!(app.front.is_none());
+    assert_eq!(app.naming.as_ref().unwrap().text, "Kept");
+    assert!(app.page_status().contains("read-only"));
+    lock(&list, false);
+    press(&mut app, Named::ArrowUp);
+    assert_eq!(app.field(), Some("front-author"));
+}
+#[test]
+fn shortcuts_work_in_the_name_of_a_chapter() {
+    let desk = Desk::new();
+    let mut app = book(&desk);
+    begin(&mut app);
+    type_in(&mut app, "One");
     let first = app.book.as_ref().unwrap().current.clone();
     let _ = app.update(Msg::AddAt(Some(first)));
     let _ = app.update(Msg::Add("chapter"));
-    assert!(app.heading().is_some() && app.may_title());
-    assert!(labels(&app).contains(&"Chapter 1".to_owned()));
-    // Going back to the title page and on makes no more chapters.
-    let _ = app.update(Msg::Chosen("&Title page".into()));
-    assert!(app.front.is_some());
-    enter(&mut app);
-    assert_eq!((count(&app), app.editor.text()), (2, "Rain.".into()));
+    let command = |app: &mut App, c: &str| {
+        let key = Key::Character(c.into());
+        let _ = app.update(Msg::Key(key, Modifiers::COMMAND, false));
+    };
+    let _ = app.update(Msg::Title("Two".into()));
+    command(&mut app, "s");
+    assert_eq!(app.page_status(), "Saved");
+    assert!(app.naming.is_some(), "the keyboard stays in the field");
+    command(&mut app, "z");
+    assert!(labels(&app).contains(&"Chapter 2".to_owned()));
 }
 #[test]
 fn the_title_page_is_saved_and_keeps_what_it_does_not_know() {

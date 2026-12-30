@@ -240,7 +240,7 @@ impl App {
     // What the counter below the page says.
     pub fn counter(&self) -> String {
         if let Some(said) = &self.said {
-            return said.clone();
+            return menu::keys_here(said);
         }
         if let Some(sprint) = self.sprint() {
             let written = figure(sprint.written as u64);

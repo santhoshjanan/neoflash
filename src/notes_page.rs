@@ -617,8 +617,9 @@ impl App {
                     "Saved"
                 };
                 let state = self.notice.unwrap_or(state);
-                let said = self.said.as_deref();
-                (said.unwrap_or(state).into(), desk.dirty && said.is_none())
+                let said = self.said.as_deref().map(menu::keys_here);
+                let strong = desk.dirty && said.is_none();
+                (said.unwrap_or(state.into()), strong)
             }
         }
     }

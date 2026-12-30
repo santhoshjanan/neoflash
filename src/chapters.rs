@@ -364,12 +364,6 @@ impl Book {
     pub fn renames(&self, words: &[String; 3]) -> bool {
         self.details() != details(words)
     }
-    // The only chapter of a book. NEO shows it without a heading, as just the story.
-    pub fn lone(&self) -> Option<&str> {
-        let mut story = self.entries.iter().filter(|e| e.story || e.kind == "Part");
-        let first = story.next().filter(|e| e.kind == "Chapter")?;
-        story.next().is_none().then_some(&first.id[..])
-    }
     // The entry that a first chapter goes after.
     pub fn story_end(&self) -> Option<String> {
         let at = story_end(&self.meta).checked_sub(1)?;

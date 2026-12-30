@@ -231,12 +231,12 @@ fn the_list_goes_by_the_books_order() {
     // The open page goes by what is on it, also when that is a picture.
     act(&mut app, Act::Turn(of("c2")));
     assert_eq!(lines(&app)[4], row("2 · The Ferry", "…", 0));
-    // A lone chapter goes by the name of its book.
+    // The only chapter is a chapter like any other.
     act(&mut app, Act::Leave);
     let owner = app.library.copies().next().unwrap().0;
     read(&mut app, owner, "book-rain");
     act(&mut app, Act::Open);
-    assert_eq!(names(&app), ["The Book", "മഴ"]);
+    assert_eq!(names(&app), ["The Book", "Chapter 1"]);
 }
 #[test]
 fn keys_reach_every_row() {

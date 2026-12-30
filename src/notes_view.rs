@@ -115,7 +115,7 @@ impl App {
             let own = self.chapter_notes && entry.story;
             if own || desk.has(&page) {
                 let here = entry.id == open.current && self.front.is_none();
-                all.push(row(page, open.label(entry), here));
+                all.push(row(page, entry.label(), here));
             }
         }
         all
@@ -243,7 +243,7 @@ impl App {
             Page::Book => None,
             Page::Chapter(id) => {
                 let entry = open.book.entries.iter().find(|entry| entry.id == *id);
-                entry.map(|entry| (open.label(entry), open.book.summary(id).trim()))
+                entry.map(|entry| (entry.label(), open.book.summary(id).trim()))
             }
         });
         let Some((name, summary)) = entry else {

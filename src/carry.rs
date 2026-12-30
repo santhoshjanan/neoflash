@@ -110,10 +110,10 @@ impl App {
         let Err(id) = self.notes_along(step, again) else {
             return true;
         };
-        let entries = self.book.as_ref().map(|open| (open, &open.book.entries));
-        let name = entries.and_then(|(open, all)| {
+        let entries = self.book.as_ref().map(|open| &open.book.entries);
+        let name = entries.and_then(|all| {
             let entry = all.iter().find(|entry| entry.id == id)?;
-            Some(open.label(entry))
+            Some(entry.label())
         });
         let name = name.unwrap_or_default();
         self.refused = Some(format!("Not changed · {name}: {}", notes_page::UNREAD));

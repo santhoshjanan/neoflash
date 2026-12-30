@@ -510,3 +510,15 @@ fn the_keyboard_list_names_the_actions_key() {
     let listed = key_names(false).find(|(_, what)| *what == "Actions for a book or a shelf");
     assert_eq!(listed.map(|(keys, _)| keys).as_deref(), Some("Shift+F10"));
 }
+#[test]
+fn messages_name_the_keys_of_this_computer() {
+    let says = "Sticky note removed. Ctrl+Z brings it back.";
+    assert_eq!(keys_on(false, says), says);
+    assert_eq!(
+        keys_on(true, says),
+        "Sticky note removed. Cmd+Z brings it back."
+    );
+    let mut app = App::default();
+    app.say(says.into());
+    assert_eq!(app.counter(), keys_here(says));
+}

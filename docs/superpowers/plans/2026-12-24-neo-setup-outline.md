@@ -200,7 +200,7 @@ This replaces choice 3 and the title window of Task 24.
 - A new book has no chapters. It opens on its title page, with the caret in the title. Subtitle and author are below.
 - Enter in any of the three goes to the first chapter of the story, and makes one if there is none. Enter that belongs to the input method does not.
 - An Architect's new book opens in Outline, which starts with one chapter.
-- A lone chapter has no heading, and is listed by the book's title. "Chapter 1" shows once there is a second chapter or a part.
+- A lone chapter has no heading, and is listed by the book's title. "Chapter 1" shows once there is a second chapter or a part. **Changed by the writer on 29 December 2026:** a lone chapter has a heading like any other, and Enter goes through the title page field by field. See [the results](../../design/review.md#usability-on-a-mac--29-december-2026).
 
 - [x] Failing tests in `src/front_tests.rs` and `src/setup_tests.rs`, among them `a_new_book_opens_on_its_title_page_without_chapters`, `enter_starts_the_story_and_a_lone_chapter_has_no_heading`, `the_first_start_asks_who_is_writing` and `new_never_asks_who_is_writing`.
 - [x] Implement, run `./check.ps1`, try by keys, commit.

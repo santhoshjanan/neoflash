@@ -328,3 +328,30 @@ fn each_menu_opens_under_its_title() {
         last = title.x;
     }
 }
+// macOS gives the letter of a shortcut as text to type.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_shortcut_is_never_typed() {
+    let desk = Desk::new();
+    let mut app = set_up(&desk);
+    let _ = app.update(Msg::New);
+    let title = app.field().unwrap();
+    let plain = Modifiers::empty();
+    let typed_on = |app: &App, field| {
+        assert!(!typed(app, field, "k", Code::KeyK, plain).is_empty());
+        assert!(!typed(app, field, "˚", Code::KeyK, Modifiers::ALT).is_empty());
+        for keys in [Modifiers::COMMAND, Modifiers::COMMAND | Modifiers::SHIFT] {
+            let all = typed(app, field, "k", Code::KeyK, keys);
+            assert!(all.is_empty(), "{field}: {all:?}");
+            let all = typed(app, field, "ക", Code::KeyK, keys);
+            assert!(all.is_empty(), "{field}: {all:?}");
+        }
+    };
+    typed_on(&app, title);
+    let _ = app.update(Msg::Story);
+    typed_on(&app, "title");
+    typed_on(&app, "draft");
+    // A shortcut of the page still works there.
+    let all = typed(&app, "draft", "b", Code::KeyB, Modifiers::COMMAND);
+    assert!(!all.is_empty());
+}

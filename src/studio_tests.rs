@@ -186,7 +186,10 @@ fn manuscript_arrows_follow_book_order_without_editing() {
     assert_eq!((end.line, end.column), (1, "പുഴ".len()));
     act(&mut app, Action::Move(Motion::Right));
     assert_eq!(current(&app), "c2");
+    // The title is on the way up.
     act(&mut app, Action::Move(Motion::Up));
+    assert!(app.naming.is_some() && current(&app) == "c2");
+    press(&mut app, Named::ArrowUp);
     assert_eq!(app.editor.cursor().position, end);
     go(&mut app, "c1");
     assert_eq!(
@@ -1744,8 +1747,8 @@ fn typing_hides_controls_without_moving_the_text() {
                 assert_eq!(app.page_status(), "Unsaved changes");
                 assert!(drawn(&app).contains(&"Unsaved changes".into()));
                 assert!(drawn(&app).iter().any(|word| word.ends_with(" words")));
-                // An entry only the list names.
-                assert!(!drawn(&app).contains(&"Part I".into()));
+                // An entry only the list names. A list that is kept open stays.
+                assert_eq!(drawn(&app).contains(&"Part I".into()), pinned);
             }
         }
     }

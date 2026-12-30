@@ -179,7 +179,11 @@ impl App {
     // The bar above the window's content, and the open menu in front of it.
     pub fn with_bar<'a>(&'a self, content: Element<'a, Msg>) -> Element<'a, Msg> {
         if !self.drawn {
-            return content;
+            return Element::new(Shield {
+                content,
+                drawn: false,
+                open: false,
+            });
         }
         // The Bookshelf is always dark.
         let colours = palette(self.screen == Screen::Shelf || self.prefs.night);
@@ -241,6 +245,7 @@ impl App {
         let all = column![bar, stack![content, layer].height(Fill)];
         Element::new(Shield {
             content: all.into(),
+            drawn: true,
             open: now.is_some(),
         })
     }
@@ -278,9 +283,11 @@ fn command<'a>(item: Item, now: bool, colours: theme::Palette) -> Element<'a, Ms
         .into()
 }
 
-// Keeps the keys of the menu bar from being typed on the page or in a field.
+// Keeps the keys of the menu bar, and the letters of shortcuts, from being typed on the
+// page or in a field.
 struct Shield<'a> {
     content: Element<'a, Msg>,
+    drawn: bool,
     open: bool,
 }
 impl Widget<Msg, Theme, Renderer> for Shield<'_> {
@@ -347,10 +354,27 @@ impl Widget<Msg, Theme, Renderer> for Shield<'_> {
             modifiers,
             ..
         }) = event
+            && self.drawn
             && (self.open || opens(&latin(key.clone(), *physical_key), *modifiers).is_some())
         {
             return;
         }
+        // With Cmd, macOS still gives the letter as text, and a field would type it.
+        let mut bare = None;
+        if let Event::Keyboard(keyboard::Event::KeyPressed {
+            modifiers,
+            text: Some(_),
+            ..
+        }) = event
+            && modifiers.macos_command()
+        {
+            let mut key = event.clone();
+            if let Event::Keyboard(keyboard::Event::KeyPressed { text, .. }) = &mut key {
+                *text = None;
+            }
+            bare = Some(key);
+        }
+        let event = bare.as_ref().unwrap_or(event);
         self.content.as_widget_mut().update(
             tree, event, layout, cursor, renderer, clipboard, shell, viewport,
         );

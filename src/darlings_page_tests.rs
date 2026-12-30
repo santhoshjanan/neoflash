@@ -702,12 +702,9 @@ fn an_empty_page_says_how_to_begin() {
     let desk = Desk::new();
     let (mut app, _) = begin(&desk);
     act(&mut app, Act::Open);
-    let mut begin = "When a passage you love no longer fits, select it and press Ctrl+Shift+D. \
-                     It leaves the page and waits here."
-        .to_string();
-    if cfg!(target_os = "macos") {
-        begin = begin.replace("Ctrl", "Cmd");
-    }
+    let begin = "When a passage you love no longer fits, select it and press Ctrl+Shift+D. \
+                 It leaves the page and waits here.";
+    let begin = menu::keys_here(begin);
     assert!(drawn(&app).contains(&begin));
     assert_eq!(page(&app).zone, Zone::Button(0));
     for key in [Named::ArrowDown, Named::Delete, Named::Tab, Named::Enter] {

@@ -125,7 +125,7 @@ impl App {
         // Notes say it below the title, so that the page they are typed on does not move.
         let said = self.said.as_ref().filter(|_| !self.on_paper());
         let said = said.map(|said| {
-            text(said.clone())
+            text(menu::keys_here(said))
                 .size(14)
                 .color(colours.ink)
                 .align_x(iced::Right)
@@ -204,7 +204,7 @@ impl App {
         if rows.is_empty() && past.why.is_none() {
             let may = self.book.as_ref().is_some_and(|o| o.book.may_change());
             let empty = if may {
-                "Press Ctrl+S to save and take a snapshot."
+                &menu::keys_here("Press Ctrl+S to save and take a snapshot.")
             } else {
                 "This book has no snapshots."
             };

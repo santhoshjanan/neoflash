@@ -82,7 +82,7 @@ impl App {
         };
         let words = holds.chapter.map_or(0, |c| c.count(self.unit)) as u64;
         let size = format!("{} {}", goals::figure(words), self.unit.name(words));
-        let mut lines = vec![format!("{} · {size}", open.label(entry))];
+        let mut lines = vec![format!("{} · {size}", entry.label())];
         let goes = |(part, ..): &(Part, _, _)| format!("Its {} go to Darlings.", part.name());
         lines.extend(holds.parts.iter().map(goes));
         self.ask = Some(Ask::Remove {

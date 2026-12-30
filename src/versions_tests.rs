@@ -409,7 +409,7 @@ fn an_empty_list_says_how_to_begin() {
     let desk = Desk::new();
     let (mut app, _) = begin(&desk);
     look(&mut app);
-    let begin = "Press Ctrl+S to save and take a snapshot.";
+    let begin = &menu::keys_here("Press Ctrl+S to save and take a snapshot.");
     assert!(drawn(&app).iter().any(|line| line == begin));
     // It works here as well.
     let ctrl = |c: &str| Msg::Key(Key::Character(c.into()), Modifiers::COMMAND, false);
@@ -588,7 +588,7 @@ fn a_snapshots_folder_that_cannot_be_read_is_said() {
     let shown = drawn(&app);
     let said = |words: &str| shown.iter().any(|line| line.starts_with(words));
     assert!(said("The snapshots cannot be read."), "{shown:?}");
-    assert!(!said("Press Ctrl+S"));
+    assert!(!said(&menu::keys_here("Press Ctrl+S")));
     press(&mut app, Named::Escape);
     assert!(app.screen == Screen::Page);
 }
