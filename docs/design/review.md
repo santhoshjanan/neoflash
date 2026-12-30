@@ -1101,3 +1101,5 @@ Asked for by the writer after approving 0.22.0. The version is not changed, and 
 **Checks** Each repair has a test that was seen failing first. On macOS 27.3: 904 tests passed, 12 ignored; the format check and Clippy were clean. By simulated keys and mouse in the built app, with a made-up book in a disposable folder: the title page field by field, naming the first and an added chapter, typing and deleting with the list kept open, the arrows and Tab in and out of the name, also after a click, and Cmd+S, Cmd+Z and an unused shortcut in the name, on the page and on the title page.
 
 **Not checked** `check.ps1` and coverage, because PowerShell is not on this Mac; Windows and Linux; a real keyboard; and live Malayalam input in the name of a chapter.
+
+**Released** as 0.22.1, for macOS only, on 29 December 2026, on the writer's instruction. All 904 tests passed again at that version. The app from the finished archive was opened with a new, empty folder: Cmd+S typed nothing in the title, and Enter led through the title page to the name of the first chapter.
