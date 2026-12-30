@@ -49,7 +49,7 @@ def colour(s):
 
 def draw(size, chambers, line, stars, scale=4):
     """`line` is the weight of the walls. Small icons need fewer chambers and heavier lines."""
-    n = max(size * scale, 768)
+    n = max(round(size * scale), 768)
     rng = np.random.default_rng(1868)
     turns = 4.0
     far = turns + END
@@ -172,6 +172,21 @@ def bitmap(image):
     return struct.pack("<IiiHHIIiiII", 40, n, n * 2, 1, 32, 0, len(rows) + len(mask), 0, 0, 0, 0) + rows + mask
 
 
+def mac(folder):
+    """The icon for a Mac, where the picture fills 824 of 1024 pixels and the edge is empty."""
+    # Painted on as many pixels as icon.png, so that the clouds are the same.
+    large = draw(824, *LOOKS[256], scale=2048 / 824)
+    looks = {64: LOOKS[48], 32: LOOKS[24]}
+    pictures = []
+    for size in (1024, 512, 256, 128, 64, 32):
+        inside = round(size * 824 / 1024 / 2) * 2
+        picture = draw(inside, *looks[size]) if size in looks else large.resize((inside, inside), Image.LANCZOS)
+        whole = Image.new("RGBA", (size, size))
+        whole.paste(picture, ((size - inside) // 2,) * 2)
+        pictures.append(whole)
+    pictures[0].save(f"{folder}/icon.icns", append_images=pictures[1:])
+
+
 def main(folder):
     pictures = {size: draw(size, *look) for size, look in LOOKS.items()}
     draw(512, *LOOKS[256]).save(f"{folder}/icon.png", optimize=True)
@@ -192,6 +207,7 @@ def main(folder):
         at += len(data)
     with open(f"{folder}/icon.ico", "wb") as out:
         out.write(head + b"".join(data for _, data in parts))
+    mac(folder)
     return pictures
 
 

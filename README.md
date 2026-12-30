@@ -2,9 +2,11 @@
 
 <img src="assets/icon.png" width="128" alt="The NeoFlash icon: a galaxy in the shape of a nautilus shell">
 
+**[Download NeoFlash 0.22.0](https://github.com/santhoshjanan/neoflash/releases/tag/v0.22.0)**, the latest release, for Windows, macOS and Linux · [All releases](https://github.com/santhoshjanan/neoflash/releases)
+
 [Delivery process](docs/superpowers/README.md) · [Desktop design](docs/superpowers/specs/2026-12-23-neoflash-design.md) · [Implementation plan](docs/superpowers/plans/2026-12-23-neoflash.md) · [Terminology](docs/terminology.md)
 
-A native Windows writing prototype for English and Malayalam. Rust, Iced 0.14, cosmic-text and the tiny-skia software renderer. No embedded browser.
+A native writing prototype for English and Malayalam, on Windows, macOS and Linux. Rust, Iced 0.14, cosmic-text and the tiny-skia software renderer. No embedded browser.
 
 NeoFlash follows [NEO](https://github.com/hughhowey/neo), the distraction-free word processor for authors by novelist Hugh Howey. The way it works for a writer is his design. See [Thanks to Hugh Howey and NEO](#thanks-to-hugh-howey-and-neo).
 
@@ -25,6 +27,8 @@ That is about the platform, not about NEO, whose ideas are the reason NeoFlash e
 ## Try it
 
 Run `target\release\neoflash.exe` or build with `cargo run --locked --release`. Choose **New book** on the Bookshelf to start a book. Choose the English and Indic fonts independently in **Format**, then **Typography…**. Both sizes and font choices are saved locally in `%LOCALAPPDATA%\NeoFlash\typography.cfg` when recovery storage is available. They never change the manuscript.
+
+On a Mac with Apple silicon, [download the app](https://github.com/santhoshjanan/neoflash/releases/tag/v0.22.0), or run `tools/make-mac-app.sh` to build it. The script makes `target/release/NeoFlash.app`, which opens as an app of its own, with its icon. Drag it to Applications to keep it. Do not open the plain `neoflash` file beside it: Finder runs a program file that is not in an app in Terminal. The app has no Apple certificate, so macOS blocks a downloaded copy the first time. Try to open it once, then choose **Open Anyway** in System Settings, under Privacy & Security.
 
 ## Shelves in 0.18.0
 

@@ -814,7 +814,7 @@ NeoFlash had no icon of its own. The writer asked for one inspired by NEO's naut
 
 **Checks** On Windows 435 tests pass, with 93.22% of lines. In Ubuntu 425 pass. Windows took every size from the built program, and the title bar showed the icon.
 
-**Known limits** The taskbar and Alt+Tab were not looked at. On Linux the icon was not looked at either, and Wayland takes it only from an installed desktop file, which NeoFlash does not have yet. macOS has no icon.
+**Known limits** The taskbar and Alt+Tab were not looked at. On Linux the icon was not looked at either, and Wayland takes it only from an installed desktop file, which NeoFlash does not have yet. macOS had no icon; it has [one now](#an-app-for-macos--29-december-2026).
 
 ## N6 Build 1 native results · 24 December 2026
 
@@ -1066,3 +1066,19 @@ Asked for by the writer after approving 0.22.0. The version is not changed, and 
 - Word on this computer, without Rachana installed, opened the made-up novel read-only without showing it and saved a PDF: the Malayalam is drawn in the font from the file, with ന്റെ and സ്ത്രീ formed as on the page, bold and italic where marked, and the English in Georgia. The file is 321,862 bytes; before, the same book made about 16,000.
 - `check.ps1` on Windows: 910 tests passed, 12 ignored, 94.68% line coverage. Ubuntu: 896 passed. `neoflash.exe` is 7,912,960 bytes.
 - Not tried: Word on a Mac, Word for the web, LibreOffice and Google Docs, which may ignore an embedded font.
+
+## An app for macOS · 29 December 2026
+
+**Reported** On a Mac, NeoFlash opened a Terminal window and had no icon.
+
+**Cause** Cargo builds a plain program file. Finder runs such a file in Terminal, and macOS takes an icon only from an app. Nothing made one.
+
+**Built** `tools/make-mac-app.sh` builds the program and puts it in `target/release/NeoFlash.app` with its name, version, icon and the Rachana licence. `tools/make-icon.py` also writes `assets/icon.icns`, the same galaxy with the empty edge that Mac icons have. The other icon files came out byte for byte as before. The program itself and the version are not changed.
+
+**Checks** On macOS 27.3, opened as Finder opens it: it is a foreground app started by the system, with no terminal. The window and the NeoFlash menu, with About, Options, Hide and Quit, are there. macOS draws the icon from the app. The program asks for macOS 11 or later.
+
+**Released** The app was added to the 0.22.0 release as `neoflash-0.22.0-macos-arm64.zip`, 4,777,710 bytes, built from the tag. The program holds no private paths. The app was unzipped from it, its signature was intact, and it opened at the first setup. macOS refuses a downloaded copy until the writer allows it, as expected without an Apple certificate.
+
+**Repaired on the way** The test of an empty Darlings page expected Ctrl on a Mac, where the page rightly says Cmd.
+
+**Known limits** The app is for the processor it is built on. It is signed without an Apple certificate and is not notarized, so another Mac warns before it opens a downloaded copy. It was not tried on an older macOS or an Intel Mac. `check.ps1` was not run, because PowerShell is not on this Mac; the format check, Clippy and the tests were run on their own, without coverage.

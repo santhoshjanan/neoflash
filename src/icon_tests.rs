@@ -54,3 +54,29 @@ fn the_icon_file_holds_the_sizes_windows_asks_for() {
     // 256 does not fit in a byte, and is written as 0.
     assert_eq!(sizes, [0, 16, 20, 24, 32, 40, 48, 64]);
 }
+#[test]
+fn the_mac_icon_file_holds_the_sizes_macos_asks_for() {
+    let file = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.icns")).unwrap();
+    let number = |at: usize| u32::from_be_bytes(file[at..at + 4].try_into().unwrap());
+    assert_eq!(&file[..4], b"icns");
+    assert_eq!(number(4) as usize, file.len());
+    let (mut at, mut sizes) = (8, Vec::new());
+    while at < file.len() {
+        let end = at + number(at + 4) as usize;
+        if file[at + 8..].starts_with(b"\x89PNG") {
+            let picture = image::load_from_memory(&file[at + 8..end])
+                .unwrap()
+                .to_rgba8();
+            assert_eq!(picture.width(), picture.height());
+            // macOS leaves an empty edge about the icon, a tenth of its width.
+            let middle = picture.width() / 2;
+            assert_eq!(picture.get_pixel(middle, 0)[3], 0);
+            assert_eq!(picture.get_pixel(middle, middle)[3], 255);
+            sizes.push(picture.width());
+        }
+        at = end;
+    }
+    sizes.sort();
+    sizes.dedup();
+    assert_eq!(sizes, [32, 64, 128, 256, 512, 1024]);
+}
