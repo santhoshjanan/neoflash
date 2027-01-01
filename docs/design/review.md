@@ -1103,3 +1103,17 @@ Asked for by the writer after approving 0.22.0. The version is not changed, and 
 **Not checked** `check.ps1` and coverage, because PowerShell is not on this Mac; Windows and Linux; a real keyboard; and live Malayalam input in the name of a chapter.
 
 **Released** as 0.22.1, for macOS only, on 29 December 2026, on the writer's instruction. All 904 tests passed again at that version. The app from the finished archive was opened with a new, empty folder: Cmd+S typed nothing in the title, and Enter led through the title page to the name of the first chapter.
+
+## The caret in Malayalam fields · 1 January 2027
+
+**Reported** by the writer, with the Mac's own Malayalam transliteration, in the name of a chapter: the caret stood inside the last word instead of after it, and the word being typed covered the end of the word before it.
+
+**Cause** A field counts a letter and its signs as one. `grapheme_position` in iced_graphics counted each sign again, and added up glyphs instead of looking at the text, so it stopped too early, more so with every sign. The caret, the scrolling of a long line and the place of the input method all use it. It is the same on every system, in every field and in other Indic scripts. The page uses other code and was right.
+
+**Repaired** in the vendored copy. The test failed first: in the writer's words the caret was at 287 of 339 pixels, as in the picture. It checks Malayalam, Hindi, mixed and English lines, a combining accent and an emoji.
+
+**Checks** On macOS 27.3: 905 tests passed, 12 ignored; the format check and Clippy were clean. In the built app, with simulated input: the title, the subtitle and the name of a chapter in Malayalam, a click between two words and typing there, and the page.
+
+**Not checked** The Mac's transliteration itself, Windows, Linux and `check.ps1`.
+
+**Seen and left** The word being typed is shown in the system's font and a little lower than the Malayalam beside it, because Iced draws it. Rachana also stands high in the name field.

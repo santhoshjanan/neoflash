@@ -545,3 +545,59 @@ fn a_mark_has_one_font_and_the_accent_colour() {
         }
     }
 }
+// A field counts letters with their signs, and asks where one of them is.
+#[test]
+fn the_caret_of_a_field_is_between_the_right_letters() {
+    use iced::advanced::{Text, graphics::text as graphics, text, text::Paragraph as _};
+    graphics::font_system()
+        .write()
+        .unwrap()
+        .load_font(std::borrow::Cow::Borrowed(RACHANA));
+    let place = |words: &str| {
+        graphics::Paragraph::with_text(Text {
+            content: words,
+            bounds: iced::Size::INFINITE,
+            size: 27.into(),
+            line_height: Default::default(),
+            font: Font::with_name("Rachana"),
+            align_x: text::Alignment::Default,
+            align_y: iced::alignment::Vertical::Top,
+            shaping: text::Shaping::Advanced,
+            wrapping: text::Wrapping::None,
+        })
+    };
+    let letters =
+        |words: &str| unicode_segmentation::UnicodeSegmentation::graphemes(words, true).count();
+    let mut wrong = Vec::new();
+    for line in [
+        "മലയാളം എഴുത്ത് ഉപകരണങ്ങൾ",
+        "കൊച്ചി ന്റെ സ്ത്രീ ക്ഷേത്രം",
+        "Rain മഴ, and more",
+        "हिन्दी में लिखो",
+        "cafe\u{301} 👩‍💻 x",
+    ] {
+        let all = place(line);
+        let at = |count| all.grapheme_position(0, count).unwrap().x;
+        assert_eq!(at(0), 0.);
+        // No letter is behind the one before it.
+        let count = letters(line);
+        for i in 0..count {
+            if at(i + 1) < at(i) {
+                wrong.push(format!("{line}: {} is behind {i}", i + 1));
+            }
+        }
+        // After every word, and at the end, it is where those words end.
+        for (end, _) in line
+            .char_indices()
+            .filter(|(_, c)| *c == ' ')
+            .chain([(line.len(), ' ')])
+        {
+            let before = &line[..end];
+            let (is, should) = (at(letters(before)), place(before).min_width());
+            if (is - should).abs() > 1. {
+                wrong.push(format!("{before}| at {is:.1}, not {should:.1}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

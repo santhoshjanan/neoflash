@@ -353,41 +353,51 @@ impl core::text::Paragraph for Paragraph {
 
         let run = self.internal().buffer.layout_runs().nth(line)?;
 
-        // index represents a grapheme, not a glyph
-        // Let's find the first glyph for the given grapheme cluster
-        let mut last_start = None;
-        let mut last_grapheme_count = 0;
-        let mut graphemes_seen = 0;
+        // NeoFlash: a grapheme is counted as `text_input` counts it, with its
+        // marks and signs, and is found by its place in the text. Several
+        // glyphs may draw one cluster, and one cluster may hold several
+        // graphemes.
+        let from = run.glyphs.iter().map(|glyph| glyph.start).min()?;
+        let to = run.glyphs.iter().map(|glyph| glyph.end).max()?;
 
-        let glyph = run
-            .glyphs
-            .iter()
-            .find(|glyph| {
-                if Some(glyph.start) != last_start {
-                    last_grapheme_count = run.text[glyph.start..glyph.end]
-                        .graphemes(false)
-                        .count();
-                    last_start = Some(glyph.start);
-                    graphemes_seen += last_grapheme_count;
-                }
+        let at = run.text[from..]
+            .grapheme_indices(true)
+            .nth(index)
+            .map_or(to, |(at, _)| from + at);
 
-                graphemes_seen >= index
-            })
-            .or_else(|| run.glyphs.last())?;
-
-        let advance = if index == 0 {
-            0.0
-        } else {
-            glyph.w
-                * (1.0
-                    - graphemes_seen.saturating_sub(index) as f32
-                        / last_grapheme_count.max(1) as f32)
+        // Past the last glyph, the caret is at the end of the last cluster.
+        let inside = |glyph: &&cosmic_text::LayoutGlyph| {
+            if at < to {
+                glyph.start <= at && at < glyph.end
+            } else {
+                glyph.end == to
+            }
         };
 
-        Some(Point::new(
-            glyph.x + glyph.x_offset * glyph.font_size + advance,
-            glyph.y - glyph.y_offset * glyph.font_size,
-        ))
+        let first = run.glyphs.iter().find(inside)?;
+        let (left, right) = run.glyphs.iter().filter(inside).fold(
+            (f32::INFINITY, f32::NEG_INFINITY),
+            |(left, right), glyph| {
+                (left.min(glyph.x), right.max(glyph.x + glyph.w))
+            },
+        );
+
+        // Inside a cluster, its graphemes share its width.
+        let cluster = &run.text[first.start..first.end];
+        let before = cluster
+            .grapheme_indices(true)
+            .filter(|(i, _)| first.start + i < at)
+            .count();
+        let share =
+            before as f32 / cluster.graphemes(true).count().max(1) as f32;
+
+        let x = if first.level.is_rtl() {
+            right - (right - left) * share
+        } else {
+            left + (right - left) * share
+        };
+
+        Some(Point::new(x, first.y - first.y_offset * first.font_size))
     }
 }
 
