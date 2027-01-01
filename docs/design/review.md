@@ -1117,3 +1117,5 @@ Asked for by the writer after approving 0.22.0. The version is not changed, and 
 **Not checked** The Mac's transliteration itself, Windows, Linux and `check.ps1`.
 
 **Seen and left** The word being typed is shown in the system's font and a little lower than the Malayalam beside it, because Iced draws it. Rachana also stands high in the name field.
+
+**Released** as 0.22.2, for macOS only, on 1 January 2027, on the writer's instruction and before the transliteration was tried. All 905 tests passed again at that version, and in the app from the finished archive the caret stood after the writer's words.
